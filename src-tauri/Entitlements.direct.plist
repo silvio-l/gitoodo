@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!--
+    Direct download (Developer ID, hardened runtime, notarized). Not sandboxed, so the skill
+    installer writes to ~/.claude directly. The hardened runtime needs no exception: the app
+    uses no JIT and loads no unsigned libraries.
+  -->
+</dict>
+</plist>

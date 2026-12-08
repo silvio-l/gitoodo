@@ -1,0 +1,57 @@
+/* What needs the user, at the repository it concerns (#885): magenta, the waiting colour. */
+.attention {
+  margin: 0 0 var(--space-3);
+}
+
+.attention__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attention__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-waiting);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.attention__mark {
+  display: inline-flex;
+  flex: none;
+  align-self: flex-start;
+  color: var(--color-waiting);
+}
+
+.attention__text {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.attention__title {
+  font-weight: var(--weight-semibold);
+}
+
+.attention__subject,
+.attention__note {
+  color: var(--color-text-muted);
+}
+
+/* The fix of a blockade (#2531): its button, a second way and the outcome, wrapping when narrow. */
+.attention__actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}

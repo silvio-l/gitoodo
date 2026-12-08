@@ -1,0 +1,73 @@
+.error-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding-block: var(--space-1);
+  padding-inline: var(--space-3) var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--color-error-bg);
+  color: var(--color-on-error);
+  font-size: var(--text-sm);
+}
+
+.error-bar__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--color-on-error);
+  color: var(--color-error-bg);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-xs);
+}
+
+/* The message wraps instead of ending in an ellipsis (#337): it says what went wrong and how to
+   fix it, and the hover title is out of reach for keyboard and touch users. Below a readable
+   width it keeps its line and the actions move under it, instead of one word per line. */
+.error-bar__text {
+  flex: 1 1 14em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.error-bar__action {
+  flex: 0 0 auto;
+  min-height: 24px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid currentcolor;
+  font-weight: var(--weight-semibold);
+}
+
+/* Log link and action stay together at the end, also when they move under the message. */
+.error-bar__actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+/* Secondary to the fix action: plain underlined text in the bar's ink colours. */
+.error-bar__log {
+  flex: 0 0 auto;
+  min-height: 24px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.error-bar__log:hover {
+  text-decoration-thickness: 2px;
+}
+
+.error-bar__action:focus-visible,
+.error-bar__log:focus-visible {
+  outline-offset: 1px;
+}

@@ -1,0 +1,10 @@
+- name: Cache Cargo dependencies and build outputs
+  uses: {{cache_source}}actions/cache@v4
+  with:
+    path: |
+      ~/.cargo/registry
+      ~/.cargo/git
+      target
+    key: rust-${{ github.job }}-${{ runner.arch }}-${{ hashFiles('**/Cargo.lock', '**/Cargo.toml', 'rust-toolchain*', '.cargo/config*') }}-${{ github.sha }}
+    restore-keys: |
+      rust-${{ github.job }}-${{ runner.arch }}-${{ hashFiles('**/Cargo.lock', '**/Cargo.toml', 'rust-toolchain*', '.cargo/config*') }}-

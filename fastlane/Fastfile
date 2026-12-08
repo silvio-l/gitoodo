@@ -1,0 +1,535 @@
+# Gitoodo release lanes (docs/release.md, "Releasing with fastlane").
+#
+# fastlane orchestrates; the scripts stay the single source of how things are built and checked:
+#   scripts/release-mac.sh          direct download: build, Developer ID signing, notarization, DMG/zip/CLI
+#   scripts/build-appstore-mac.sh   Mac App Store package
+#   scripts/release-manifest.py     releases.json
+#   scripts/release-check.py        tag/version/CHANGELOG and release-folder checks (also used by
+#                                   .github/workflows/release.yml)
+# What fastlane adds: the App Store upload (deliver), profiles (sigh), staging the release files for
+# the export and the Microsoft Store submission (Microsoft's msstore CLI, fastlane has no Microsoft
+# Store support). No lane signs in to GitHub: the export writes the GitHub release.
+#
+# Every lane takes dry_run:true: read-only checks run for real, every change is printed as
+# "would: ...". Nothing is public before a release tag reaches main: lanes stage drafts (release
+# files on the internal forge, App Store build without review submission, Partner Center draft);
+# publishing is the export of the tag and its draft plus .github/workflows/release.yml, store
+# submissions need submit:true.
+#
+#   bundle exec fastlane check                       prerequisites, nothing changes
+#   bundle exec fastlane mac direct                  notarized direct-download build -> target/release/dist
+#   bundle exec fastlane release_stage               every file of the dist onto the internal release
+#   bundle exec fastlane mac store [upload:true]     App Store package [and upload to App Store Connect]
+#   bundle exec fastlane mac profiles [create:true]  download [or create] the provisioning profiles
+#   bundle exec fastlane windows_store msix:<path> [upload:true] [submit:true]
+#
+# Phone app (src-mobile, docs/mobile.md "Release"; scripts/mobile.ts builds, signed only when the
+# release process provides a team or an upload key, otherwise unsigned):
+#   bundle exec fastlane ios build                   IPA -> target/mobile
+#   bundle exec fastlane ios app_ids [create:true]   bundle IDs of the app and its push extension
+#   bundle exec fastlane ios profiles [create:true]  App Store profiles of both into target/mobile/profiles
+#   bundle exec fastlane ios testflight [upload:true]  signed IPA [and upload to TestFlight]
+#   bundle exec fastlane ios listing [upload:true]   store texts from fastlane/metadata/ios
+#   bundle exec fastlane android build               AAB -> target/mobile
+#   bundle exec fastlane android internal [upload:true] [metadata:true]  signed AAB [to Play's internal test]
+require "fileutils"
+require "json"
+require "open3"
+require "shellwords"
+
+skip_docs
+opt_out_usage
+default_platform(:mac)
+
+ROOT = File.expand_path("..", __dir__)
+SCRIPTS_EXT = %w[.sh .ps1].freeze
+
+# ── helpers ──────────────────────────────────────────────────────────────────
+def dry?(options)
+  options[:dry_run].to_s == "true"
+end
+
+def flag?(options, key)
+  options[key].to_s == "true"
+end
+
+def tauri_conf
+  JSON.parse(File.read(File.join(ROOT, "src-tauri/tauri.conf.json")))
+end
+
+def version
+  tauri_conf.fetch("version")
+end
+
+def tag
+  "v#{version}"
+end
+
+def env(*names)
+  names.map { |n| ENV[n] }.find { |v| v && !v.empty? }
+end
+
+def github_repo
+  env("GITOODO_GITHUB_REPO") || "silvio-l/gitoodo"
+end
+
+# The export package's bin/stage-release (GITOODO_STAGE_RELEASE). It reads the forge token from its
+# own environment; no lane passes a token.
+def stage_release_tool
+  tool = env("GITOODO_STAGE_RELEASE")
+  tool if tool && File.file?(tool) && File.executable?(tool)
+end
+
+def dist_dir
+  File.join(env("CARGO_TARGET_DIR") || File.join(ROOT, "target"), "release", "dist")
+end
+
+def app_id
+  CredentialsManager::AppfileConfig.try_fetch_value(:app_identifier)
+end
+
+# Runs a command in the repository root (argument list, no shell). The command line is logged;
+# no lane passes a secret on it.
+def run!(*cmd, dry: false)
+  if dry
+    UI.message("would: #{cmd.shelljoin}")
+    return ""
+  end
+  Dir.chdir(ROOT) { sh(*cmd) }
+end
+
+# Read-only command: output and success, nothing logged.
+def capture(*cmd)
+  out, status = Dir.chdir(ROOT) { Open3.capture2e(*cmd) }
+  [out, status.success?]
+end
+
+def capture!(*cmd)
+  out, ok = capture(*cmd)
+  UI.user_error!("#{cmd.first} #{cmd[1]} failed:\n#{out}") unless ok
+  out
+end
+
+def release_check!(*args)
+  UI.message(capture!("python3", "-I", "scripts/release-check.py", *args).strip)
+end
+
+# The App Store Connect API key, by the same rule as scripts/release-mac.sh: APPLE_API_KEY and
+# APPLE_API_ISSUER from the environment, else ASC_KEY_ID and ASC_ISSUER_ID read (never sourced) from
+# APPLE_ASC_CONFIG or ~/.appstoreconnect/asc_config. Values are never printed.
+def asc_config_value(file, name)
+  File.foreach(file) do |line|
+    m = line.match(/^\s*(?:export\s+)?#{name}\s*=\s*(.*?)\s*$/)
+    return m[1].sub(/\A["']/, "").sub(/["']\z/, "") if m
+  end
+  nil
+end
+
+def asc_env!
+  key_id = env("APPLE_API_KEY")
+  issuer = env("APPLE_API_ISSUER")
+  config = env("APPLE_ASC_CONFIG") || File.expand_path("~/.appstoreconnect/asc_config")
+  if !key_id && !issuer && File.file?(config)
+    key_id = asc_config_value(config, "ASC_KEY_ID")
+    issuer = asc_config_value(config, "ASC_ISSUER_ID")
+  end
+  UI.user_error!("set APPLE_API_KEY and APPLE_API_ISSUER (or ASC_KEY_ID and ASC_ISSUER_ID in the asc_config)") unless key_id && issuer && !key_id.empty? && !issuer.empty?
+  path = env("APPLE_API_KEY_PATH") || File.expand_path("~/.appstoreconnect/private_keys/AuthKey_#{key_id}.p8")
+  UI.user_error!("App Store Connect key file not found (set APPLE_API_KEY_PATH)") unless File.file?(path)
+  { key_id: key_id, issuer_id: issuer, key_filepath: path }
+end
+
+def asc_api_key!
+  app_store_connect_api_key(**asc_env!, duration: 1200, in_house: false)
+end
+
+def profile_app_id(path)
+  out, ok = capture("sh", "-c", 'security cms -D -i "$1" 2>/dev/null | python3 -I -c "$2"', "sh", path,
+                    'import plistlib, sys; print(plistlib.loads(sys.stdin.buffer.read())["Entitlements"]["com.apple.application-identifier"].split(".", 1)[1])')
+  ok ? out.strip : nil
+end
+
+PROFILES = { "direct" => "", "service" => ".service", "appstore" => "" }.freeze
+
+# Copies missing profiles from GITOODO_PROFILES_DIR into src-tauri/profiles (git-ignored).
+def ensure_profiles!(names, dry:)
+  src = env("GITOODO_PROFILES_DIR")
+  dest = File.join(ROOT, "src-tauri/profiles")
+  names.each do |name|
+    file = File.join(dest, "#{name}.provisionprofile")
+    next if File.file?(file)
+    from = src && File.join(src, "#{name}.provisionprofile")
+    next unless from && File.file?(from)
+    run!("mkdir", "-p", dest, dry: dry)
+    run!("cp", from, file, dry: dry)
+  end
+end
+
+def identity?(prefix)
+  out, = capture("security", "find-identity", "-v")
+  out.include?("\"#{prefix}")
+end
+
+def mobile_conf
+  JSON.parse(File.read(File.join(ROOT, "src-mobile/tauri.conf.json")))
+end
+
+# The phone app has an identifier and a version of its own (src-mobile/tauri.conf.json).
+def mobile_id
+  mobile_conf.fetch("identifier")
+end
+
+def mobile_version
+  mobile_conf.fetch("version")
+end
+
+def mobile_dir
+  File.join(env("CARGO_TARGET_DIR") || File.join(ROOT, "target"), "mobile")
+end
+
+# What scripts/mobile.ts writes: "-unsigned" in the name unless the release process signed it.
+def mobile_artifact(platform, ext, signed)
+  File.join(mobile_dir, "Gitoodo-#{mobile_version}-#{platform}#{signed ? '' : '-unsigned'}.#{ext}")
+end
+
+def ios_signed?
+  !env("APPLE_DEVELOPMENT_TEAM").nil?
+end
+
+def android_signed?
+  !env("GITOODO_ANDROID_KEYSTORE").nil? || File.file?(File.join(ROOT, "src-mobile/gen/android/keystore.properties"))
+end
+
+def play_key!
+  key = env("GITOODO_PLAY_JSON_KEY")
+  UI.user_error!("set GITOODO_PLAY_JSON_KEY to the Play service account's JSON key file") unless key && File.file?(File.expand_path(key))
+  File.expand_path(key)
+end
+
+def same_app_id!
+  conf = tauri_conf.fetch("identifier")
+  return if conf == app_id
+  UI.user_error!("src-tauri/tauri.conf.json identifier '#{conf}' is not the Appfile's '#{app_id}' (GITOODO_APP_ID)")
+end
+
+# ── checks ───────────────────────────────────────────────────────────────────
+desc "Prerequisites of every lane, read-only; fails when one for the direct download or GitHub is missing"
+lane :check do
+  missing = 0
+  report = lambda do |state, text|
+    UI.message(format("%-9s %s", state, text))
+    missing += 1 if state == "MISSING"
+  end
+  ok_tree, = capture("python3", "-I", "scripts/release-check.py", "tree", tag)
+  report.call(ok_tree.include?("tree ok") ? "ok" : "MISSING", "versions and CHANGELOG section for #{tag}")
+  %w[npm cargo rustup python3].each do |tool|
+    report.call(capture("sh", "-c", "command -v #{tool}")[1] ? "ok" : "MISSING", tool)
+  end
+  target_ok = capture("rustup", "target", "list", "--installed")[0].lines.map(&:strip).include?("aarch64-apple-darwin")
+  report.call(target_ok ? "ok" : "MISSING", "Rust target aarch64-apple-darwin")
+  report.call(identity?("Developer ID Application") ? "ok" : "MISSING", "Developer ID Application identity")
+  key_ok = begin
+    asc_env!
+    true
+  rescue FastlaneCore::Interface::FastlaneError
+    false
+  end
+  report.call(key_ok ? "ok" : "MISSING", "App Store Connect API key (APPLE_API_KEY, APPLE_API_ISSUER, key file)")
+  report.call(stage_release_tool ? "ok" : "MISSING", "GITOODO_STAGE_RELEASE: the export's stage-release (no GitHub login)")
+  conf_id = tauri_conf.fetch("identifier")
+  report.call(conf_id == app_id ? "ok" : "optional", "app identifier: tauri.conf.json '#{conf_id}', Appfile '#{app_id}'")
+  PROFILES.each do |name, suffix|
+    file = File.join(ROOT, "src-tauri/profiles/#{name}.provisionprofile")
+    file = File.join(env("GITOODO_PROFILES_DIR"), "#{name}.provisionprofile") if !File.file?(file) && env("GITOODO_PROFILES_DIR")
+    want = "#{conf_id}#{suffix}"
+    got = File.file?(file) ? profile_app_id(file) : nil
+    state = got == want ? "ok" : "optional"
+    report.call(state, "profile #{name} for #{want}#{got && got != want ? " (has #{got})" : ''}#{got ? '' : ' (absent)'}")
+  end
+  report.call(identity?("Apple Distribution") ? "ok" : "optional", "Apple Distribution identity (App Store)")
+  report.call(identity?("3rd Party Mac Developer Installer") ? "ok" : "optional", "Mac Installer identity (App Store)")
+  report.call(capture("sh", "-c", "command -v msstore")[1] ? "ok" : "optional", "msstore CLI (Microsoft Store)")
+  report.call(env("MSSTORE_PRODUCT_ID") ? "ok" : "optional", "MSSTORE_PRODUCT_ID (Microsoft Store)")
+  sdk = env("ANDROID_HOME", "ANDROID_SDK_ROOT") || File.expand_path("~/Library/Android/sdk")
+  report.call(Dir.exist?(File.join(sdk, "ndk")) ? "ok" : "optional", "Android SDK with NDK (phone app, #{sdk})")
+  report.call(capture("sh", "-c", "command -v xcodebuild")[1] ? "ok" : "optional", "Xcode (phone app, iOS)")
+  report.call(ios_signed? ? "ok" : "optional", "APPLE_DEVELOPMENT_TEAM (signed IPA for TestFlight; without it unsigned)")
+  report.call(android_signed? ? "ok" : "optional", "Android upload key (keystore.properties or GITOODO_ANDROID_KEYSTORE; without it unsigned)")
+  report.call(env("GITOODO_PLAY_JSON_KEY") ? "ok" : "optional", "GITOODO_PLAY_JSON_KEY (Google Play upload)")
+  UI.user_error!("#{missing} prerequisite(s) missing") if missing.positive?
+  UI.success("prerequisites for #{tag} ok")
+end
+
+# ── Release files for the export ─────────────────────────────────────────────
+desc "Stage every file of target/release/dist on the internal release of this version; the export"
+desc "turns it into the GitHub draft (no GitHub login). Options: dry_run:true, manifest:false"
+lane :release_stage do |options|
+  dry = dry?(options)
+  repo = github_repo
+  dist = dist_dir
+  tool = stage_release_tool
+  UI.user_error!("GITOODO_STAGE_RELEASE is not set to the export's bin/stage-release") unless tool
+  release_check!("tree", tag)
+  UI.user_error!("#{dist} does not exist: run `fastlane mac direct` and copy the Windows assets there") unless Dir.exist?(dist)
+  unless options[:manifest].to_s == "false"
+    ENV["GITOODO_RELEASE_BASE"] ||= "https://github.com/#{repo}/releases/download"
+    run!("python3", "scripts/release-manifest.py", dist, dry: dry)
+  end
+  release_check!("dist", dist, tag, "--repo", repo)
+  files = Dir.children(dist).reject { |f| f.start_with?(".") }.sort.map { |f| File.join(dist, f) }
+  # Checked against the export's release config, idempotent; a changed file needs --replace by hand.
+  run!(tool, env("GITOODO_EXPORT_NAME") || "gitoodo", "--tag", tag, *files, dry: dry)
+  UI.success("#{files.length} files staged for #{tag}; publish exports the tag and the draft") unless dry
+end
+
+# ── Microsoft Store ──────────────────────────────────────────────────────────
+desc "Microsoft Store: upload the store MSIX to a Partner Center draft (msstore CLI)"
+desc "Options: msix:<path> (or GITOODO_STORE_MSIX), upload:true, submit:true (commit for certification), dry_run:true"
+lane :windows_store do |options|
+  dry = dry?(options)
+  upload = flag?(options, :upload)
+  submit = flag?(options, :submit)
+  product = env("MSSTORE_PRODUCT_ID")
+  msix = options[:msix] || env("GITOODO_STORE_MSIX")
+  UI.user_error!("set MSSTORE_PRODUCT_ID (Partner Center Store ID)") unless product
+  UI.user_error!("pass msix:<path> or set GITOODO_STORE_MSIX (built by src-tauri/windows/package.ps1)") unless msix
+  msix = File.expand_path(msix, ROOT)
+  UI.user_error!("#{msix} not found") unless File.file?(msix)
+  manifest = capture!("unzip", "-p", msix, "AppxManifest.xml")
+  have = manifest[/<Identity\b[^>]*\bVersion="([^"]+)"/, 1]
+  UI.user_error!("#{File.basename(msix)} is version #{have.inspect}, the release is #{version}.0") unless have == "#{version}.0"
+  UI.message("#{File.basename(msix)}: version #{have}")
+  capture!("msstore", "info") unless dry && !capture("sh", "-c", "command -v msstore")[1]
+  cmd = ["msstore", "publish", File.dirname(msix), "--inputFile", msix, "--appId", product]
+  cmd << "--noCommit" unless submit
+  run!(*cmd, dry: dry || !upload)
+  UI.important("upload:true uploads the package to a Partner Center draft") unless upload || dry
+  UI.important("submit:true commits the submission for certification") if upload && !submit
+end
+
+# ── macOS ────────────────────────────────────────────────────────────────────
+platform :mac do
+  desc "Direct download: scripts/release-mac.sh (build, Developer ID, notarization, DMG, zip, CLI, releases.json)"
+  desc "Options: dry_run:true"
+  lane :direct do |options|
+    dry = dry?(options)
+    release_check!("tree", tag)
+    asc_env! # fail early; release-mac.sh resolves the key by the same rule itself
+    ensure_profiles!(%w[direct service], dry: dry)
+    run!("bash", "scripts/release-mac.sh", dry: dry)
+    UI.success("#{dist_dir}: copy the Windows assets there, then the internal tag and `fastlane release_stage`") unless dry
+  end
+
+  desc "Mac App Store: scripts/build-appstore-mac.sh, then (upload:true) upload to App Store Connect"
+  desc "Options: upload:true, submit:true (submit for review), pkg:<path> (skip the build), dry_run:true"
+  lane :store do |options|
+    dry = dry?(options)
+    upload = flag?(options, :upload)
+    same_app_id!
+    release_check!("tree", tag)
+    ensure_profiles!(%w[appstore], dry: dry)
+    pkg = options[:pkg] ? File.expand_path(options[:pkg], ROOT) : File.join(env("CARGO_TARGET_DIR") || File.join(ROOT, "target"), "appstore", "Gitoodo-#{version}-mac-app-store.pkg")
+    run!("bash", "scripts/build-appstore-mac.sh", pkg, dry: dry) unless options[:pkg]
+    unless upload && !dry
+      UI.message("would: upload_to_app_store(platform: osx, app_identifier: #{app_id}, pkg: #{pkg}, submit_for_review: #{flag?(options, :submit)})")
+      next
+    end
+    UI.user_error!("#{pkg} not found") unless File.file?(pkg)
+    upload_to_app_store(
+      api_key: asc_api_key!,
+      platform: "osx",
+      app_identifier: app_id,
+      pkg: pkg,
+      app_version: version,
+      skip_metadata: true,
+      skip_screenshots: true,
+      submit_for_review: flag?(options, :submit),
+      automatic_release: false,
+      run_precheck_before_submit: false,
+      force: true
+    )
+  end
+
+  desc "Provisioning profiles for the app (direct, service, appstore) into src-tauri/profiles"
+  desc "Options: create:true (create missing ones in the developer account), dry_run:true"
+  lane :profiles do |options|
+    dry = dry?(options)
+    create = flag?(options, :create)
+    out = File.join(ROOT, "src-tauri/profiles")
+    { "direct" => [app_id, true], "service" => ["#{app_id}.service", true], "appstore" => [app_id, false] }.each do |name, (id, developer_id)|
+      if dry
+        UI.message("would: get_provisioning_profile(platform: macos, app_identifier: #{id}, developer_id: #{developer_id}, readonly: #{!create}) -> #{out}/#{name}.provisionprofile")
+        next
+      end
+      get_provisioning_profile(
+        api_key: asc_api_key!,
+        platform: "macos",
+        app_identifier: id,
+        developer_id: developer_id,
+        readonly: !create,
+        skip_install: true,
+        skip_certificate_verification: true,
+        output_path: out,
+        filename: "#{name}.mobileprovision" # sigh insists on this suffix; the build reads .provisionprofile
+      )
+      FileUtils.mv(File.join(out, "#{name}.mobileprovision"), File.join(out, "#{name}.provisionprofile"))
+      UI.success("#{out}/#{name}.provisionprofile (#{id})")
+    end
+  end
+end
+
+# ── Phone app: iOS ───────────────────────────────────────────────────────────
+platform :ios do
+  desc "IPA of the phone app (scripts/mobile.ts release ios) into target/mobile"
+  desc "Signed and exported for App Store Connect with APPLE_DEVELOPMENT_TEAM, otherwise unsigned"
+  desc "Options: dry_run:true"
+  lane :build do |options|
+    dry = dry?(options)
+    run!("node", "scripts/mobile.ts", "release", "ios", dry: dry)
+    UI.success(mobile_artifact("ios", "ipa", ios_signed?)) unless dry
+  end
+
+  desc "Bundle IDs of the phone app and its push extension, with the push capability (App Store Connect API)"
+  desc "Options: create:true (create missing ones), dry_run:true"
+  lane :app_ids do |options|
+    create = flag?(options, :create) && !dry?(options)
+    asc_api_key! unless dry?(options)
+    { mobile_id => "Gitoodo", "#{mobile_id}.push" => "Gitoodo Push" }.each do |id, name|
+      if dry?(options)
+        UI.message("would: find bundle ID #{id}#{flag?(options, :create) ? ', create it with push if missing' : ''}")
+        next
+      end
+      bundle = Spaceship::ConnectAPI::BundleId.find(id)
+      if bundle.nil? && create
+        bundle = Spaceship::ConnectAPI::BundleId.create(name: name, platform: "IOS", identifier: id)
+      end
+      unless bundle
+        UI.important("#{id} missing: run `fastlane ios app_ids create:true`")
+        next
+      end
+      UI.message("#{id} exists")
+      next unless id == mobile_id
+      push = Spaceship::ConnectAPI::BundleIdCapability::Type::PUSH_NOTIFICATIONS
+      next if bundle.get_capabilities.any? { |capability| capability.is_type?(push) }
+      if create
+        bundle.create_capability(push)
+        UI.success("enabled push on #{id}")
+      else
+        UI.important("push missing on #{id}: run `fastlane ios app_ids create:true`")
+      end
+    end
+  end
+
+  desc "App Store provisioning profiles of the app and its push extension into target/mobile/profiles"
+  desc "Options: create:true (create missing ones in the developer account), dry_run:true"
+  lane :profiles do |options|
+    dry = dry?(options)
+    out = File.join(mobile_dir, "profiles")
+    { "app" => mobile_id, "push" => "#{mobile_id}.push" }.each do |name, id|
+      if dry
+        UI.message("would: get_provisioning_profile(platform: ios, app_identifier: #{id}, readonly: #{!flag?(options, :create)}) -> #{out}/#{name}.mobileprovision")
+        next
+      end
+      FileUtils.mkdir_p(out)
+      get_provisioning_profile(
+        api_key: asc_api_key!,
+        platform: "ios",
+        app_identifier: id,
+        readonly: !flag?(options, :create),
+        skip_certificate_verification: true,
+        output_path: out,
+        filename: "#{name}.mobileprovision"
+      )
+      UI.success("#{out}/#{name}.mobileprovision (#{id})")
+    end
+  end
+
+  desc "TestFlight: signed IPA of the phone app, then (upload:true) upload for internal testers"
+  desc "Options: upload:true, ipa:<path> (skip the build), dry_run:true"
+  lane :testflight do |options|
+    dry = dry?(options)
+    upload = flag?(options, :upload)
+    ipa = options[:ipa] ? File.expand_path(options[:ipa], ROOT) : mobile_artifact("ios", "ipa", true)
+    unless options[:ipa]
+      UI.user_error!("TestFlight takes signed builds only: set APPLE_DEVELOPMENT_TEAM (an unsigned IPA comes from `fastlane ios build`)") unless ios_signed? || dry
+      run!("node", "scripts/mobile.ts", "release", "ios", dry: dry)
+    end
+    unless upload && !dry
+      UI.message("would: upload_to_testflight(app_identifier: #{mobile_id}, ipa: #{ipa}, internal testers only)")
+      next
+    end
+    UI.user_error!("#{ipa} not found") unless File.file?(ipa)
+    upload_to_testflight(
+      api_key: asc_api_key!,
+      app_identifier: mobile_id,
+      ipa: ipa,
+      skip_waiting_for_build_processing: true,
+      distribute_external: false
+    )
+  end
+
+  desc "Store texts of the phone app (fastlane/metadata/ios) to App Store Connect, no binary, no review"
+  desc "Options: upload:true, dry_run:true"
+  lane :listing do |options|
+    path = File.join(ROOT, "fastlane/metadata/ios")
+    unless flag?(options, :upload) && !dry?(options)
+      UI.message("would: upload_to_app_store(platform: ios, app_identifier: #{mobile_id}, metadata_path: #{path}, skip_binary_upload: true)")
+      next
+    end
+    upload_to_app_store(
+      api_key: asc_api_key!,
+      platform: "ios",
+      app_identifier: mobile_id,
+      app_version: mobile_version,
+      metadata_path: path,
+      skip_binary_upload: true,
+      skip_screenshots: true,
+      submit_for_review: false,
+      run_precheck_before_submit: false,
+      force: true
+    )
+  end
+end
+
+# ── Phone app: Android ───────────────────────────────────────────────────────
+platform :android do
+  desc "AAB of the phone app (scripts/mobile.ts release android) into target/mobile"
+  desc "Signed with the upload key (keystore.properties or GITOODO_ANDROID_KEYSTORE), otherwise unsigned"
+  desc "Options: target:<rust target> (one ABI only), dry_run:true"
+  lane :build do |options|
+    dry = dry?(options)
+    target = options[:target] ? ["--target", options[:target].to_s] : []
+    run!("node", "scripts/mobile.ts", "release", "android", *target, dry: dry)
+    UI.success(mobile_artifact("android", "aab", android_signed?)) unless dry
+  end
+
+  desc "Google Play internal test: signed AAB, then (upload:true) a draft release on the internal track"
+  desc "Options: upload:true, metadata:true (also the texts in fastlane/metadata/android), aab:<path> (skip the build), dry_run:true"
+  lane :internal do |options|
+    dry = dry?(options)
+    upload = flag?(options, :upload)
+    metadata = flag?(options, :metadata)
+    aab = options[:aab] ? File.expand_path(options[:aab], ROOT) : mobile_artifact("android", "aab", true)
+    unless options[:aab]
+      UI.user_error!("Google Play takes signed bundles only: configure the upload key (docs/mobile.md, \"Release\"); an unsigned AAB comes from `fastlane android build`") unless android_signed? || dry
+      run!("node", "scripts/mobile.ts", "release", "android", dry: dry)
+    end
+    unless upload && !dry
+      UI.message("would: upload_to_play_store(package_name: #{mobile_id}, track: internal, release_status: draft, aab: #{aab}, metadata: #{metadata})")
+      next
+    end
+    UI.user_error!("#{aab} not found") unless File.file?(aab)
+    upload_to_play_store(
+      json_key: play_key!,
+      package_name: mobile_id,
+      track: "internal",
+      release_status: "draft",
+      aab: aab,
+      metadata_path: File.join(ROOT, "fastlane/metadata/android"),
+      skip_upload_metadata: !metadata,
+      skip_upload_changelogs: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
+  end
+end

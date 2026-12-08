@@ -1,0 +1,1758 @@
+/* Phone web app (#1687): one column, touch-sized controls, the app's tokens. Inputs stay at
+   16 px at least so the phone does not zoom in when one gets the focus. */
+html,
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: var(--text-lg);
+  line-height: 1.45;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* The tokens are made for the desktop window: a fixed-height page that never scrolls as a whole,
+   without text selection. The phone page scrolls as a document instead (#1839). */
+html,
+body,
+#root {
+  height: auto;
+  min-height: 100%;
+}
+
+body {
+  overflow: visible;
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-tap-highlight-color: transparent;
+  cursor: auto;
+}
+
+/* The system's bars at the top and bottom. Android's WebView reports no safe-area inset although
+   the app draws edge to edge, so the app passes their heights (--m-system-*, MainActivity.kt). */
+:root {
+  --m-inset-top: max(env(safe-area-inset-top), var(--m-system-top, 0px));
+  --m-inset-bottom: max(env(safe-area-inset-bottom), var(--m-system-bottom, 0px));
+}
+
+.m-app {
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: var(--m-inset-top) max(var(--space-4), env(safe-area-inset-right)) var(--m-inset-bottom)
+    max(var(--space-4), env(safe-area-inset-left));
+}
+
+/* Content scrolled up passes under a backdrop, never under the clock and icons of the
+   phone's status bar (the app draws edge to edge). */
+.m-app::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 5;
+  height: var(--m-inset-top);
+  background: var(--color-bg);
+}
+
+html.m-scanning .m-app::before {
+  display: none;
+}
+
+.m-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding-block: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.m-host {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.m-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-block: var(--space-4) var(--space-8);
+}
+
+.m-main p {
+  margin: 0;
+}
+
+.m-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.m-title {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-semibold);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.m-subtitle {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.m-muted {
+  color: var(--color-text-muted);
+}
+
+.m-small {
+  font-size: var(--text-sm);
+}
+
+.m-empty {
+  padding-block: var(--space-7);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.m-failure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  border-inline-start: 3px solid var(--color-danger);
+}
+
+.m-notice {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+}
+
+.m-install {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.m-install-title {
+  margin: 0;
+  font-size: inherit;
+  font-weight: var(--weight-semibold);
+}
+
+.m-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.m-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-inline-start: 3px solid var(--color-waiting);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.m-row-repo {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.m-row-title {
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.m-row-meta {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.m-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.m-context {
+  overflow-wrap: anywhere;
+}
+
+.m-question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.m-question-text {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.m-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.m-yesno {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+.m-option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  cursor: pointer;
+}
+
+.m-option input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--color-accent);
+}
+
+.m-option > span {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.m-yesno .m-option {
+  flex: 1 1 8rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* A narrow half keeps "Ja"/"Nein" whole and moves the badge below, never splitting the word. */
+.m-yesno .m-option-label {
+  overflow-wrap: break-word;
+}
+
+.m-option-label {
+  overflow-wrap: anywhere;
+}
+
+.m-option-consequence {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.m-badge {
+  align-self: flex-start;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.m-explain {
+  border-style: dashed;
+  color: var(--color-text-muted);
+}
+
+.m-input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: inherit;
+  /* iOS zooms into a field whose text is smaller than 16 px (the root size may be smaller). */
+  font-size: max(var(--text-lg), 16px);
+}
+
+.m-input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.m-button {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-5);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-primary-bg);
+  color: var(--color-on-primary);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.m-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.m-quiet {
+  padding-inline: var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  background: transparent;
+  color: var(--color-text);
+}
+
+.m-link {
+  align-self: flex-start;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+a {
+  color: var(--color-accent-text);
+}
+
+/* The detail page's text and history (#2114): forge Markdown through the desktop's view. */
+.m-text,
+.m-history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.m-comments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.m-comment {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 3px solid var(--color-border-strong);
+}
+
+.m-comment-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+}
+
+.m-comment-author {
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.m-older {
+  align-self: stretch;
+}
+
+/* A long text and a long explanation show their start; the toggle opens them. */
+.m-folded,
+.detail-explain__text--folded {
+  max-height: 11em;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, black 65%, transparent);
+}
+
+.m-toggle {
+  min-height: 44px;
+}
+
+.detail-explain {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.detail-explain__text {
+  align-self: stretch;
+  min-width: 0;
+}
+
+.detail-explain__toggle {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.m-todo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* The Markdown view's code and quotes on the phone's larger type. */
+.m-main .markdown pre {
+  font-size: var(--text-sm);
+}
+
+/* Own marker: a flex summary loses the browser's triangle, and the phone's differ anyway. */
+.m-section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  font-weight: var(--weight-semibold);
+  list-style: none;
+  cursor: pointer;
+}
+
+.m-section-head::-webkit-details-marker {
+  display: none;
+}
+
+.m-section-head::before {
+  content: "";
+  flex: none;
+  width: 0.45em;
+  height: 0.45em;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+
+:root[dir="rtl"] .m-section-head::before {
+  transform: rotate(135deg);
+}
+
+.m-section[open] > .m-section-head::before {
+  transform: rotate(45deg);
+}
+
+.m-section[open] > .m-section-head {
+  margin-bottom: var(--space-2);
+}
+
+.m-section > .m-small {
+  margin-bottom: var(--space-2);
+}
+
+/* Rows of buttons of the item actions (#1876); they wrap on a narrow phone. */
+.m-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.m-close {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.m-start {
+  align-self: flex-start;
+}
+
+fieldset.m-options {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.m-failure > p {
+  margin: 0;
+}
+
+/* A pairing address that did not work: its reason right below the field (#2218). */
+.m-field-problem {
+  margin: 0;
+}
+
+/* "Later": three equal buttons in one row, wrapping their own text on a narrow phone. */
+.m-later {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.m-later .m-button {
+  padding-inline: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+/* A task's "Done" and "Back to the orchestrator", full width like "Send answer". */
+.m-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.m-label {
+  font-weight: var(--weight-semibold);
+}
+
+/* A link inside a line of text: a 44 px tall touch area without moving the line. */
+.m-inline-link {
+  display: inline-block;
+  padding-block: 14px;
+  margin-block: -14px;
+}
+
+/* The native app's camera scan (#1894): the scanner shows the camera behind the webview, so the
+   page turns see-through and only the overlay (a frame, a hint, cancel) stays on top. */
+html.m-scanning,
+html.m-scanning body,
+html.m-scanning #root {
+  background: transparent;
+}
+
+.m-scan {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--m-inset-top) var(--space-4) max(var(--space-6), var(--m-inset-bottom));
+  color: var(--color-on-camera);
+  text-align: center;
+}
+
+.m-scan-frame {
+  width: min(70vw, 280px);
+  aspect-ratio: 1;
+  border: 3px solid var(--color-on-camera);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 0 0 100vmax var(--color-camera-mask);
+}
+
+.m-scan-hint {
+  position: relative;
+  margin: 0;
+  max-width: 28ch;
+  text-shadow: var(--shadow-on-camera);
+}
+
+.m-scan .m-button {
+  position: relative;
+  min-width: 12ch;
+}
+
+/* Pairing runs: a calm spinner, and after a moment the hint about the system's network question. */
+.m-pairing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-6);
+  text-align: center;
+}
+
+.m-spinner {
+  width: 36px;
+  height: 36px;
+  border: 3px solid var(--color-border);
+  border-top-color: var(--color-accent);
+  border-radius: 50%;
+  animation: m-spin 0.9s linear infinite;
+}
+
+.m-hint {
+  max-width: 34ch;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  animation: m-rise 0.3s ease-out both;
+}
+
+/* Just paired: a check draws itself in the middle of the screen. */
+.m-welcome {
+  min-height: 60vh;
+  justify-content: center;
+}
+
+.m-welcome-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  animation: m-rise 0.35s ease-out both;
+}
+
+.m-check {
+  width: 88px;
+  height: 88px;
+}
+
+.m-check-ring {
+  fill: var(--color-accent-soft);
+  stroke: var(--color-accent);
+  stroke-width: 2.5;
+  stroke-dasharray: 151;
+  stroke-dashoffset: 151;
+  animation: m-draw 0.5s ease-out forwards;
+}
+
+.m-check-mark {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 40;
+  stroke-dashoffset: 40;
+  animation: m-draw 0.35s 0.4s ease-out forwards;
+}
+
+/* Arrived while the list was open: an accent edge and a small "New". */
+.m-row-fresh {
+  border-inline-start-color: var(--color-accent);
+  animation: m-rise 0.3s ease-out both;
+}
+
+.m-badge {
+  display: inline-block;
+  margin-inline-start: var(--space-2);
+  padding: 0 var(--space-2);
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: var(--text-xs, 12px);
+  font-weight: var(--weight-semibold);
+  line-height: 1.6;
+  vertical-align: 1px;
+}
+
+.m-notify {
+  border-color: var(--color-accent);
+}
+
+@keyframes m-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes m-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes m-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-spinner {
+    animation-duration: 2.4s;
+  }
+
+  .m-hint,
+  .m-welcome-body,
+  .m-row-fresh {
+    animation: none;
+  }
+
+  .m-check-ring,
+  .m-check-mark {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Header: connection state in one line and the settings button. Next to the wordmark or on a
+   line of its own on a narrow phone, the settings button keeps to the end of the line. */
+.m-header-end {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.m-header-end > .m-icon-button {
+  margin-inline-start: auto;
+}
+
+.m-host {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.m-route {
+  color: var(--color-text-muted);
+}
+
+.m-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.m-dot-on {
+  background: var(--color-success);
+}
+
+.m-dot-off {
+  background: var(--color-text-muted);
+}
+
+.m-icon-button {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text);
+  fill: currentColor;
+  cursor: pointer;
+}
+
+.m-icon-button:active {
+  background: var(--color-hover);
+}
+
+/* Settings: a sheet from the bottom over a dimmed list. */
+.m-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: var(--color-scrim);
+  animation: m-fade 0.2s ease-out both;
+}
+
+.m-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--measure);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: var(--space-4) max(var(--space-4), env(safe-area-inset-right))
+    max(var(--space-6), var(--m-inset-bottom)) max(var(--space-4), env(safe-area-inset-left));
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--color-bg);
+  box-shadow: var(--shadow-dialog);
+  animation: m-sheet-in 0.25s ease-out both;
+}
+
+.m-setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  border-block: 1px solid var(--color-border);
+}
+
+.m-setting + .m-setting {
+  border-block-start: none;
+}
+
+.m-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.m-danger-zone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.m-danger {
+  background: var(--color-danger);
+  color: var(--color-on-error);
+}
+
+.m-danger-text {
+  align-self: flex-start;
+  color: var(--color-danger);
+}
+
+@keyframes m-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes m-sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-sheet-backdrop,
+  .m-sheet {
+    animation: none;
+  }
+}
+
+/* Pull to refresh: the space opens above the title, an arrow turns, then the spinner runs. */
+.m-pull {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  margin-block: calc(-1 * var(--space-3)) 0;
+}
+
+.m-spinner-small {
+  width: 22px;
+  height: 22px;
+  border-width: 2px;
+}
+
+.m-pull-arrow {
+  width: 12px;
+  height: 12px;
+  border-right: 2px solid var(--color-text-muted);
+  border-bottom: 2px solid var(--color-text-muted);
+  rotate: 45deg;
+}
+
+/* The first read: rows in the list's shape with a soft shine instead of a bare "Loading". */
+.m-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.m-skeleton-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.m-skeleton-row span {
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(
+      90deg,
+      var(--color-skeleton) 0%,
+      var(--color-skeleton-shine) 50%,
+      var(--color-skeleton) 100%
+    )
+    0 0 / 200% 100%;
+  animation: m-shine 1.4s linear infinite;
+}
+
+.m-skeleton-row span:first-child {
+  width: 40%;
+}
+
+.m-skeleton-row span:last-child {
+  width: 85%;
+  height: 16px;
+}
+
+@keyframes m-shine {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-skeleton-row span {
+    animation: none;
+  }
+}
+
+/* Open-source licences (Licences.tsx). */
+.m-licences {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.m-licence {
+  border-block-end: 1px solid var(--color-border);
+}
+
+.m-licence summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 44px;
+  justify-content: center;
+  padding-block: var(--space-2);
+  cursor: pointer;
+}
+
+.m-licence-name {
+  overflow-wrap: anywhere;
+}
+
+.m-licence-url {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.m-licence-text {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  overflow-x: auto;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A newer version of the app or the page is available; dismissible (docs/mobile.md, "Compatibility"). */
+.m-banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.m-banner > p {
+  margin: 0;
+}
+
+/* No version in common with the desktop: which side to update, in place of the list. */
+.m-incompatible {
+  min-height: 60vh;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.m-incompatible > p {
+  margin: 0;
+}
+
+.m-repository {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+
+.m-repository [role="switch"],
+.m-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.m-switch-track {
+  display: flex;
+  align-items: center;
+  inline-size: 2em;
+  block-size: 1.15em;
+  padding-inline: 2px;
+  border: 1px solid currentColor;
+  border-radius: 1em;
+}
+
+.m-switch-track::before {
+  content: "";
+  inline-size: 0.8em;
+  block-size: 0.8em;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+[aria-checked="true"] > .m-switch-track {
+  justify-content: flex-end;
+  background: var(--color-primary-bg);
+  color: var(--color-on-primary);
+}
+
+/* The status page (#2115): the desktop's lines, key figures and running workers. The tones
+   follow the desktop's chips: teal while it runs, magenta while it waits, ink for an error. */
+.m-status-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-block: var(--space-3) var(--space-1);
+  font-weight: var(--weight-semibold);
+}
+
+.m-status-summary p {
+  margin: 0;
+}
+
+.m-status-summary .m-status-dot {
+  margin-top: 0.45em;
+}
+
+.m-status-dot {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--color-text-muted);
+}
+
+[data-tone="ok"] > .m-status-dot {
+  background: var(--color-accent);
+}
+
+[data-tone="you"] > .m-status-dot {
+  background: var(--color-waiting);
+}
+
+[data-tone="error"] > .m-status-dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--color-error-bg);
+}
+
+.m-status-section {
+  margin-top: var(--space-5);
+}
+
+.m-status-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.m-status-figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+
+.m-status-value {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+}
+
+.m-status-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.m-status-line {
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.m-status-line p {
+  margin: var(--space-1) 0 0;
+}
+
+.m-status-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
+
+.m-status-name {
+  min-width: 0;
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.m-status-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+}
+
+.m-status-state[data-tone="you"],
+.m-status-state[data-tone="error"] {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.m-status-todo {
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 3px solid var(--color-waiting);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.m-status-worker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+
+.m-status-worker p {
+  margin: 0;
+}
+
+.m-intro-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
+}
+
+.m-intro-header {
+  border: 0;
+}
+
+.m-intro-header .m-link {
+  align-self: auto;
+}
+
+.m-intro {
+  flex: 1;
+  width: 100%;
+  max-width: 28rem;
+  margin-inline: auto;
+  text-align: center;
+}
+
+.m-intro-progress {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.m-intro-progress span {
+  flex: 1;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-border-strong);
+}
+
+.m-intro-progress [data-current="true"] {
+  background: var(--color-accent);
+}
+
+.m-intro-content {
+  display: grid;
+  align-content: center;
+  flex: 1;
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+}
+
+.m-intro-art {
+  display: grid;
+  place-items: center;
+  min-height: 9rem;
+  margin-block: var(--space-2);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-accent-text);
+}
+
+.m-intro-art svg {
+  width: 80px;
+  height: 80px;
+}
+
+.m-intro-actions {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.m-intro-actions .m-link {
+  justify-self: center;
+}
+
+/* The releases and the overview (#2060). The bar follows the desktop's release progress: teal
+   for done, teal stripes for in progress, magenta for what waits for you, the track for open. */
+.m-releases {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.m-release {
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.m-release-name {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.m-release-progress p {
+  margin: var(--space-1) 0 0;
+}
+
+.m-release-bar {
+  display: flex;
+  overflow: hidden;
+  block-size: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-border);
+}
+
+.m-release-bar > span,
+.m-release-swatch {
+  background: var(--color-border-strong);
+}
+
+[data-part="done"] > .m-release-swatch,
+.m-release-bar > [data-part="done"] {
+  background: var(--color-accent);
+}
+
+[data-part="working"] > .m-release-swatch,
+.m-release-bar > [data-part="working"] {
+  background: repeating-linear-gradient(-45deg, var(--color-accent) 0 2px, transparent 2px 4px);
+}
+
+[data-part="waiting"] > .m-release-swatch,
+.m-release-bar > [data-part="waiting"] {
+  background: var(--color-waiting);
+}
+
+.m-release-bar > [data-part="open"] {
+  background: transparent;
+}
+
+.m-release-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.m-release-counts li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.m-release-swatch {
+  flex: none;
+  inline-size: 0.6rem;
+  block-size: 0.6rem;
+  border-radius: 2px;
+}
+
+.m-release-row {
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.m-release-row:last-child {
+  border-bottom: 0;
+}
+
+.m-release-row p {
+  margin: var(--space-1) 0 0;
+}
+
+/* The state always under the title, whatever the title's length, so the rows read alike. */
+.m-release-row .m-status-head {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.m-release-row[data-outside="true"] {
+  padding-inline-start: var(--space-3);
+  border-inline-start: 2px solid var(--color-border-strong);
+}
+
+.m-release-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.m-release .m-link {
+  align-self: flex-start;
+}
+
+.m-overview-count {
+  margin: 0 0 var(--space-2);
+  font-weight: var(--weight-semibold);
+}
+
+.m-status-section > .m-bar {
+  margin-bottom: var(--space-2);
+}
+
+.m-status-section > .m-bar > .m-subtitle {
+  margin: 0;
+}
+
+/* Help and feedback in the sheet (HelpView.tsx, FeedbackView.tsx, #2116). */
+.m-help {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.m-help-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.m-help-heading {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.m-help-text {
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.m-help-term {
+  font-weight: var(--weight-semibold);
+}
+
+.m-report {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.m-report > p {
+  margin: 0;
+}
+
+.m-report legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+}
+
+.m-report > .m-label {
+  margin-top: var(--space-2);
+}
+
+.m-report > [type="submit"] {
+  margin-top: var(--space-2);
+}
+
+.m-report-done {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Tab bar (TabBar.tsx): the pages as a floating, rounded bar above the home indicator, an icon
+   over a short label each; the page shown in the accent on a soft pill. The bar is translucent
+   with the content blurred behind it, solid where the browser cannot blur or the person asked
+   for less transparency. The page leaves room under its end so the bar never hides the last
+   row. */
+.m-tabbed {
+  --m-tabbar-height: 62px;
+  /* Clear of the system at the bottom: on iOS the bar may reach into the home indicator's inset
+     as the system's own bars do; Android's WebView reports no inset, so the app passes the height
+     of its gesture handle or buttons (--m-system-bottom) and the bar sits above them. */
+  --m-tabbar-gap: max(
+    var(--space-3),
+    calc(env(safe-area-inset-bottom) - var(--space-3)),
+    calc(var(--m-system-bottom, 0px) + var(--space-2))
+  );
+
+  padding-bottom: calc(var(--m-tabbar-height) + var(--m-tabbar-gap) + var(--space-4));
+}
+
+/* Below the bar the content fades out, so no line is cut off hard at the screen's edge. */
+.m-tabbed::after {
+  content: "";
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 5;
+  height: calc(var(--m-tabbar-gap) + var(--m-tabbar-height) / 2);
+  background: linear-gradient(to bottom, transparent, var(--color-bg) 75%);
+  pointer-events: none;
+}
+
+.m-tabbar {
+  position: fixed;
+  inset-inline: max(var(--space-4), env(safe-area-inset-left))
+    max(var(--space-4), env(safe-area-inset-right));
+  bottom: var(--m-tabbar-gap);
+  z-index: 6;
+  box-sizing: border-box;
+  display: flex;
+  gap: var(--space-0);
+  max-width: 480px;
+  height: var(--m-tabbar-height);
+  margin-inline: auto;
+  padding: 5px;
+  border: 1px solid color-mix(in srgb, var(--color-text) 10%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-bg) 72%, transparent);
+  box-shadow: var(--shadow-tabbar);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+
+/* Dark: a step lighter than the page, as raised surfaces are in the dark. */
+:root[data-theme="dark"] .m-tabbar {
+  border-color: color-mix(in srgb, var(--color-text) 14%, transparent);
+  background: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--color-surface) 55%, var(--color-border)) 78%,
+    transparent
+  );
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .m-tabbar,
+  :root[data-theme="dark"] .m-tabbar {
+    background: var(--color-surface);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .m-tabbar,
+  :root[data-theme="dark"] .m-tabbar {
+    background: var(--color-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .m-tabbar,
+  :root[data-theme="dark"] .m-tabbar {
+    border-color: var(--color-border-strong);
+    background: var(--color-bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+.m-tab {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-0);
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) ease,
+    color var(--motion-fast) ease,
+    transform 120ms ease;
+}
+
+.m-tab[aria-current="page"] {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.m-tab:active {
+  transform: scale(0.94);
+}
+
+.m-tab:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.m-tab-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.m-tab-icon svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.4;
+}
+
+.m-tab[aria-current="page"] .m-tab-icon svg {
+  stroke-width: 1.7;
+}
+
+.m-tab-label {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* A narrow phone (320 pt): the bar comes closer to the edges and the labels a little smaller,
+   so the longest labels (Spanish) still fit whole. */
+@media (max-width: 359px) {
+  .m-tabbar {
+    inset-inline: max(var(--space-2), env(safe-area-inset-left))
+      max(var(--space-2), env(safe-area-inset-right));
+    padding: var(--space-1) var(--space-0);
+  }
+
+  .m-tab-label {
+    font-size: var(--text-xs);
+  }
+}
+
+/* What waits for you: the questions' count in the waiting magenta, at the icon's top end, ringed
+   in the bar's colour so it stands off the icon. */
+.m-tab-badge {
+  position: absolute;
+  inset-block-start: -5px;
+  inset-inline-start: calc(100% - 8px);
+  box-sizing: border-box;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 2px solid var(--color-bg);
+  border-radius: var(--radius-pill);
+  background: var(--color-waiting);
+  color: var(--color-on-waiting);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  line-height: 14px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-theme="dark"] .m-tab-badge {
+  border-color: color-mix(in srgb, var(--color-surface) 55%, var(--color-border));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-tab {
+    transition: none;
+  }
+
+  .m-tab:active {
+    transform: none;
+  }
+}
+
+/* Large titles: each page opens with its name in the large, bold type of a phone's pages; its
+   refresh is a quiet text button at the title's end (pull to refresh does the same). */
+.m-main > .m-bar > .m-title,
+.m-main > .m-title:first-child {
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-bold);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.m-main > .m-bar > .m-button.m-quiet {
+  margin-inline-end: calc(-1 * var(--space-3));
+  border: 0;
+  color: var(--color-accent-text);
+  font-weight: var(--weight-medium);
+}
+
+/* The header: the wordmark and the settings in one row, the connection quietly below. */
+.m-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: 0;
+  padding-block: var(--space-2) 0;
+  border-bottom: 0;
+}
+
+.m-header-end {
+  display: contents;
+}
+
+.m-header-end > .m-icon-button {
+  grid-row: 1;
+  grid-column: 2;
+  margin-inline-end: calc(-1 * var(--space-2));
+}
+
+.m-header .m-host {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  padding-block-start: var(--space-1);
+}
+
+/* "Remember?" (#2236): the memory proposals under the questions, one card per worker run. */
+.m-memory {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.m-memory-head {
+  margin: var(--space-2) 0 0;
+  font-size: inherit;
+  font-weight: var(--weight-semibold);
+}
+
+.m-memory-card {
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-inline-start: 3px solid var(--color-waiting);
+}
+
+.m-memory-card > .m-row-repo {
+  overflow-wrap: anywhere;
+}
+
+.m-memory-entries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.m-memory-entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.m-memory-entry + .m-memory-entry {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.m-memory-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Ticking several entries (#2236): a large tick box beside the text, "Select all" above the cards. */
+.m-memory-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.m-memory-tick {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
+  accent-color: var(--color-accent);
+}
+
+.m-memory-batch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* The notice's Undo (#2236): beside its text, a real button for the thumb. */
+.m-notice-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}

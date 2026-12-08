@@ -1,0 +1,939 @@
+/*
+ * Calm hierarchy (#85): only "needs-human" speaks in full colour (magenta bars, magenta number).
+ * Blocked and every other count stay muted; zero is a light-weight muted dash (text keeps 4.5:1,
+ * the faint --dash-zero tint is only for non-text marks).
+ */
+.dashboard-view {
+  --dash-neutral: color-mix(in srgb, var(--color-text-muted) 45%, transparent);
+  --dash-blocked: color-mix(in srgb, var(--color-text-muted) 80%, transparent);
+  --dash-zero: color-mix(in srgb, var(--color-text-muted) 55%, transparent);
+  --dash-cell: 52px;
+
+  padding: var(--space-4) var(--space-3) var(--space-3);
+}
+
+.dash-head {
+  margin: 0 var(--space-2) var(--space-4);
+}
+
+/* Fixed cell width keeps five columns inside 400 pt; the repo column takes the rest. */
+.dash-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-table th,
+.dash-table td {
+  padding: 0;
+  font-weight: inherit;
+}
+
+.dash-col {
+  width: var(--dash-cell);
+  padding-bottom: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash-col--mine {
+  color: var(--color-waiting);
+  font-weight: var(--weight-semibold);
+}
+
+.dash-table tbody tr + tr {
+  border-top: 1px solid var(--color-border);
+}
+
+.dash-table tbody tr:first-child {
+  border-top: 1px solid var(--color-border);
+}
+
+.dash-repo {
+  text-align: start;
+}
+
+.dash-repo__inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding-block: var(--space-1);
+  padding-inline: 0 var(--space-1);
+}
+
+/* Magenta mark before the name: this repo has issues waiting for you. */
+.dash-repo__marker {
+  flex: 0 0 auto;
+  width: 4px;
+  height: 22px;
+  border-radius: 3px 2px 2px 3px / 2px 3px 2px 3px;
+}
+
+.dash-repo__marker--on {
+  background: var(--color-waiting);
+}
+
+.dash-repo__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dash-repo__name,
+.dash-repo__account {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash-repo__name {
+  font-weight: var(--weight-semibold);
+}
+
+.dash-repo__account {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.dash-cell {
+  padding: var(--space-0) 1px;
+  text-align: center;
+}
+
+.dash-cell__inner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 36px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-weight: var(--weight-medium);
+}
+
+.dash-cell__inner--mine {
+  color: var(--color-waiting);
+  font-weight: var(--weight-semibold);
+}
+
+button.dash-cell__inner:hover {
+  background: var(--color-hover);
+}
+
+button.dash-cell__inner:focus-visible {
+  outline-offset: -2px;
+  background: var(--color-accent-soft);
+}
+
+.dash-cell__inner--zero,
+.dash-cell__inner--empty {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-regular);
+}
+
+.dash-cell__count {
+  min-width: 1ch;
+  text-align: start;
+}
+
+/* Stack of logo bars, bottom-aligned, one per issue up to three. */
+.dash-stack {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: var(--space-0);
+  width: 18px;
+  height: 16px;
+}
+
+.dash-stack__bar {
+  display: block;
+  width: 18px;
+  height: 4px;
+  border-radius: 3px 2px 2px 3px / 2px 3px 2px 3px;
+  background: var(--dash-neutral);
+}
+
+.dash-stack__bar:nth-child(2) {
+  width: 14px;
+}
+
+.dash-stack__bar:nth-child(3) {
+  width: 16px;
+}
+
+.dash-stack--blocked .dash-stack__bar {
+  background: var(--dash-blocked);
+}
+
+/* Waiting marks share one width (decision on #85: no length scale for magenta). */
+.dash-stack--mine .dash-stack__bar {
+  width: 18px;
+  background: var(--color-waiting);
+}
+
+.dash-repo--total {
+  padding-block: var(--space-2) 0;
+  padding-inline: 10px 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.dash-total {
+  padding-top: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  text-align: center;
+}
+
+.dash-total--mine {
+  color: var(--color-waiting);
+  font-weight: var(--weight-semibold);
+}
+
+.dash-total--zero {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-regular);
+}
+
+.dash-table tfoot tr {
+  border-top: 1px solid var(--color-border);
+}
+
+/* Disclosure for repos without open issues: folded by default, one quiet line. */
+.dash-quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  margin: var(--space-0) 0;
+  padding-block: 0;
+  padding-inline: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.dash-quiet:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.dash-quiet:focus-visible {
+  outline-offset: -2px;
+  background: var(--color-accent-soft);
+}
+
+/* Chevron drawn with borders: points to the reading direction when closed, down when open. */
+.dash-quiet__chevron {
+  width: 6px;
+  height: 6px;
+  margin-inline: 3px var(--space-0);
+  border-right: 1.5px solid currentcolor;
+  border-bottom: 1.5px solid currentcolor;
+  transform: rotate(-45deg);
+  transition: transform 120ms ease-out;
+}
+
+[dir="rtl"] .dash-quiet__chevron {
+  transform: rotate(135deg);
+}
+
+.dash-quiet[aria-expanded="true"] .dash-quiet__chevron {
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-quiet__chevron {
+    transition: none;
+  }
+}
+
+/* Skeleton: grey, with the shared calm shimmer (#940). */
+.dash-skeleton__heading {
+  width: 52%;
+  height: 14px;
+  margin: 3px var(--space-2) var(--space-5);
+  border-radius: var(--radius-xs);
+  background-color: var(--color-skeleton);
+}
+
+.dash-skeleton__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 44px;
+  padding: 0 var(--space-2);
+}
+
+.dash-skeleton__line,
+.dash-skeleton__cells {
+  display: block;
+  height: 10px;
+  border-radius: var(--radius-xs);
+  background-color: var(--color-skeleton);
+}
+
+.dash-skeleton__line {
+  width: 30%;
+}
+
+.dash-skeleton__cells {
+  flex: 1 1 auto;
+}
+
+/* Open pull requests (#170): one row each, gate glyph, title, state words. Calm hierarchy:
+   failing and conflicting rows read in full ink, everything else muted. */
+.dash-pulls {
+  margin-top: var(--space-6);
+}
+
+.dash-pulls__title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-muted);
+}
+
+/* Section fold: same chevron and hover/focus language as the group heads below it. */
+.dash-pulls__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 36px;
+  padding-block: 0;
+  padding-inline: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  text-align: start;
+  color: inherit;
+  font: inherit;
+}
+
+.dash-pulls__toggle:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.dash-pulls__toggle:focus-visible {
+  outline-offset: -2px;
+  background: var(--color-accent-soft);
+}
+
+.dash-pulls__toggle[aria-expanded="true"] .dash-quiet__chevron {
+  transform: rotate(45deg);
+}
+
+.dash-pull {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-2);
+  text-align: start;
+  color: var(--color-text);
+}
+
+.dash-pull:hover {
+  background: var(--color-hover);
+}
+
+.dash-pull:focus-visible {
+  outline-offset: -2px;
+  background: var(--color-accent-soft);
+}
+
+.dash-pull__gate {
+  flex: none;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--color-text-muted);
+}
+
+.dash-pull__gate--success {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+.dash-pull__gate--pending {
+  border-color: var(--color-accent);
+}
+
+.dash-pull__gate--failure {
+  border-color: var(--color-text);
+  background: var(--color-text);
+}
+
+.dash-pull__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dash-pull__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash-pull__meta,
+.dash-pull__state {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+/* The failed check's name (#337) reads in ink like the failing state: no red. */
+.dash-pull__failed {
+  color: var(--color-text);
+  font-family: var(--font-mono);
+}
+
+.dash-pull__state {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.dash-pull--loud .dash-pull__checks--failure,
+.dash-pull--loud .dash-pull__merge--conflict {
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+}
+
+/*
+ * Questions (#237): only a compact signal; they are listed and answered in "Fragen an mich".
+ * One quiet line in the head leads there; a small magenta mark flags rows with open questions.
+ */
+.dash-asks {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-1);
+  padding-inline: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-waiting) 12%, transparent);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.dash-asks:hover {
+  background: color-mix(in srgb, var(--color-waiting) 20%, transparent);
+}
+
+.dash-asks:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.dash-asks__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--color-waiting);
+  color: var(--color-on-waiting);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+}
+
+.dash-asks__text {
+  font-weight: var(--weight-semibold);
+}
+
+.dash-asks__chevron {
+  width: 6px;
+  height: 6px;
+  margin-inline: var(--space-0) var(--space-1);
+  border-right: 1.5px solid currentcolor;
+  border-bottom: 1.5px solid currentcolor;
+  color: var(--color-text-muted);
+  transform: rotate(-45deg);
+}
+
+[dir="rtl"] .dash-asks__chevron {
+  transform: rotate(135deg);
+}
+
+.dash-repo__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.dash-repo__asks {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid var(--color-waiting);
+  color: var(--color-waiting);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+}
+
+/*
+ * Grouping (#193): a quiet segmented switch (Status | Repo | Account | Numbers) and a grouped
+ * list. Headers fold like the quiet-rows toggle; items carry a status dot, title, a muted meta
+ * line and, where a PR exists, its gate glyph. Magenta stays reserved for "waiting for me".
+ */
+.dash-groupby {
+  display: inline-flex;
+  gap: var(--space-0);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-0);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.dash-groupby__option {
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.dash-groupby__option:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+/* The chosen option is framed in ink, not only tinted (#1046): the soft ground alone is 1.13:1. */
+.dash-groupby__option[aria-pressed="true"] {
+  box-shadow: var(--pressed-ring);
+  background: var(--color-pressed-bg);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.dash-groupby__option:focus-visible {
+  outline-offset: -2px;
+}
+
+.dash-groups,
+.dash-group__items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-group + .dash-group {
+  margin-top: var(--space-3);
+}
+
+.dash-group__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 36px;
+  padding-block: 0;
+  padding-inline: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  text-align: start;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.dash-group__head:hover {
+  background: var(--color-hover);
+}
+
+.dash-group__head:focus-visible {
+  outline-offset: -2px;
+  background: var(--color-accent-soft);
+}
+
+.dash-group__head[aria-expanded="true"] .dash-group__chevron {
+  transform: rotate(45deg);
+}
+
+.dash-group__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash-group__account {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-regular);
+}
+
+.dash-group__count {
+  margin-inline-start: auto;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-hover);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  text-align: center;
+}
+
+.dash-group__head--needs_user .dash-group__count {
+  background: var(--color-waiting);
+  color: var(--color-on-waiting);
+}
+
+.dash-group__items > li {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.dash-item-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.dash-item-row > .dash-item {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.dash-item__labels,
+.dash-item__issue {
+  flex: none;
+  margin-inline-end: var(--space-2);
+}
+
+.dash-item__note {
+  flex-basis: 100%;
+  margin: 0;
+  padding-block: 0 var(--space-2);
+  padding-inline: var(--space-5) var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.dash-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 48px;
+  padding-block: var(--space-2);
+  padding-inline: var(--space-5) var(--space-2);
+  text-align: start;
+  color: var(--color-text);
+}
+
+.dash-item:hover {
+  background: var(--color-hover);
+}
+
+.dash-item:focus-visible {
+  outline-offset: -2px;
+  background: var(--color-accent-soft);
+}
+
+/* Status dot: ring = open, half = moving, filled ink = blocked, magenta = waiting for me. */
+.dash-item__dot {
+  flex: none;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--color-text-muted);
+}
+
+.dash-item--in_progress .dash-item__dot,
+.dash-item--in_review .dash-item__dot {
+  background: linear-gradient(to top, var(--color-text-muted) 50%, transparent 50%);
+}
+
+.dash-item--blocked .dash-item__dot {
+  border-color: var(--color-text);
+  background: var(--color-text);
+}
+
+.dash-item--needs_user .dash-item__dot {
+  border-color: var(--color-waiting);
+  background: var(--color-waiting);
+}
+
+.dash-item__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Up to two lines (#337): with "Status" and "Bearbeiten" beside it, a single line left only a
+   few words of the title in the narrow popover. Short titles keep one line. */
+.dash-item__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.dash-item__meta,
+.dash-item__pull {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+/* Own line under the meta, so a narrow popover never squeezes the title out (#337). */
+.dash-item__meta {
+  overflow-wrap: anywhere;
+}
+
+.dash-item__pull {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.dash-item__pull-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash-item__pull--loud {
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+}
+
+/*
+ * "Braucht dich" (#194): one compact counter per signal at the top; pressing one filters the list.
+ * Colour only for the signals: question magenta, blocked ink, CI red, stale amber. Rows carry the
+ * same calm marks (dot and word) under their meta line.
+ */
+.dash-signal,
+.dash-signal-mark {
+  --signal: var(--color-text-muted);
+}
+
+.dash-signal--question,
+.dash-signal-mark--question {
+  --signal: var(--color-waiting);
+}
+
+.dash-signal--blocked,
+.dash-signal-mark--blocked {
+  --signal: var(--color-text);
+}
+
+/* Ink like the failing pull request rows: no red (reference decision 3). */
+.dash-signal--ci,
+.dash-signal-mark--ci {
+  --signal: var(--color-text);
+}
+
+.dash-signal--stale,
+.dash-signal-mark--stale {
+  --signal: var(--color-signal-stale);
+}
+
+.dash-signals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 var(--space-2) var(--space-4);
+}
+
+.dash-signals__title {
+  margin-inline-end: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+}
+
+.dash-signals__quiet {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.dash-signal {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+.dash-signal:hover:not(:disabled) {
+  background: var(--color-hover);
+}
+
+.dash-signal:focus-visible {
+  outline-offset: 1px;
+}
+
+.dash-signal[aria-pressed="true"] {
+  border-color: var(--signal);
+  background: color-mix(in srgb, var(--signal) 12%, transparent);
+  font-weight: var(--weight-semibold);
+}
+
+.dash-signal:disabled {
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
+.dash-signal__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--signal);
+}
+
+.dash-signal:disabled .dash-signal__dot {
+  background: var(--dash-zero);
+}
+
+.dash-signal__count {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+}
+
+.dash-signals__clear {
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  text-decoration: underline;
+}
+
+.dash-signals__clear:hover {
+  color: var(--color-text);
+}
+
+.dash-item__signals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-0) var(--space-3);
+  font-size: var(--text-xs);
+}
+
+.dash-signal-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--signal);
+}
+
+.dash-signal-mark::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentcolor;
+}
+
+.dash-group__head--question .dash-group__count {
+  background: var(--color-waiting);
+  color: var(--color-on-waiting);
+}
+
+/* Undo after closing from the Leitstand (#200): the closed issue leaves the list. */
+.dash-undo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.dash-undo__text {
+  flex: 1 1 200px;
+  margin: 0;
+}
+
+/*
+ * Throughput line (#482): one quiet row under the signals. Bars stay in ink tones, the running
+ * (partial) week lighter; an empty week keeps a hairline so the eight weeks read as a series.
+ */
+.dash-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.dash-metrics__title {
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+}
+
+.dash-metrics__note,
+.dash-metrics__value {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-metrics__bars {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-0);
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-metrics__week {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  width: 8px;
+  height: 100%;
+  border-block-end: 1px solid var(--dash-zero);
+}
+
+.dash-metrics__bar {
+  width: 100%;
+  border-radius: 2px 2px 0 0;
+  background: var(--dash-blocked);
+}
+
+.dash-metrics__week--running .dash-metrics__bar {
+  background: var(--dash-neutral);
+}

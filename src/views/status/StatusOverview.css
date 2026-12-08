@@ -1,0 +1,468 @@
+/* Status page (#519, #924): a full-window dialog like the feedback dialog, with one sentence, the
+   system's key figures and one line per part with its last day in a reading-width column. */
+.status {
+  box-sizing: border-box;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.status[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.status::backdrop {
+  background: var(--color-scrim);
+}
+
+/* The sheet covers the whole window, title bar included (#337): on macOS the window buttons
+   sit in the reserved inset (tokens.css), as in the app header, and the bar drags the window. */
+.status__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-block-size: max(48px, var(--titlebar-height));
+  padding: var(--space-3) var(--space-4);
+  padding-left: max(var(--space-4), var(--titlebar-inset));
+  user-select: none;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.status__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.status__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-0) var(--space-3);
+  min-width: 0;
+}
+
+/* When the shown read started, or that a pressed refresh still runs (#1360). */
+.status__stamp {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.status__header-actions {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.status__icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: background var(--motion-fast);
+}
+
+.status__icon-button[aria-disabled="true"] {
+  cursor: default;
+}
+
+.status__icon-button--spinning svg {
+  animation: status-spin 1s linear infinite;
+}
+
+@keyframes status-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.status__icon-button:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.status__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(var(--measure) + 2 * var(--page-gutter));
+  margin-inline: auto;
+  padding: var(--space-5) var(--page-gutter) var(--page-gutter);
+  overflow-y: auto;
+}
+
+/* A long page (the opened activity log, #933) scrolls; no block shrinks to make room. */
+.status__body > * {
+  flex-shrink: 0;
+}
+
+/* The one sentence: "All running", or what is not, with the header's dot colours. */
+.status__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.status__summary--quiet {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-regular);
+}
+
+.status__summary-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-success);
+}
+
+.status__summary--halted .status__summary-dot {
+  background: var(--color-danger);
+}
+
+.status__summary--stopped .status__summary-dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--color-text-muted);
+}
+
+.status__lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.status__line {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 44px;
+  box-sizing: border-box;
+  justify-content: center;
+  padding: var(--space-2) var(--space-3);
+}
+
+/* Name, the last day and the state in one row; on a narrow page the day moves below the name and
+   the state stays at the end of the first row. */
+.status__line-head {
+  display: grid;
+  grid-template-areas: "name history state";
+  grid-template-columns: minmax(0, 1fr) auto minmax(7rem, max-content);
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+
+.status__line-name {
+  grid-area: name;
+  min-width: 0;
+  font-weight: var(--weight-semibold);
+}
+
+.status__line-head > .status__history {
+  grid-area: history;
+}
+
+/* The chip's own 45 % cap would resolve against its grid cell and cut the state short. */
+.status__line-head > .chip {
+  grid-area: state;
+  justify-self: end;
+  max-width: none;
+}
+
+@media (max-width: 560px) {
+  .status__line-head {
+    grid-template-areas:
+      "name state"
+      "history history";
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+
+  .status__line-head > .status__history {
+    justify-self: start;
+  }
+}
+
+/* What the part did last and over the day, in one quiet line, parted like the notes (" · "). */
+.status__line-facts {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The last day, one mark per clock hour, the current hour last; the hours without trouble beside. */
+.status__history {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.status__marks {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.status__mark {
+  width: 5px;
+  height: 14px;
+  border-radius: 1px;
+  background: var(--color-border);
+}
+
+.status__mark[data-mark="ok"] {
+  background: var(--color-success);
+}
+
+.status__mark[data-mark="needs"] {
+  background: var(--color-waiting);
+}
+
+/* Ink, never red (#735). */
+.status__mark[data-mark="error"] {
+  background: var(--color-text);
+}
+
+.status__mark[data-mark="stopped"] {
+  background: var(--color-text-muted);
+}
+
+.status__share {
+  min-inline-size: 5.5em;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* The system's key figures: a row of small tiles that wraps on a narrow page. */
+.status__figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Label, figure and hint share the rows of the strip, so a label on two lines keeps every figure
+   on one level. */
+.status__figure {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  align-content: start;
+  row-gap: var(--space-0);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.status__figure-label,
+.status__figure-hint {
+  overflow-wrap: anywhere;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.status__figure-value {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.status__figure-unit {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+}
+
+/* A line that leads on (the resolver to the stuck issues): the whole line is the button, with the
+   list's hover. */
+.status__line--link {
+  padding: 0;
+}
+
+/* With a note below, the head is only as tall as the other lines' heads. */
+.status__line-open:not(:last-child) {
+  min-height: 0;
+  padding-block-end: 0;
+}
+
+/* What follows the clickable head (its note, a problem) keeps the line's inner spacing. */
+.status__line--link > :not(.status__line-open) {
+  margin-inline: var(--space-3);
+}
+
+.status__line--link > :last-child:not(.status__line-open) {
+  margin-block-end: var(--space-2);
+}
+
+.status__line-open {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background var(--motion-fast);
+}
+
+.status__line-open > .status__line-text {
+  margin-block-start: var(--space-1);
+}
+
+.status__line-open:hover {
+  background: var(--color-hover);
+}
+
+.status__line-open:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.status__line-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.status__line-text--muted {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* A line with a problem: ink rule for errors, magenta while it waits for you (#735). */
+.status__problem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-2);
+  border-inline-start: 2px solid var(--color-error-bg);
+}
+
+.status__problem--you {
+  border-inline-start-color: var(--color-waiting);
+}
+
+/* For support, collapsed: last activity, versions and process ids. */
+.status__details-summary {
+  width: fit-content;
+  padding: var(--space-0) var(--space-1);
+  margin-inline-start: calc(-1 * var(--space-1));
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.status__details-summary:hover {
+  color: var(--color-text);
+}
+
+/* The forge log (#933): its one-line hint beside the title, the log below once opened. */
+.status__details-hint {
+  margin-inline-start: var(--space-2);
+  font-weight: var(--weight-regular);
+}
+
+[data-testid="status-activity"] > .control-activity {
+  margin-block-start: var(--space-2);
+}
+
+.status__facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.status__fact {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.status__fact dt {
+  color: var(--color-text);
+}
+
+.status__fact dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-0) var(--space-3);
+  margin: 0;
+}
+
+.status :focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status__icon-button {
+    transition: none;
+  }
+
+  .status__icon-button--spinning svg {
+    animation: none;
+  }
+}
+
+/* The one step that fixes the line, with its outcome beside it. */
+.status__fix {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-start: var(--space-1);
+}
+
+/* The status still loading (#1421): the shared load line. */
+.status__loading {
+  max-inline-size: 28rem;
+}
+
+.status__body:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}

@@ -1,0 +1,16 @@
+status:bereit	ready
+status:ready	ready
+status:blockiert	blocked
+status:blocked	blocked
+status:in-arbeit	in-progress
+status:in-progress	in-progress
+status:review	in-review
+status:in-review	in-review
+an:mensch	needs-human
+ready-for-human	needs-human
+prio:1	priority:p1
+prio:2	priority:p2
+prio:3	priority:p3
+release:muss	release:next
+release:now	release:next
+release:blocker	release:next

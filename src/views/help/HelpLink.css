@@ -1,0 +1,53 @@
+/* Contextual "?" of a view: as quiet as the other icon buttons of a header. */
+.help-link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+  transition:
+    background var(--motion-fast),
+    color var(--motion-fast);
+}
+
+.help-link svg {
+  display: block;
+  flex: none;
+}
+
+/* A question mark reads the same in both directions: never mirrored with a view's arrows. */
+[dir="rtl"] .help-link.help-link svg {
+  scale: none;
+  transform: none;
+}
+
+.help-link--text {
+  height: 24px;
+  padding-inline: var(--space-1) var(--space-2);
+}
+
+.help-link:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.help-link:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .help-link {
+    transition: none;
+  }
+}

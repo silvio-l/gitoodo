@@ -1,0 +1,278 @@
+/* Filter and sort bar of the list views (#61). Calm: neutral outlines, no motion, no colour
+   beyond ink and the teal focus ring (magenta stays reserved for "waiting"). */
+
+.filter-bar {
+  margin: 0 var(--space-2) var(--space-3);
+}
+
+/* The open panel hangs below this row, over the list. */
+.filter-bar__row {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Active filters: the toggle carries an ink outline instead of a colour. */
+.filter-bar__toggle--active {
+  border-color: var(--color-text);
+}
+
+.filter-bar__count {
+  margin-inline-start: auto;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.filter-panel {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  inset-inline-start: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(320px, 100%);
+  max-height: 70vh;
+  overflow: auto;
+  padding: var(--space-3) var(--space-3) 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-popover);
+}
+
+.filter-panel--sort {
+  width: min(280px, 100%);
+  padding-bottom: var(--space-2);
+}
+
+.filter-group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.filter-group__legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.filter-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+
+.filter-option:hover {
+  background: var(--color-hover);
+}
+
+.filter-option input {
+  flex: 0 0 auto;
+  margin: 0;
+  accent-color: var(--color-primary-bg);
+}
+
+.filter-option__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Repo group (#134): search on top, item count at the end of each row. */
+.filter-search {
+  margin-bottom: var(--space-1);
+}
+
+.filter-search__input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+.filter-search__input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.filter-option__count {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  padding-inline-start: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.filter-group__item {
+  display: contents;
+}
+
+.filter-group__sub {
+  margin: var(--space-2) 0 var(--space-0);
+  padding: 0 var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.filter-group__note {
+  margin: 0;
+  padding: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* The fixed order rules under the sort choices (#1066): set apart from the radio options. */
+.filter-panel__rules {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-2);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+
+.filter-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  padding-inline-start: var(--space-1);
+}
+
+.filter-date {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+/* An incomplete or impossible date (#1370): named in words below the fields, not by colour alone. */
+.filter-date-error {
+  display: block;
+  margin-top: var(--space-1);
+  padding-inline-start: var(--space-1);
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.filter-date input {
+  min-height: 28px;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+.filter-date input[aria-invalid="true"] {
+  /* The second pixel as an inset shadow, so the marked field keeps its width and "To" stays put. */
+  border-color: var(--color-text);
+  box-shadow: inset 0 0 0 1px var(--color-text);
+}
+
+.filter-date input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.filter-panel__footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 calc(-1 * var(--space-3));
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.filter-chips__list {
+  display: contents;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-height: 24px;
+  padding-block: 0;
+  padding-inline: var(--space-2) var(--space-0);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+}
+
+.filter-chip__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-chip__group {
+  color: var(--color-text-muted);
+}
+
+.filter-chip__remove {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.filter-chip__remove:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.filter-chips__reset {
+  min-height: 24px;
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+}

@@ -1,0 +1,73 @@
+/* Hover actions on a card: hidden until the card is hovered or holds the focus (always shown
+   without hover). Fixed 28 px squares, so the copied check never moves anything. */
+
+.share-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-0);
+  margin-inline-end: var(--space-1);
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+
+:hover > .share-actions,
+:focus-within > .share-actions,
+.board-item:hover .share-actions,
+.board-item:focus-within .share-actions,
+.release-row:hover .share-actions,
+.release-row:focus-within .share-actions,
+.share-actions[data-status="copied"],
+.share-actions[data-status="failed"] {
+  opacity: 1;
+}
+
+.share-action {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+}
+
+.share-action:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.share-actions[data-status="copied"] .share-action:first-child {
+  color: var(--color-accent);
+}
+
+.share-actions[data-status="failed"] .share-action:first-child {
+  color: var(--color-text);
+}
+
+.share-action__icon {
+  display: grid;
+  animation: share-pop 120ms ease-out;
+}
+
+@keyframes share-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+@media (hover: none) {
+  .share-actions {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .share-actions {
+    transition: none;
+  }
+
+  .share-action__icon {
+    animation: none;
+  }
+}

@@ -1,0 +1,9 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 24c503b938e0c50712494845913192963fa3d76979ab088d1d15902b05d143d2 # shrinks to account = "0", repo = "#", number = 0
+cc aa6e5e52ef53f95c929d571a6d66ebad8d6b44e69b29df64e41e0a7ee7f4666d # shrinks to size = 32768
+cc 7f981338dd7b4070454b32f7c05231c433accdd6c0d51678ae55614d02244958 # shrinks to body = "", q = AskQuestion { text: "Which a?", kind: "single", options: [AskOption { label: "A", consequence: Some("Choose A") }, AskOption { label: "a", consequence: Some("Choose a") }], recommendation: Some("a") }, tilde = false, width = 3

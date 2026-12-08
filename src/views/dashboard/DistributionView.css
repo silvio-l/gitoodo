@@ -1,0 +1,184 @@
+/* Distribution subpage of "All repos" (#2364): calm list of active repositories with live share
+   preview and three-step segmented toggle. Brand tokens only; pressed segments follow --pressed-ring
+   for WCAG 2.2 AA and forced-colors visibility. */
+
+.dist-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.dist-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.dist-summary__counts {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.dist-summary__legend,
+.dist-summary__note,
+.dist-row__account {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.dist-error {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+.dist-empty {
+  padding: var(--space-4) 0;
+}
+
+.dist-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.dist-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+}
+
+.dist-row + .dist-row {
+  border-top: 1px solid var(--color-border);
+}
+
+.dist-row__info {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.dist-row__name {
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.dist-row__preview {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.dist-row__share {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dist-row__bar {
+  display: inline-flex;
+  flex: 0 1 120px;
+  min-width: 48px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-border);
+}
+
+.dist-row__bar-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--color-text-muted);
+  transition: width var(--motion-fast) ease-out;
+}
+
+.dist-row__bar-fill--high {
+  background: var(--color-accent);
+}
+
+.dist-row__bar-fill--low {
+  opacity: 0.65;
+}
+
+.dist-switch {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: var(--space-0);
+  padding: var(--space-0);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.dist-switch__option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.dist-switch__option:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+/* Ink edge over tint (#1096): >= 3:1 contrast in light, dark and high-contrast themes. */
+.dist-switch__option[aria-pressed="true"] {
+  box-shadow: var(--pressed-ring);
+  background: var(--color-pressed-bg);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.dist-switch__option:focus-visible {
+  outline-offset: -2px;
+}
+
+.dist-switch__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dist-switch__icon svg {
+  width: 12px;
+  height: 12px;
+}
+
+.dist-switch__option[data-level="high"][aria-pressed="true"] .dist-switch__icon {
+  color: var(--color-accent-text);
+}
+
+@media (forced-colors: active) {
+  .dist-row__bar {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+
+  .dist-row__bar-fill {
+    background: Highlight;
+    opacity: 1;
+  }
+}

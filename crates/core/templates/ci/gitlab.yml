@@ -1,0 +1,15 @@
+# Gate pipeline created by Gitoodo. The job runs for merge requests, and "pipelines must succeed"
+# gates the merge. It runs .gitoodo/gate.sh when the repository has one, otherwise the usual
+# install and test commands of the projects it finds (Node.js, Rust, Go, Python, Maven, Gradle,
+# .NET, Ruby, PHP). A tool the image lacks fails the job and the log says how to fix it.
+{{check}}:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  interruptible: true
+  timeout: 30m
+  variables:
+    GATE_FILE: .gitlab-ci.yml
+    GATE_FIX: Set image in .gitlab-ci.yml to an image that has it.
+  script:
+    - |
+      {{checks}}

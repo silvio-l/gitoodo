@@ -1,0 +1,37 @@
+{
+  "valid": {
+    "error": {
+      "kind": "error",
+      "message": "TypeError: card is undefined",
+      "source": "tauri://localhost/assets/index.js",
+      "line": 12,
+      "column": 5,
+      "stack": "TypeError: card is undefined\n    at render (tauri://localhost/assets/index.js:12:5)"
+    },
+    "rejection": {
+      "kind": "rejection",
+      "message": "Error: load failed",
+      "stack": "Error: load failed\n    at load (tauri://localhost/assets/index.js:40:9)"
+    },
+    "rejection_value": {
+      "kind": "rejection",
+      "message": "{\"kind\":\"store\",\"message\":\"disk full\"}"
+    },
+    "invoke": {
+      "kind": "invoke",
+      "message": "token rejected by the forge",
+      "command": "check_token",
+      "error_kind": "token_invalid"
+    }
+  },
+  "invalid": {
+    "unknown_field": {
+      "kind": "invoke",
+      "message": "x",
+      "command": "add_account",
+      "args": { "token": "ghp_secret" }
+    },
+    "unknown_kind": { "kind": "warning", "message": "x" },
+    "missing_message": { "kind": "error" }
+  }
+}

@@ -1,0 +1,104 @@
+/* Settings → Phone (#1687). The QR code keeps its white ground in dark mode, so every camera
+   reads it; the page around it follows the theme. */
+.mobile-state p,
+.mobile-pairing p {
+  margin: 0;
+}
+
+.mobile-muted {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.mobile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.mobile-qr {
+  align-self: flex-start;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+}
+
+.mobile-address {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.mobile-address__url {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.mobile-devices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mobile-device {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.mobile-device__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.mobile-device__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mobile-device__name {
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.mobile-device__meta {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Push switches of one phone (#1897), under its name. */
+.mobile-device__push {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.mobile-relay__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.mobile-relay__form .input {
+  flex: 1 1 16rem;
+  min-width: 0;
+}

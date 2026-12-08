@@ -1,0 +1,156 @@
+/*
+ * Board subpages (#729, #933): the page frame, the worker list, list and detail of the Issues
+ * page and the blocks of direct mode. Brand tokens only: magenta marks what waits for the user,
+ * teal what runs; no red.
+ */
+
+.board-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.board-page-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.board-page-section .section-header {
+  align-items: center;
+  min-height: 28px;
+}
+
+.board-worker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline-end: var(--space-2);
+}
+
+@container glance-section (max-width: 20rem) {
+  .board-worker {
+    flex-wrap: wrap;
+    padding-block-end: var(--space-2);
+  }
+
+  .board-worker > .board-terminal {
+    margin-inline-start: var(--space-3);
+  }
+}
+
+/* ---- Workers ---------------------------------------------------------------------------------- */
+
+.board-workers {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+/* ---- Work: list and detail ------------------------------------------------------------------- */
+
+.board-work-split .list-detail {
+  height: auto;
+  min-height: 320px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+/* The list stays in view while the detail of a long repo scrolls with the page. */
+.board-work-split .list-detail__list {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  max-height: 100vh;
+}
+
+.board-work-list {
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+}
+
+.board-work-list__repo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  text-align: start;
+}
+
+.board-work-list__repo:hover {
+  background: var(--color-hover);
+}
+
+.board-work-list__repo[aria-current="true"] {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-weight: var(--weight-semibold);
+}
+
+/* Wraps a long repository name beside the narrow list's counts instead of cutting it (#1161). */
+.board-work-list__name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Needs you: the shared disc with "?" (#919). */
+.board-work-list__waiting {
+  display: inline-flex;
+  flex: none;
+}
+
+.board-work-detail {
+  padding: var(--space-3);
+}
+
+.board-repo__pinned {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-1) var(--space-1);
+  font-size: var(--text-md);
+}
+
+/* ---- Direct mode ----------------------------------------------------------------------------- */
+
+/* The direct board's blocks bring their own margins; a flex gap on top would double them. */
+.board-page--direct {
+  display: block;
+}
+
+.dash-now {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-4);
+}
+
+.dash-now > .dash-asks {
+  align-self: flex-start;
+}
+
+.dash-now__headline {
+  margin: 0 var(--space-2);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.dash-signal-on {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 var(--space-2) var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Large window (#757): the four lists side by side instead of two by two, so a short list does
+   not leave a hole under it. */

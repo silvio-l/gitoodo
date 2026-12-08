@@ -1,0 +1,22 @@
+⏺ Status: all three fixes and their tests are written. Now compiling and running the targeted tests (core crate first).
+
+  Ran 5 shell commands
+
+⏺ Core tests pass. Now the app crate (Tauri side) tests.
+
+  Ran 1 shell command
+
+  ⎿  You've hit your 5-hour limit · resets 11:50am (Europe/Berlin)
+
+⏺ Usage limit reached · continuing automatically at 11:50am · esc to cancel
+
+❯ continue
+
+⏺ Usage limit reached again · continuing automatically at 11:50am · esc to cancel
+
+  ⎿  You've hit your 5-hour limit · resets 11:50am (Europe/Berlin)
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+  ⚠ Usage limit reached · limit resets 11:50am
+    Continuing automatically at 11:50am · Esc to cancel · /usage-credits to continue now

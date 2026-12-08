@@ -1,0 +1,35 @@
+/* The steps that bring a worker computer's desktop control back, for the person at it. */
+.desktop-recovery {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.desktop-recovery__intro {
+  margin: 0;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.desktop-recovery__steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+}
+
+.desktop-recovery__step {
+  overflow-wrap: anywhere;
+}
+
+.desktop-recovery__note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.desktop-recovery__note:empty {
+  display: none;
+}

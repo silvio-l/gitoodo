@@ -1,0 +1,109 @@
+/* Introduction tour: a transparent modal over the app; the spotlight's shadow dims everything but
+   the highlighted element, the bubble explains it. */
+.tour {
+  box-sizing: border-box;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  overflow: hidden;
+}
+
+.tour::backdrop {
+  background: transparent;
+}
+
+.tour__shade {
+  position: fixed;
+  inset: 0;
+  background: var(--color-scrim);
+}
+
+.tour__spot {
+  position: fixed;
+  box-sizing: border-box;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--color-accent);
+  box-shadow: 0 0 0 200vmax var(--color-scrim);
+  pointer-events: none;
+  transition:
+    top var(--motion-fast),
+    left var(--motion-fast),
+    width var(--motion-fast),
+    height var(--motion-fast);
+}
+
+.tour__bubble {
+  position: fixed;
+  box-sizing: border-box;
+  width: min(320px, calc(100vw - 16px));
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-dialog);
+}
+
+.tour__progress {
+  margin: 0 0 var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.tour__title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  line-height: 1.3;
+}
+
+.tour__text {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.tour__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tour__spacer {
+  flex: 1;
+}
+
+.tour__skip {
+  padding-block: var(--space-1);
+  padding-inline: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.tour__skip:hover {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+.tour :focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour__spot {
+    transition: none;
+  }
+}

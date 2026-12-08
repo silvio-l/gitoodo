@@ -1,0 +1,15 @@
+/* 6 px ink dot; the ink token flips with the theme (dark: light ink), so contrast holds in both. */
+.unseen-dot {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-check);
+}
+
+@media (forced-colors: active) {
+  .unseen-dot {
+    background: CanvasText;
+  }
+}

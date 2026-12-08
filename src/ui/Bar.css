@@ -1,0 +1,67 @@
+.bar-column {
+  display: flex;
+  align-items: center;
+  flex: 0 0 var(--bar-column);
+  width: var(--bar-column);
+}
+
+/* Soft, slightly uneven radius echoes the hand-drawn logo bars. */
+.bar {
+  display: block;
+  height: var(--bar-height);
+  border-radius: 5px 4px 4px 5px / 4px 5px 4px 5px;
+  transition:
+    width var(--motion-fast) ease-out,
+    background-color var(--motion-fast) ease-out;
+}
+
+.bar--waiting {
+  background: var(--color-waiting);
+}
+
+.bar--handled {
+  background: var(--color-accent);
+}
+
+.bar--skeleton {
+  background-color: var(--color-skeleton);
+}
+
+.bar--step-1 {
+  width: var(--bar-step-1);
+}
+
+.bar--step-2 {
+  width: var(--bar-step-2);
+}
+
+.bar--step-3 {
+  width: var(--bar-step-3);
+}
+
+/* Forced colours (#1397) drop the bar's background, so a question's waiting or handled bar left an
+   empty gap. The bars keep system colours: waiting in the selection colour, handled in the text
+   colour, a skeleton in the muted colour. */
+@media (forced-colors: active) {
+  .bar {
+    forced-color-adjust: none;
+  }
+
+  .bar--waiting {
+    background: Highlight;
+  }
+
+  .bar--handled {
+    background: CanvasText;
+  }
+
+  .bar--skeleton {
+    background-color: GrayText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    transition: none;
+  }
+}

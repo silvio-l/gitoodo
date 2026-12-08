@@ -1,0 +1,9 @@
+/* Icons that point along the reading direction (back, chevron, forward) mirror in right-to-left
+   text. The path mirrors about the centre of the 16 x 16 view box, not the <svg> element: a CSS
+   transform on the element widened the accessibility frame WebKit reports for the button around it
+   by about 10 pt, so VoiceOver's outline ran into the next control or out of the window (#1161). */
+[dir="rtl"] .icon--directional path {
+  transform: scaleX(-1);
+  transform-box: view-box;
+  transform-origin: center;
+}

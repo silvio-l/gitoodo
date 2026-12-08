@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  MSIX manifest template for the Microsoft Store build. Replace the @PLACEHOLDERS@ with the values
+  of the Partner Center reservation for submission, or local test values (package.ps1).
+  Capability and startup task choices are explained in docs/permissions.md.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap5 rescap">
+
+  <Identity Name="@IDENTITY_NAME@" Publisher="@PUBLISHER@" Version="@VERSION@.0" ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>Gitoodo</DisplayName>
+    <PublisherDisplayName>@PUBLISHER_DISPLAY_NAME@</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+    <Resource Language="de-de" />
+  </Resources>
+
+  <Applications>
+    <Application Id="Gitoodo" Executable="gitoodo-app.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Gitoodo"
+        Description="Issues and notifications from your Git forge in the tray."
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <!-- Start at sign-in. The user switches it in Settings > Apps > Startup; autostart in the
+             app calls StartupTask.RequestEnableAsync (see docs/permissions.md). -->
+        <uap5:Extension Category="windows.startupTask">
+          <uap5:StartupTask TaskId="GitoodoStartup" Enabled="false" DisplayName="Gitoodo" />
+        </uap5:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <!-- Required for a Win32/Tauri app packaged as MSIX; the only capability besides internet. -->
+    <rescap:Capability Name="runFullTrust" />
+    <!-- Outgoing connections to the forge on the internet. -->
+    <Capability Name="internetClient" />
+    <!-- Self-hosted forges in the home or company network. -->
+    <Capability Name="privateNetworkClientServer" />
+  </Capabilities>
+</Package>

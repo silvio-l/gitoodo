@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "links",
+  "description": "The settings open the privacy policy and the legal notice in the browser; no other address.",
+  "windows": ["main"],
+  "platforms": ["iOS", "android"],
+  "permissions": [
+    "core:app:allow-version",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "https://gitoodo.com/*" }, { "url": "https://www.silvio-und-maik.de/*" }]
+    }
+  ]
+}

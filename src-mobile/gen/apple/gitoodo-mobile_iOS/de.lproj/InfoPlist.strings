@@ -1,0 +1,3 @@
+/* Generated from src/i18n/mobile.ts by src/i18n/mobilePermissions.test.ts. */
+NSCameraUsageDescription = "Gitoodo scannt mit der Kamera den QR-Code, mit dem du dieses Smartphone mit Gitoodo auf deinem Rechner koppelst.";
+NSLocalNetworkUsageDescription = "Gitoodo verbindet sich im WLAN mit Gitoodo auf deinem Rechner, um deine Fragen zu laden und zu beantworten.";

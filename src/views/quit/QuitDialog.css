@@ -1,0 +1,126 @@
+/* Quit choice while background services run (#737). */
+.quit-dialog {
+  box-sizing: border-box;
+  width: min(460px, calc(100% - 2 * var(--space-4)));
+  max-height: calc(100% - 2 * var(--space-4));
+  overflow: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.quit-dialog::backdrop {
+  background: var(--color-scrim);
+}
+
+.quit-dialog__title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.quit-dialog__intro {
+  margin: 0 0 var(--space-2);
+  line-height: 1.45;
+}
+
+.quit-dialog__services {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.quit-dialog__service {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.quit-dialog__choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.quit-dialog__choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.quit-dialog__choice:hover:not([aria-disabled="true"]) {
+  border-color: var(--color-accent);
+}
+
+.quit-dialog__choice[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.quit-dialog__choice-title {
+  font-weight: var(--weight-semibold);
+}
+
+.quit-dialog__choice-text,
+.quit-dialog__hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.quit-dialog > .error-bar {
+  margin-top: var(--space-3);
+}
+
+.quit-dialog__remember {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  cursor: pointer;
+}
+
+.quit-dialog__remember input {
+  margin: 2px 0 0;
+}
+
+.quit-dialog__remember-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+}
+
+.quit-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.quit-dialog__actions > .quit-dialog__hint {
+  margin-inline-end: auto;
+}
+
+/* The unsaved drafts a quit would discard (#1386). */
+.quit-dialog__drafts {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  line-height: 1.45;
+}

@@ -1,0 +1,217 @@
+/* Jump palette (#1570): fills the narrow popover and small windows, a card from 560px up (as the
+   shortcut sheet). Logical properties only, so it mirrors in Arabic. */
+.palette {
+  box-sizing: border-box;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.palette[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.palette::backdrop {
+  background: var(--color-scrim);
+}
+
+/* Below 560px the palette covers the whole window, title bar included (#337): on macOS the window
+   buttons sit in the reserved inset (tokens.css), on their physical left in every language. */
+.palette__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-block-size: max(44px, var(--titlebar-height));
+  padding: var(--space-2) var(--space-4);
+  padding-left: max(var(--space-4), var(--titlebar-inset));
+  user-select: none;
+}
+
+.palette__title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.palette__close {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.palette__close:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.palette__search {
+  position: relative;
+  padding: 0 var(--space-4) var(--space-2);
+  border-block-end: 1px solid var(--color-border);
+}
+
+.palette__search-icon {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: calc(var(--space-4) + var(--space-2));
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.palette__input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 34px;
+  padding-block: 0;
+  padding-inline: calc(var(--space-2) + 20px) var(--space-2);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-md);
+}
+
+.palette__input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.palette__input:focus-visible {
+  border-color: var(--color-accent);
+  outline: var(--focus-ring);
+  outline-offset: 0;
+}
+
+.palette__list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: var(--space-2) var(--space-2) var(--space-3);
+  overflow-y: auto;
+}
+
+.palette__group {
+  display: flex;
+  flex-direction: column;
+}
+
+.palette__group-title {
+  padding: var(--space-1) var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.palette__option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+  min-height: 36px;
+  padding: var(--space-1) var(--space-2);
+  border-inline-start: 3px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.palette__option[aria-selected="true"] {
+  border-inline-start-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.palette__label,
+.palette__detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette__label {
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.palette__detail,
+.palette__more {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.palette__more {
+  padding: var(--space-0) var(--space-2) 0;
+}
+
+.palette__empty {
+  margin: var(--space-4) 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.palette__keys {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-block-start: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.palette :focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (min-width: 560px) {
+  .palette {
+    /* Centred by the inset and auto margins, not a transform (#1161), near the top like a
+       field the eye expects there. */
+    inset: 0;
+    margin: max(48px, calc(var(--titlebar-height) + 16px)) auto auto;
+    width: min(560px, calc(100% - 48px));
+    height: fit-content;
+    max-height: calc(100% - 2 * max(48px, calc(var(--titlebar-height) + 16px)));
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-dialog);
+  }
+
+  /* As a card the palette no longer reaches the window buttons. */
+  .palette__header {
+    min-block-size: 0;
+    padding-left: var(--space-4);
+  }
+}
+
+/* Forced colours drop the tint (#1097): the chosen option keeps a system-coloured bar, and the
+   transparent outline turns into a frame in the system's colour. */
+@media (forced-colors: active) {
+  .palette__option[aria-selected="true"] {
+    border-inline-start-color: Highlight;
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+  }
+}

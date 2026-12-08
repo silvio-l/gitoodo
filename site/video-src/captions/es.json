@@ -1,0 +1,42 @@
+{
+  "lang": "es",
+  "dir": "ltr",
+  "note": "Datos de demostración",
+  "poster": {
+    "headline": "De la idea a la pull request fusionada.",
+    "sub": "Así recorre un issue Gitoodo."
+  },
+  "scenes": {
+    "chat": {
+      "kicker": "1 · Proyecto",
+      "headline": "En el chat del orquestador cuentas qué quieres construir.",
+      "sub": "Gitoodo propone los issues. No se crea nada hasta que pulsas «Aplicar»."
+    },
+    "ready": {
+      "kicker": "2 · Listo",
+      "headline": "Cuando un issue está claro, pasa a «Listo».",
+      "sub": "«Todos los repos» muestra el estado de cada issue y su motivo."
+    },
+    "work": {
+      "kicker": "3 · Desarrollo",
+      "headline": "Cada issue listo lo toma un agente.",
+      "sub": "De «En curso» a «En revisión», ves cada paso."
+    },
+    "question": {
+      "kicker": "4 · Pregunta",
+      "headline": "Si falta una decisión, el agente te pregunta.",
+      "sub": "La recomendación ya viene marcada."
+    },
+    "answer": {
+      "kicker": "4 · Pregunta",
+      "headline": "Un clic y el agente sigue trabajando.",
+      "sub": "Tu respuesta llega al issue como comentario."
+    },
+    "overview": {
+      "kicker": "5 · Resumen",
+      "headline": "El resumen muestra tu semana en cifras.",
+      "sub": "Merges, respuestas, ocupación de workers. Lo que te espera está en «Para mí»."
+    }
+  },
+  "end": "Gratis · Código abierto · macOS y Windows"
+}

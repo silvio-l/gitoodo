@@ -1,0 +1,500 @@
+import type { Translation } from "./catalogue";
+import { defineMessages } from "./define";
+
+/**
+ * Gitoodo's working copies (#755): the clone folder chosen in the onboarding before anything is
+ * cloned, the folders with the user's own checkouts, the background clones, and the clone
+ * folder's size in Settings › Orchestrierung and the status window.
+ */
+export const copies = defineMessages({
+  de: {
+    title: "Wo sollen Gitoodos Arbeitskopien liegen?",
+    text: "Worker brauchen von jedem Repo eine lokale Kopie. Checkouts, die du schon hast, nutzt Gitoodo mit. Die übrigen klont es erst nach deiner Bestätigung in diesen Ordner, im Hintergrund und nur mit den Dateien, die gebraucht werden.",
+    cloneRoot: "Ordner für neue Kopien",
+    free: "{free} frei auf diesem Laufwerk",
+    freeUnknown: "Freier Platz unbekannt",
+    estimate: {
+      one: "Etwa {size} für {count} neue Kopie",
+      other: "Etwa {size} für {count} neue Kopien",
+    },
+    estimateUnknown: {
+      one: "davon {count} ohne Größenangabe",
+      other: "davon {count} ohne Größenangabe",
+    },
+    nothingToClone: "Alle gewählten Repos liegen schon vor; nichts wird geklont.",
+    tight: "Auf dem Laufwerk wird es für die neuen Kopien knapp.",
+    checkoutsTitle: "Hast du schon Checkouts?",
+    checkoutsText:
+      "Füge die Ordner hinzu, in denen deine eigenen Checkouts liegen. Gitoodo sucht darin bis zu drei Ebenen tief nach den gewählten Repos und arbeitet in den gefundenen Kopien, statt neu zu klonen.",
+    remove: "{folder} entfernen",
+    suggesting: "Suche in deinem Home-Ordner nach Checkouts …",
+    suggestion: {
+      one: "Gefunden: {folder} ({count} Repo)",
+      other: "Gefunden: {folder} ({count} Repos)",
+    },
+    suggestionHint: "Übernommen wird nur, was du ankreuzt.",
+    suggestNone: "Im Home-Ordner hat Gitoodo keine Checkouts der gewählten Repos gefunden.",
+    suggestFailed:
+      "Die Suche im Home-Ordner hat nicht geklappt. Füge deine Ordner mit „Ordner hinzufügen …“ hinzu.",
+    guardedText:
+      "Nicht durchsucht: {folders}. macOS fragt bei diesen Ordnern nach, bevor eine App hineinsieht. Liegen dort Checkouts, kann Gitoodo sie durchsuchen; macOS fragt dann für jeden Ordner einmal.",
+    guardedSearch: "Auch diese Ordner durchsuchen",
+    guardedRetry: "Erneut durchsuchen",
+    guardedSearching: "{folders} werden durchsucht …",
+    guardedDenied:
+      "macOS hat den Zugriff auf {folders} nicht erlaubt; dort hat Gitoodo nicht gesucht. Erlaube ihn in den Systemeinstellungen unter „Datenschutz & Sicherheit“ › „Dateien und Ordner“ und suche erneut, oder wähle den Ordner mit „Ordner hinzufügen …“.",
+    scanning: "Ordner werden durchsucht …",
+    found: { one: "Schon vorhanden ({count})", other: "Schon vorhanden ({count})" },
+    toClone: { one: "Wird geklont ({count})", other: "Werden geklont ({count})" },
+    noRepos: "Im vorigen Schritt ist kein Repo gewählt; es gibt nichts zu klonen.",
+    loadFailed: "Die Repos konnten nicht gelesen werden.",
+    retry: "Erneut versuchen",
+    confirm: "Bestätigen",
+    applyFailed: "Die Ordner konnten nicht gespeichert werden: {message}",
+
+    clonesTitle: "Kopien im Hintergrund",
+    clonesTotal: "{percent} insgesamt",
+    clonesHint: "Du kannst weitermachen; die Kopien laden im Hintergrund weiter.",
+    clonesQueued: "Wartet",
+    clonesDone: "Fertig",
+    clonesFailed: "Fehlgeschlagen",
+    clonesCancelled: "Abgebrochen",
+    clonesCancel: "Abbrechen",
+    clonesCancelLabel: "Klonen von {repo} abbrechen",
+    clonesCancelAll: "Alle abbrechen",
+    clonesLater: "Fehlende Kopien legt Gitoodo vor dem ersten Auftrag an.",
+
+    folderUse: "Belegt: {used} · Frei: {free}",
+    folderUseNoFree: "Belegt: {used}",
+    folderLarge:
+      "Der Ordner ist groß. Kopien von Repos, die du nicht mehr orchestrierst, kannst du dort löschen; Gitoodo klont sie bei Bedarf neu.",
+    folderChanged:
+      "Vorhandene Kopien bleiben in {old}. Neue Kopien landen in {new}; fehlt dort eine Kopie, klont Gitoodo sie neu.",
+    move: "Kopien nach {new} verschieben",
+    moving: "Kopien werden verschoben …",
+    moved: { one: "{count} Kopie verschoben.", other: "{count} Kopien verschoben." },
+    movedLeft: {
+      one: "{count} Kopie bleibt, weil sie gerade benutzt wird oder ihr Name im neuen Ordner belegt ist.",
+      other:
+        "{count} Kopien bleiben, weil sie gerade benutzt werden oder ihr Name im neuen Ordner belegt ist.",
+    },
+    moveFailed: "Verschieben fehlgeschlagen: {message}",
+    panelTitle: "Erst fragen, dann klonen",
+    panelText: "Gitoodo nutzt deine Checkouts und lädt nur, was fehlt.",
+  },
+  en: {
+    title: "Where should Gitoodo keep its working copies?",
+    text: "Workers need a local copy of every repo. Gitoodo uses the checkouts you already have. It clones the others into this folder only after you confirm, in the background and with only the files that are needed.",
+    cloneRoot: "Folder for new copies",
+    free: "{free} free on this drive",
+    freeUnknown: "Free space unknown",
+    estimate: {
+      one: "About {size} for {count} new copy",
+      other: "About {size} for {count} new copies",
+    },
+    estimateUnknown: {
+      one: "{count} of them without a size",
+      other: "{count} of them without a size",
+    },
+    nothingToClone: "All picked repos are already here; nothing will be cloned.",
+    tight: "The drive is getting tight for the new copies.",
+    checkoutsTitle: "Do you already have checkouts?",
+    checkoutsText:
+      "Add the folders that hold your own checkouts. Gitoodo looks up to three levels deep for the picked repos and works in the copies it finds instead of cloning again.",
+    remove: "Remove {folder}",
+    suggesting: "Looking for checkouts in your home folder …",
+    suggestion: {
+      one: "Found: {folder} ({count} repo)",
+      other: "Found: {folder} ({count} repos)",
+    },
+    suggestionHint: "Only what you tick is used.",
+    suggestNone: "Gitoodo found no checkouts of the picked repos in your home folder.",
+    suggestFailed:
+      "The search in your home folder did not work. Add your folders with “Add folder …”.",
+    guardedText:
+      "Not searched: {folders}. macOS asks before an app looks into these folders. If you keep checkouts there, Gitoodo can search them; macOS then asks once for each folder.",
+    guardedSearch: "Search these folders too",
+    guardedRetry: "Search again",
+    guardedSearching: "Searching {folders} …",
+    guardedDenied:
+      "macOS did not allow access to {folders}; Gitoodo did not search there. Allow it in System Settings under “Privacy & Security” › “Files and Folders” and search again, or pick the folder with “Add folder …”.",
+    scanning: "Searching the folders …",
+    found: { one: "Already here ({count})", other: "Already here ({count})" },
+    toClone: { one: "Will be cloned ({count})", other: "Will be cloned ({count})" },
+    noRepos: "No repo is picked in the previous step; there is nothing to clone.",
+    loadFailed: "The repos could not be read.",
+    retry: "Try again",
+    confirm: "Confirm",
+    applyFailed: "The folders could not be saved: {message}",
+
+    clonesTitle: "Copies in the background",
+    clonesTotal: "{percent} overall",
+    clonesHint: "You can carry on; the copies keep loading in the background.",
+    clonesQueued: "Waiting",
+    clonesDone: "Done",
+    clonesFailed: "Failed",
+    clonesCancelled: "Cancelled",
+    clonesCancel: "Cancel",
+    clonesCancelLabel: "Cancel cloning {repo}",
+    clonesCancelAll: "Cancel all",
+    clonesLater: "Gitoodo creates missing copies before the first job.",
+
+    folderUse: "Used: {used} · Free: {free}",
+    folderUseNoFree: "Used: {used}",
+    folderLarge:
+      "The folder is large. You can delete copies of repos you no longer orchestrate there; Gitoodo clones them again when needed.",
+    folderChanged:
+      "Existing copies stay in {old}. New copies go to {new}; if a copy is missing there, Gitoodo clones it again.",
+    move: "Move copies to {new}",
+    moving: "Moving copies …",
+    moved: { one: "{count} copy moved.", other: "{count} copies moved." },
+    movedLeft: {
+      one: "{count} copy stays because it is in use or its name is taken in the new folder.",
+      other:
+        "{count} copies stay because they are in use or their names are taken in the new folder.",
+    },
+    moveFailed: "Moving failed: {message}",
+    panelTitle: "Ask first, then clone",
+    panelText: "Gitoodo uses your checkouts and loads only what is missing.",
+  },
+});
+
+type Texts = Translation["copies"];
+
+export const copiesZhHans: Texts = {
+  title: "Gitoodo 的工作副本放在哪里？",
+  text: "Worker 需要每个 Repo 的本地副本。你已有的检出，Gitoodo 会直接使用。其余的只有在你确认后才会克隆到这个文件夹，在后台进行，并且只获取需要的文件。",
+  cloneRoot: "新副本的文件夹",
+  free: "此磁盘可用 {free}",
+  freeUnknown: "可用空间未知",
+  estimate: { other: "{count} 个新副本约需 {size}" },
+  estimateUnknown: { other: "其中 {count} 个没有大小信息" },
+  nothingToClone: "所选 Repo 都已存在，无需克隆。",
+  tight: "磁盘空间对新副本来说比较紧张。",
+  checkoutsTitle: "你已经有检出了吗？",
+  checkoutsText:
+    "添加存放你自己检出的文件夹。Gitoodo 会在其中最多向下三层查找所选 Repo，并使用找到的副本，而不是重新克隆。",
+  remove: "移除 {folder}",
+  suggesting: "正在你的主文件夹中查找检出 …",
+  suggestion: { other: "已找到：{folder}（{count} 个 Repo）" },
+  suggestionHint: "只采用你勾选的项。",
+  suggestNone: "Gitoodo 没有在你的主文件夹中找到所选 Repo 的检出。",
+  suggestFailed: "在主文件夹中搜索失败。请用“添加文件夹 …”添加你的文件夹。",
+  guardedText:
+    "未搜索：{folders}。在 App 查看这些文件夹之前，macOS 会先询问。如果你的检出在那里，Gitoodo 可以搜索它们；macOS 会对每个文件夹询问一次。",
+  guardedSearch: "也搜索这些文件夹",
+  guardedRetry: "重新搜索",
+  guardedSearching: "正在搜索 {folders} …",
+  guardedDenied:
+    "macOS 未允许访问 {folders}，Gitoodo 没有在那里搜索。请在“系统设置”的“隐私与安全性” › “文件和文件夹”中允许后重新搜索，或用“添加文件夹 …”选择该文件夹。",
+  scanning: "正在搜索文件夹 …",
+  found: { other: "已存在（{count}）" },
+  toClone: { other: "将克隆（{count}）" },
+  noRepos: "上一步没有选择 Repo，无需克隆。",
+  loadFailed: "无法读取 Repo。",
+  retry: "重试",
+  confirm: "确认",
+  applyFailed: "无法保存文件夹：{message}",
+
+  clonesTitle: "后台副本",
+  clonesTotal: "总计 {percent}",
+  clonesHint: "你可以继续，副本会在后台继续加载。",
+  clonesQueued: "等待中",
+  clonesDone: "完成",
+  clonesFailed: "失败",
+  clonesCancelled: "已取消",
+  clonesCancel: "取消",
+  clonesCancelLabel: "取消克隆 {repo}",
+  clonesCancelAll: "全部取消",
+  clonesLater: "Gitoodo 会在第一个任务之前创建缺少的副本。",
+
+  folderUse: "已用：{used} · 可用：{free}",
+  folderUseNoFree: "已用：{used}",
+  folderLarge: "该文件夹很大。你可以在其中删除不再编排的 Repo 副本；需要时 Gitoodo 会重新克隆。",
+  folderChanged: "现有副本保留在 {old}。新副本放到 {new}；如果那里缺少副本，Gitoodo 会重新克隆。",
+  move: "将副本移动到 {new}",
+  moving: "正在移动副本 …",
+  moved: { other: "已移动 {count} 个副本。" },
+  movedLeft: { other: "{count} 个副本保留原处，因为正在使用或新文件夹中已有同名项。" },
+  moveFailed: "移动失败：{message}",
+  panelTitle: "先询问，再克隆",
+  panelText: "Gitoodo 使用你的检出，只加载缺少的内容。",
+};
+
+export const copiesHi: Texts = {
+  title: "Gitoodo की वर्किंग कॉपियाँ कहाँ रहें?",
+  text: "वर्कर को हर रिपॉज़िटरी की एक लोकल कॉपी चाहिए। आपके पास पहले से जो चेकआउट हैं, Gitoodo उन्हीं का उपयोग करता है। बाक़ी को वह आपकी पुष्टि के बाद ही इस फ़ोल्डर में क्लोन करता है, बैकग्राउंड में और केवल ज़रूरी फ़ाइलों के साथ।",
+  cloneRoot: "नई कॉपियों का फ़ोल्डर",
+  free: "इस ड्राइव पर {free} ख़ाली",
+  freeUnknown: "ख़ाली जगह अज्ञात",
+  estimate: {
+    one: "{count} नई कॉपी के लिए लगभग {size}",
+    other: "{count} नई कॉपियों के लिए लगभग {size}",
+  },
+  estimateUnknown: {
+    one: "इनमें से {count} का आकार अज्ञात",
+    other: "इनमें से {count} का आकार अज्ञात",
+  },
+  nothingToClone: "चुनी गई सभी रिपॉज़िटरी पहले से मौजूद हैं; कुछ भी क्लोन नहीं होगा।",
+  tight: "नई कॉपियों के लिए ड्राइव पर जगह कम पड़ रही है।",
+  checkoutsTitle: "क्या आपके पास पहले से चेकआउट हैं?",
+  checkoutsText:
+    "वे फ़ोल्डर जोड़ें जिनमें आपके अपने चेकआउट हैं। Gitoodo उनमें तीन स्तर तक चुनी गई रिपॉज़िटरी खोजता है और दोबारा क्लोन करने के बजाय मिली कॉपियों में काम करता है।",
+  remove: "{folder} हटाएँ",
+  suggesting: "आपके होम फ़ोल्डर में चेकआउट खोजे जा रहे हैं …",
+  suggestion: {
+    one: "मिला: {folder} ({count} रिपॉज़िटरी)",
+    other: "मिला: {folder} ({count} रिपॉज़िटरी)",
+  },
+  suggestionHint: "केवल वही लिया जाएगा जिस पर आप टिक करेंगे।",
+  suggestNone: "Gitoodo को आपके होम फ़ोल्डर में चुनी गई रिपॉज़िटरी का कोई चेकआउट नहीं मिला।",
+  suggestFailed: "होम फ़ोल्डर में खोज नहीं हो सकी। अपने फ़ोल्डर “फ़ोल्डर जोड़ें …” से जोड़ें।",
+  guardedText:
+    "नहीं खोजे गए: {folders}। किसी ऐप के इन फ़ोल्डरों में देखने से पहले macOS पूछता है। अगर आपके चेकआउट वहाँ हैं, तो Gitoodo उन्हें खोज सकता है; तब macOS हर फ़ोल्डर के लिए एक बार पूछेगा।",
+  guardedSearch: "इन फ़ोल्डरों को भी खोजें",
+  guardedRetry: "फिर से खोजें",
+  guardedSearching: "{folders} खोजे जा रहे हैं …",
+  guardedDenied:
+    "macOS ने {folders} तक पहुँच की अनुमति नहीं दी; Gitoodo ने वहाँ नहीं खोजा। सिस्टम सेटिंग्स में “गोपनीयता और सुरक्षा” › “फ़ाइलें और फ़ोल्डर” के अंतर्गत अनुमति दें और फिर से खोजें, या “फ़ोल्डर जोड़ें …” से फ़ोल्डर चुनें।",
+  scanning: "फ़ोल्डर खोजे जा रहे हैं …",
+  found: { one: "पहले से मौजूद ({count})", other: "पहले से मौजूद ({count})" },
+  toClone: { one: "क्लोन होगी ({count})", other: "क्लोन होंगी ({count})" },
+  noRepos: "पिछले चरण में कोई रिपॉज़िटरी नहीं चुनी गई; क्लोन करने को कुछ नहीं है।",
+  loadFailed: "रिपॉज़िटरी पढ़ी नहीं जा सकीं।",
+  retry: "फिर कोशिश करें",
+  confirm: "पुष्टि करें",
+  applyFailed: "फ़ोल्डर सहेजे नहीं जा सके: {message}",
+
+  clonesTitle: "बैकग्राउंड में कॉपियाँ",
+  clonesTotal: "कुल {percent}",
+  clonesHint: "आप आगे बढ़ सकते हैं; कॉपियाँ बैकग्राउंड में लोड होती रहेंगी।",
+  clonesQueued: "प्रतीक्षा में",
+  clonesDone: "पूरा",
+  clonesFailed: "विफल",
+  clonesCancelled: "रद्द",
+  clonesCancel: "रद्द करें",
+  clonesCancelLabel: "{repo} की क्लोनिंग रद्द करें",
+  clonesCancelAll: "सभी रद्द करें",
+  clonesLater: "Gitoodo पहले काम से पहले ग़ायब कॉपियाँ बना देता है।",
+
+  folderUse: "उपयोग: {used} · ख़ाली: {free}",
+  folderUseNoFree: "उपयोग: {used}",
+  folderLarge:
+    "यह फ़ोल्डर बड़ा है। जिन रिपॉज़िटरी को आप अब ऑर्केस्ट्रेट नहीं करते, उनकी कॉपियाँ वहाँ से हटा सकते हैं; ज़रूरत पड़ने पर Gitoodo उन्हें फिर से क्लोन कर लेगा।",
+  folderChanged:
+    "मौजूदा कॉपियाँ {old} में रहती हैं। नई कॉपियाँ {new} में जाती हैं; वहाँ कोई कॉपी न हो तो Gitoodo उसे फिर से क्लोन करता है।",
+  move: "कॉपियाँ {new} में ले जाएँ",
+  moving: "कॉपियाँ ले जाई जा रही हैं …",
+  moved: { one: "{count} कॉपी ले जाई गई।", other: "{count} कॉपियाँ ले जाई गईं।" },
+  movedLeft: {
+    one: "{count} कॉपी वहीं रहती है, क्योंकि वह उपयोग में है या नए फ़ोल्डर में उसका नाम पहले से है।",
+    other:
+      "{count} कॉपियाँ वहीं रहती हैं, क्योंकि वे उपयोग में हैं या नए फ़ोल्डर में उनके नाम पहले से हैं।",
+  },
+  moveFailed: "ले जाना विफल: {message}",
+  panelTitle: "पहले पूछें, फिर क्लोन करें",
+  panelText: "Gitoodo आपके चेकआउट का उपयोग करता है और केवल वही लोड करता है जो ग़ायब है।",
+};
+
+export const copiesEs: Texts = {
+  title: "¿Dónde guarda Gitoodo sus copias de trabajo?",
+  text: "Los workers necesitan una copia local de cada repositorio. Gitoodo usa los checkouts que ya tienes. Los demás los clona en esta carpeta solo cuando confirmas, en segundo plano y solo con los archivos necesarios.",
+  cloneRoot: "Carpeta para copias nuevas",
+  free: "{free} libres en esta unidad",
+  freeUnknown: "Espacio libre desconocido",
+  estimate: {
+    one: "Unos {size} para {count} copia nueva",
+    many: "Unos {size} para {count} copias nuevas",
+    other: "Unos {size} para {count} copias nuevas",
+  },
+  estimateUnknown: {
+    one: "{count} de ellos sin tamaño",
+    many: "{count} de ellos sin tamaño",
+    other: "{count} de ellos sin tamaño",
+  },
+  nothingToClone: "Todos los repositorios elegidos ya están aquí; no se clona nada.",
+  tight: "La unidad se queda justa para las copias nuevas.",
+  checkoutsTitle: "¿Ya tienes checkouts?",
+  checkoutsText:
+    "Añade las carpetas con tus propios checkouts. Gitoodo busca en ellas hasta tres niveles de profundidad los repositorios elegidos y trabaja en las copias que encuentra en lugar de volver a clonar.",
+  remove: "Quitar {folder}",
+  suggesting: "Buscando checkouts en tu carpeta personal …",
+  suggestion: {
+    one: "Encontrado: {folder} ({count} repositorio)",
+    many: "Encontrado: {folder} ({count} repositorios)",
+    other: "Encontrado: {folder} ({count} repositorios)",
+  },
+  suggestionHint: "Solo se usa lo que marques.",
+  suggestNone: "Gitoodo no encontró checkouts de los repositorios elegidos en tu carpeta personal.",
+  suggestFailed:
+    "La búsqueda en tu carpeta personal no funcionó. Añade tus carpetas con «Añadir carpeta …».",
+  guardedText:
+    "Sin buscar: {folders}. macOS pregunta antes de que una app mire en estas carpetas. Si guardas checkouts ahí, Gitoodo puede buscarlos; macOS preguntará una vez por cada carpeta.",
+  guardedSearch: "Buscar también en estas carpetas",
+  guardedRetry: "Buscar de nuevo",
+  guardedSearching: "Buscando en {folders} …",
+  guardedDenied:
+    "macOS no permitió el acceso a {folders}; Gitoodo no buscó ahí. Permítelo en Ajustes del Sistema, en «Privacidad y seguridad» › «Archivos y carpetas», y busca de nuevo, o elige la carpeta con «Añadir carpeta …».",
+  scanning: "Buscando en las carpetas …",
+  found: {
+    one: "Ya está aquí ({count})",
+    many: "Ya están aquí ({count})",
+    other: "Ya están aquí ({count})",
+  },
+  toClone: {
+    one: "Se clonará ({count})",
+    many: "Se clonarán ({count})",
+    other: "Se clonarán ({count})",
+  },
+  noRepos: "No se eligió ningún repositorio en el paso anterior; no hay nada que clonar.",
+  loadFailed: "No se pudieron leer los repositorios.",
+  retry: "Reintentar",
+  confirm: "Confirmar",
+  applyFailed: "No se pudieron guardar las carpetas: {message}",
+
+  clonesTitle: "Copias en segundo plano",
+  clonesTotal: "{percent} en total",
+  clonesHint: "Puedes continuar; las copias siguen cargándose en segundo plano.",
+  clonesQueued: "En espera",
+  clonesDone: "Listo",
+  clonesFailed: "Falló",
+  clonesCancelled: "Cancelado",
+  clonesCancel: "Cancelar",
+  clonesCancelLabel: "Cancelar la clonación de {repo}",
+  clonesCancelAll: "Cancelar todo",
+  clonesLater: "Gitoodo crea las copias que faltan antes del primer encargo.",
+
+  folderUse: "Ocupado: {used} · Libre: {free}",
+  folderUseNoFree: "Ocupado: {used}",
+  folderLarge:
+    "La carpeta es grande. Puedes borrar ahí las copias de repositorios que ya no orquestas; Gitoodo los vuelve a clonar cuando hagan falta.",
+  folderChanged:
+    "Las copias existentes se quedan en {old}. Las nuevas van a {new}; si allí falta una copia, Gitoodo la vuelve a clonar.",
+  move: "Mover las copias a {new}",
+  moving: "Moviendo las copias …",
+  moved: {
+    one: "{count} copia movida.",
+    many: "{count} copias movidas.",
+    other: "{count} copias movidas.",
+  },
+  movedLeft: {
+    one: "{count} copia se queda porque está en uso o su nombre ya existe en la carpeta nueva.",
+    many: "{count} copias se quedan porque están en uso o sus nombres ya existen en la carpeta nueva.",
+    other:
+      "{count} copias se quedan porque están en uso o sus nombres ya existen en la carpeta nueva.",
+  },
+  moveFailed: "No se pudo mover: {message}",
+  panelTitle: "Primero preguntar, luego clonar",
+  panelText: "Gitoodo usa tus checkouts y solo carga lo que falta.",
+};
+
+export const copiesAr: Texts = {
+  title: "أين يحفظ Gitoodo نسخ العمل؟",
+  text: "يحتاج العمّال إلى نسخة محلية من كل مستودع. يستخدم Gitoodo النسخ المسحوبة الموجودة لديك. ويستنسخ الباقي في هذا المجلد بعد تأكيدك فقط، في الخلفية ومع الملفات اللازمة فقط.",
+  cloneRoot: "مجلد النسخ الجديدة",
+  free: "{free} متاحة على هذا القرص",
+  freeUnknown: "المساحة المتاحة غير معروفة",
+  estimate: {
+    zero: "نحو {size} لـ {count} نسخة جديدة",
+    one: "نحو {size} لنسخة جديدة واحدة",
+    two: "نحو {size} لنسختين جديدتين",
+    few: "نحو {size} لـ {count} نسخ جديدة",
+    many: "نحو {size} لـ {count} نسخة جديدة",
+    other: "نحو {size} لـ {count} نسخة جديدة",
+  },
+  estimateUnknown: {
+    zero: "منها {count} بلا حجم معروف",
+    one: "منها واحد بلا حجم معروف",
+    two: "منها اثنان بلا حجم معروف",
+    few: "منها {count} بلا حجم معروف",
+    many: "منها {count} بلا حجم معروف",
+    other: "منها {count} بلا حجم معروف",
+  },
+  nothingToClone: "كل المستودعات المختارة موجودة بالفعل؛ لن يُستنسخ شيء.",
+  tight: "تضيق مساحة القرص على النسخ الجديدة.",
+  checkoutsTitle: "هل لديك نسخ مسحوبة بالفعل؟",
+  checkoutsText:
+    "أضف المجلدات التي تحوي نسخك المسحوبة. يبحث Gitoodo فيها حتى ثلاثة مستويات عن المستودعات المختارة ويعمل في النسخ التي يجدها بدلًا من استنساخها من جديد.",
+  remove: "إزالة {folder}",
+  suggesting: "جارٍ البحث عن نسخ مسحوبة في مجلد المنزل …",
+  suggestion: {
+    zero: "وُجد: {folder} ({count} مستودعات)",
+    one: "وُجد: {folder} (مستودع واحد)",
+    two: "وُجد: {folder} ({count} مستودعات)",
+    few: "وُجد: {folder} ({count} مستودعات)",
+    many: "وُجد: {folder} ({count} مستودعات)",
+    other: "وُجد: {folder} ({count} مستودعات)",
+  },
+  suggestionHint: "لا يُعتمد إلا ما تحدده.",
+  suggestNone: "لم يجد Gitoodo نسخًا مسحوبة من المستودعات المختارة في مجلد المنزل.",
+  suggestFailed: "تعذّر البحث في مجلد المنزل. أضف مجلداتك عبر «إضافة مجلد …».",
+  guardedText:
+    "لم يُبحث فيها: {folders}. يسأل macOS قبل أن ينظر أي تطبيق في هذه المجلدات. إن كانت نسخك المسحوبة هناك، يمكن لـ Gitoodo البحث فيها؛ وسيسأل macOS عندها مرة واحدة لكل مجلد.",
+  guardedSearch: "البحث في هذه المجلدات أيضًا",
+  guardedRetry: "البحث مجددًا",
+  guardedSearching: "جارٍ البحث في {folders} …",
+  guardedDenied:
+    "لم يسمح macOS بالوصول إلى {folders}؛ لم يبحث Gitoodo هناك. اسمح به في إعدادات النظام ضمن «الخصوصية والأمن» › «الملفات والمجلدات» ثم ابحث مجددًا، أو اختر المجلد عبر «إضافة مجلد …».",
+  scanning: "جارٍ البحث في المجلدات …",
+  found: {
+    zero: "موجودة بالفعل ({count})",
+    one: "موجودة بالفعل ({count})",
+    two: "موجودة بالفعل ({count})",
+    few: "موجودة بالفعل ({count})",
+    many: "موجودة بالفعل ({count})",
+    other: "موجودة بالفعل ({count})",
+  },
+  toClone: {
+    zero: "ستُستنسخ ({count})",
+    one: "ستُستنسخ ({count})",
+    two: "ستُستنسخ ({count})",
+    few: "ستُستنسخ ({count})",
+    many: "ستُستنسخ ({count})",
+    other: "ستُستنسخ ({count})",
+  },
+  noRepos: "لم يُختر أي مستودع في الخطوة السابقة؛ لا شيء للاستنساخ.",
+  loadFailed: "تعذّرت قراءة المستودعات.",
+  retry: "إعادة المحاولة",
+  confirm: "تأكيد",
+  applyFailed: "تعذّر حفظ المجلدات: {message}",
+
+  clonesTitle: "نسخ في الخلفية",
+  clonesTotal: "{percent} إجمالًا",
+  clonesHint: "يمكنك المتابعة؛ يستمر تحميل النسخ في الخلفية.",
+  clonesQueued: "في الانتظار",
+  clonesDone: "اكتمل",
+  clonesFailed: "فشل",
+  clonesCancelled: "أُلغي",
+  clonesCancel: "إلغاء",
+  clonesCancelLabel: "إلغاء استنساخ {repo}",
+  clonesCancelAll: "إلغاء الكل",
+  clonesLater: "يُنشئ Gitoodo النسخ الناقصة قبل أول مهمة.",
+
+  folderUse: "المستخدم: {used} · المتاح: {free}",
+  folderUseNoFree: "المستخدم: {used}",
+  folderLarge:
+    "المجلد كبير. يمكنك حذف نسخ المستودعات التي لم تعد تنسّقها منه؛ يستنسخها Gitoodo من جديد عند الحاجة.",
+  folderChanged:
+    "تبقى النسخ الحالية في {old}. تذهب النسخ الجديدة إلى {new}؛ وإن نقصت نسخة هناك يستنسخها Gitoodo من جديد.",
+  move: "نقل النسخ إلى {new}",
+  moving: "جارٍ نقل النسخ …",
+  moved: {
+    zero: "نُقلت {count} نسخ.",
+    one: "نُقلت نسخة واحدة.",
+    two: "نُقلت {count} نسخ.",
+    few: "نُقلت {count} نسخ.",
+    many: "نُقلت {count} نسخ.",
+    other: "نُقلت {count} نسخ.",
+  },
+  movedLeft: {
+    zero: "تبقى {count} نسخ لأنها قيد الاستخدام أو لأن أسماءها موجودة في المجلد الجديد.",
+    one: "تبقى نسخة واحدة لأنها قيد الاستخدام أو لأن اسمها موجود في المجلد الجديد.",
+    two: "تبقى {count} نسخ لأنها قيد الاستخدام أو لأن أسماءها موجودة في المجلد الجديد.",
+    few: "تبقى {count} نسخ لأنها قيد الاستخدام أو لأن أسماءها موجودة في المجلد الجديد.",
+    many: "تبقى {count} نسخ لأنها قيد الاستخدام أو لأن أسماءها موجودة في المجلد الجديد.",
+    other: "تبقى {count} نسخ لأنها قيد الاستخدام أو لأن أسماءها موجودة في المجلد الجديد.",
+  },
+  moveFailed: "تعذّر النقل: {message}",
+  panelTitle: "السؤال أولًا ثم الاستنساخ",
+  panelText: "يستخدم Gitoodo نسخك المسحوبة ولا يحمّل إلا الناقص.",
+};

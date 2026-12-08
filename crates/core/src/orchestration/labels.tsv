@@ -1,0 +1,23 @@
+priority:p0	d93f0b	Now: dispatched first
+priority:p1	e99695	Next
+priority:p2	fbca04	Normal (default when missing)
+priority:p3	c2e0c6	Some day
+os:windows	0052cc	Worker must run on Windows
+os:macos	0052cc	Worker must run on macOS
+os:linux	0052cc	Worker must run on Linux
+host:mac	bfd4f2
+host:ubu	bfd4f2
+host:win	bfd4f2
+needs-clarification	d876e3	Contradiction: a clarification worker is needed
+blocked	b60205	Waits for an open dependency
+ready	0e8a16	May be worked on
+in-progress	1d76db	Reserved by a worker
+in-review	5319e7	Pull request open, waiting for CI
+stalled	b60205	Still failing after restarts; waits for the human
+needs-human	d93f0b	Waits for the maintainer (question, approval or clarification)
+needs-issue-link	f9a03f	Pull request without a linked issue
+release:next	0e8a16	Scope of the next release
+extern	e99695	Waits for something outside the project
+gitoodo	29aea9	Managed by the Gitoodo classifier
+gitoodo:care	0e8a16	Handed over to Gitoodo: checks, conflicts and reviews; the author merges
+gitoodo:care-merge	1d76db	Handed over to Gitoodo, which also merges it

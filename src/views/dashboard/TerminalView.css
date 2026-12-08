@@ -1,0 +1,297 @@
+/*
+ * Live terminal (#306): a calm surface with a hairline edge, the session state as a small dot plus
+ * text (never colour alone). The height is fixed, or, in the session view, the room its pane
+ * leaves (#944, set by TerminalView), so only the terminal scrolls.
+ */
+.term {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-3) var(--space-3);
+}
+
+.term__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 var(--space-2);
+}
+
+.term__titles {
+  flex: 1 1 12em;
+  min-width: 0;
+}
+
+.term__headline {
+  overflow: hidden;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The issue title on up to two lines (#1160): beside the status and the key hint one line cut
+   ordinary titles in half, even at 900 pt. */
+.term__subtitle {
+  display: -webkit-box;
+  margin-top: var(--space-0);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.term__status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.term__status::before {
+  content: "";
+  flex: none;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--color-text-muted);
+  border-radius: 50%;
+}
+
+.term__status--live {
+  color: var(--color-text);
+}
+
+.term__status--live::before {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+.term__image-notice {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+.term__image-notice:empty {
+  position: absolute;
+}
+
+.term__status--exited::before,
+.term__status--ended::before,
+.term__status--refused::before,
+.term__status--failed::before {
+  background: var(--color-text-muted);
+}
+
+/* Holds the screen and, over its bottom edge, the way back to the latest output. */
+.term__frame {
+  position: relative;
+  min-width: 0;
+}
+
+/*
+ * The edge is an inset shadow and the air sits on the xterm element: the grid is measured from
+ * this box's height less the xterm element's padding, so neither may add to the box (else the
+ * last row is cut off).
+ */
+.term__screen {
+  box-sizing: border-box;
+  height: min(440px, 70vh);
+  min-height: 240px;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--color-terminal-bg);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  transition: box-shadow var(--motion-fast) ease;
+}
+
+/* Typing goes to the agent while the terminal has the focus (#944): only the edge firms up. */
+.term__screen:focus-within {
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
+}
+
+.term__screen .xterm {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 5px 7px;
+  caret-color: transparent;
+}
+
+/*
+ * Where a hovered link goes (#1833), like a browser's status line: at the lower edge, at the upper
+ * one while the pointer is in the lower half. For an OSC 8 link this is its target, not its text.
+ */
+.term__screen .term-link-target {
+  position: absolute;
+  inset-inline-start: var(--space-2);
+  inset-block-end: var(--space-2);
+  z-index: 10;
+  max-width: calc(100% - 2 * var(--space-2));
+  padding: var(--space-0) var(--space-2);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-popover);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.term__screen .term-link-target--top {
+  inset-block: var(--space-2) auto;
+}
+
+/* The grid fills the box (#869): the viewport takes the frame's colour, the slider is round. */
+.term__screen .xterm-viewport {
+  background-color: transparent !important;
+  scrollbar-width: none;
+}
+
+/*
+ * The terminal draws its own slider; the viewport's native scroll bar (always shown when the
+ * system shows scroll bars, e.g. with a mouse attached) would peek out as a light strip in the
+ * padding at the right edge.
+ */
+.term__screen .xterm-viewport::-webkit-scrollbar {
+  display: none;
+}
+
+.term__screen .xterm-scrollable-element > .scrollbar > .slider {
+  border-radius: 4px;
+}
+
+/* Scrolled up, the terminal stays put; this pill brings it back to the newest line. */
+.term__latest {
+  position: absolute;
+  inset-block-end: var(--space-3);
+  inset-inline-end: var(--space-5);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-bg);
+  box-shadow: var(--shadow-popover);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.term__latest:hover {
+  background: var(--color-hover);
+}
+
+.term__latest:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .term__screen {
+    transition: none;
+  }
+}
+
+/* The maximize toggle: an icon button the size of its neighbours, its name for assistive tech. */
+.term__max {
+  min-width: 32px;
+  padding-inline: var(--space-2);
+}
+
+/*
+ * Maximized: the view takes the window but a slim title bar (the sidebar, notices and the
+ * repository header stay hidden under it); dialogs and toasts still come on top. The grid
+ * follows the new box and the agent gets the new size.
+ */
+.term--max {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  background: var(--color-bg);
+}
+
+/* Size containers around the view would hold a fixed box inside them; maximized, they let go. */
+body:has(.term--max) :is(.repo-sessions, .wdash--zoom) {
+  container-type: normal;
+}
+
+/*
+ * Over the window's own title bar (macOS overlay), the slim bar keeps clear of the window buttons
+ * like the app header does: always on the left, also in right-to-left languages.
+ */
+.term--max .term__head {
+  min-height: max(0px, calc(var(--titlebar-height) - var(--space-2) - var(--space-3)));
+  padding-left: max(0px, calc(var(--titlebar-inset) - var(--space-3)));
+}
+
+.term--max .term__headline {
+  font-size: var(--text-md);
+}
+
+.term--max .term__frame {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* A slim title bar: name and subtitle stay, the machine and running time line goes. */
+.term--max .wdash__zoom-meta {
+  display: none;
+}
+
+.term.term--max .term__screen {
+  height: 100%;
+}
+
+/*
+ * Session controls in the header row (#944), between the state and the way back. Their status
+ * line wraps below the row; it stays in the tree (a live region) but, while empty, gives back the
+ * row gap it would add.
+ */
+.term__head .orch-steer {
+  margin-inline: 0;
+}
+
+.term__head > .orch-steer-line {
+  order: 1;
+}
+
+.term__head > .orch-steer-line:not(:has(> :not(:empty))) {
+  margin-block-start: calc(-1 * var(--space-2));
+}
+
+/* Keep default dim text legible in the DOM fallback as well as the GPU renderer. */
+.term__screen .xterm-rows .xterm-dim:not([class*="xterm-fg-"]) {
+  color: var(--color-terminal-muted);
+}
+
+/*
+ * While the terminal has the focus every key is the agent's; a quiet note beside the state says
+ * how to leave it (no keyboard trap, WCAG 2.1.2). It stays in the tree as the terminal's
+ * description and shows only while the terminal has the focus.
+ */
+.term__hint {
+  display: none;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.term__hint--shown {
+  display: inline;
+}

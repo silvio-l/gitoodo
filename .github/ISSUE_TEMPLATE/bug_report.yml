@@ -1,0 +1,58 @@
+name: Bug report
+description: Something in Gitoodo does not work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please never paste a token, a private repository URL or a log
+        with secrets; "About Gitoodo" copies the build details without any of them.
+  - type: input
+    id: version
+    attributes:
+      label: Gitoodo version and commit
+      description: Settings → About Gitoodo → Copy.
+      placeholder: e.g. 0.1.0 (abc1234, direct)
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS
+        - Windows
+        - Linux
+    validations:
+      required: true
+  - type: dropdown
+    id: forge
+    attributes:
+      label: Forge
+      multiple: true
+      options:
+        - GitHub
+        - GitLab
+        - Gitea
+        - Forgejo
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - Orchestrator
+        - Direct mode
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce

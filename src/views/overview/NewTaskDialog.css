@@ -1,0 +1,377 @@
+/* New task (#1459, #1460, #1461): wider than the other small sheets, so a screenshot and a few
+   lines of text fit side by side; title, type, priority and release stand open below (#1825). */
+.label-dialog.task-dialog {
+  width: min(600px, calc(100% - 2 * var(--space-4)));
+  max-height: var(--dialog-max-height);
+  inset-block: var(--dialog-inset-block);
+  overflow-y: auto;
+}
+
+/* The description starts roomy and grows with its text (#1825) up to half the window, then
+   scrolls inside, so the buttons stay within reach with a screenshot. */
+.task-dialog .md-editor__host .cm-editor,
+.task-dialog .md-editor__fallback {
+  min-height: 14em;
+  max-height: max(50vh, 14em);
+}
+
+.task-dialog .md-editor__fallback {
+  field-sizing: content;
+}
+
+.task-dialog__restored {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.task-dialog__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.task-dialog__link {
+  text-decoration: underline;
+}
+
+.task-dialog__drop {
+  position: relative;
+  margin-bottom: var(--space-2);
+}
+
+.task-dialog__drop--active .cm-editor,
+.task-dialog__drop--active .md-editor__fallback {
+  border-color: var(--color-accent);
+  border-style: dashed;
+}
+
+.task-dialog__drop-note {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-bg) 82%, transparent);
+  color: var(--color-accent-text);
+  font-weight: var(--weight-medium);
+  pointer-events: none;
+}
+
+.task-dialog__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.task-dialog__tools .button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* The attach button and the paste hint beside it (#1658); the hint wraps under it when narrow. */
+.task-dialog__attach {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.task-dialog__paste {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.task-dialog__note {
+  flex: 1 1 16em;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.task-dialog__extras {
+  margin-bottom: var(--space-2);
+}
+
+.task-dialog__extras select.input {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: var(--space-3);
+}
+
+/* Type and priority (#1635) side by side; stacked when the sheet is narrow. */
+.task-dialog__pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  column-gap: var(--space-3);
+}
+
+.task-dialog__pair-field {
+  min-width: 0;
+}
+
+.task-dialog__pair select.input {
+  margin-bottom: var(--space-1);
+}
+
+/* Task or bug (#1852): a compact segmented switch below the heading; native radios inside. */
+.task-dialog__modes {
+  display: inline-flex;
+  gap: var(--space-0);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-0);
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.task-dialog__mode,
+.bug-fields__segment {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 30px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.task-dialog__mode:hover,
+.bug-fields__segment:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.task-dialog__mode:has(input:checked),
+.bug-fields__segment:has(input:checked) {
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.task-dialog__mode:has(input:focus-visible),
+.bug-fields__segment:has(input:focus-visible),
+:root[data-modality="keyboard"] .task-dialog__mode:has(input:focus),
+:root[data-modality="keyboard"] .bug-fields__segment:has(input:focus) {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.task-dialog__mode:has(input:disabled),
+.bug-fields__segment:has(input:disabled) {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* The field's label with "Sort with AI" at its end. */
+.task-dialog__body-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+}
+
+.task-dialog__sort {
+  margin-bottom: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.task-dialog__sort:disabled {
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
+/* The bug form has a few fields below: "What happened?" starts a little lower than a task's
+   description, yet holds what was expected and the steps too (#2045). */
+.task-dialog--bug .md-editor__host .cm-editor,
+.task-dialog--bug .md-editor__fallback {
+  min-height: 10em;
+  max-height: max(40vh, 10em);
+}
+
+.bug-fields {
+  margin-bottom: var(--space-2);
+}
+
+.bug-fields__group {
+  min-width: 0;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+}
+
+.bug-fields__group > legend {
+  padding: 0;
+}
+
+.bug-fields__segments {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-0);
+  max-width: 100%;
+  margin-bottom: var(--space-2);
+  padding: var(--space-0);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.bug-fields__problem {
+  color: var(--color-danger);
+}
+
+.bug-fields__logs {
+  margin-bottom: var(--space-3);
+}
+
+.bug-fields__logs > summary {
+  width: fit-content;
+  color: var(--color-accent-text);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.bug-fields__log {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  resize: vertical;
+}
+
+/* "Sort with AI" (#1852): the suggestion stands apart until it is taken over or discarded. */
+.bug-review {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+}
+
+.bug-review--empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  border-color: var(--color-border);
+  background: var(--color-surface);
+}
+
+.bug-review__note {
+  flex: 1 1 16em;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.bug-review__title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.bug-review__fields {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 var(--space-3);
+}
+
+.bug-review__field > dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.bug-review__field > dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.bug-review__text {
+  white-space: pre-wrap;
+}
+
+.bug-review__log {
+  max-height: 10em;
+  margin: 0;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+}
+
+.bug-review__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* "Prompts" (#1820) beside the description's label, at the end of its line; with "Sort with AI"
+   both stay together at the end. */
+.task-dialog__body-head > label + * {
+  margin-inline-start: auto;
+}
+
+.task-dialog__prompts {
+  margin-bottom: var(--space-1);
+  padding: 0 var(--space-2);
+  gap: var(--space-1);
+}
+
+/* A paused idea interview of this repository (#2062): continue it or start over. */
+.task-dialog__paused {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-inline-start: 3px solid var(--color-waiting);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.task-dialog__paused-text {
+  display: flex;
+  flex: 1 1 16rem;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.task-dialog__paused-text svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--color-waiting);
+}
+
+.task-dialog__paused-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

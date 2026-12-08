@@ -1,0 +1,86 @@
+/* Search and quick filters of the overview (#195). Chips reuse the filter bar's .filter-chip. */
+
+.dash-search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0 var(--space-2) var(--space-3);
+}
+
+.dash-search__input {
+  width: min(360px, 100%);
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+.dash-search__input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.dash-search__quick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.dash-search__sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 var(--space-1);
+  background: var(--color-border);
+}
+
+.dash-search__repo,
+.dash-search__toggle,
+.dash-search__clear {
+  min-height: 24px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.dash-search__toggle,
+.dash-search__clear {
+  border: 1px solid var(--color-border);
+}
+
+/* The repo choice is a field: its edge keeps 3:1 like every other field (#1046). */
+.dash-search__repo {
+  border: 1px solid var(--color-field-border);
+  color: var(--color-text);
+}
+
+.dash-search__toggle:hover,
+.dash-search__clear:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.dash-search__toggle[aria-pressed="true"] {
+  border-color: var(--color-pressed-edge);
+  background: var(--color-pressed-bg);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.dash-search__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-search__clear {
+  border-color: transparent;
+}

@@ -1,0 +1,190 @@
+/* The annotation editor (#1857): a wide sheet over the dialog that holds the picture. The
+   picture fits the sheet; the toolbar wraps on narrow windows. */
+/* The layer dims the dialog below and centres the editor (a non-modal dialog has no backdrop). */
+.dialog-layer {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-scrim);
+}
+
+.annotate {
+  box-sizing: border-box;
+  position: static;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(1100px, calc(100% - 2 * var(--space-4)));
+  max-height: var(--dialog-max-height);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-text);
+  box-shadow: var(--shadow-dialog);
+}
+
+.annotate:not([open]) {
+  display: none;
+}
+
+.annotate__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.annotate__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.annotate__name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.annotate__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.annotate__group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.annotate__tool,
+.annotate__color {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.annotate__tool:hover:not(:disabled),
+.annotate__color:hover {
+  background: var(--color-hover);
+}
+
+.annotate__tool:disabled {
+  color: var(--color-text-muted);
+  cursor: default;
+  opacity: 0.5;
+}
+
+.annotate__tool[aria-pressed="true"] {
+  border-color: var(--color-pressed-edge);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.annotate__color[aria-checked="true"] {
+  border-color: var(--color-text);
+  box-shadow: inset 0 0 0 2px var(--color-bg);
+}
+
+.annotate__tool:focus-visible,
+.annotate__color:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.annotate__swatch {
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
+}
+
+.annotate__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.annotate__stage {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.annotate__frame {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  line-height: 0;
+}
+
+.annotate__canvas {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 260px);
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.annotate__stage[data-tool="text"] .annotate__canvas {
+  cursor: text;
+}
+
+.annotate__stage[data-tool="counter"] .annotate__canvas {
+  cursor: copy;
+}
+
+.annotate__text {
+  position: absolute;
+  min-width: 8ch;
+  margin: 0;
+  padding: 0 var(--space-1);
+  border: 1px dashed var(--color-accent);
+  background: transparent;
+  font-family: var(--font-ui);
+  font-weight: var(--weight-semibold);
+  line-height: 1.25;
+  resize: none;
+  field-sizing: content;
+}
+
+.annotate__problem {
+  margin: 0;
+  color: var(--color-danger);
+}
+
+.annotate__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.annotate__uncrop {
+  margin-inline-end: auto;
+}

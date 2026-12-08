@@ -1,0 +1,42 @@
+{
+  "lang": "en",
+  "dir": "ltr",
+  "note": "Demo data",
+  "poster": {
+    "headline": "From idea to merged pull request.",
+    "sub": "How an issue moves through Gitoodo."
+  },
+  "scenes": {
+    "chat": {
+      "kicker": "1 · Plan",
+      "headline": "Talk through what you want to build in the orchestrator chat.",
+      "sub": "Gitoodo proposes the issues. Nothing is created until you click Apply."
+    },
+    "ready": {
+      "kicker": "2 · Ready",
+      "headline": "Once an issue is clear, it moves to Ready.",
+      "sub": "“All repos” shows each issue’s state and the reason."
+    },
+    "work": {
+      "kicker": "3 · Build",
+      "headline": "An agent starts on every ready issue.",
+      "sub": "From In progress to In review, you see every step."
+    },
+    "question": {
+      "kicker": "4 · Question",
+      "headline": "When a decision is missing, the agent asks you.",
+      "sub": "The recommendation is already selected."
+    },
+    "answer": {
+      "kicker": "4 · Question",
+      "headline": "One click, and the agent carries on.",
+      "sub": "Your answer lands in the issue as a comment."
+    },
+    "overview": {
+      "kicker": "5 · Overview",
+      "headline": "The overview shows your week in numbers.",
+      "sub": "Merges, answers, worker use. What waits for you is under “Asked of me”."
+    }
+  },
+  "end": "Free · Open source · macOS and Windows"
+}

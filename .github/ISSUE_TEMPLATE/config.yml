@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/silvio-l/gitoodo/security/advisories/new
+    about: Please report security vulnerabilities privately, not as a public issue (see SECURITY.md).
+  - name: Documentation and FAQ
+    url: https://gitoodo.com/docs/
+    about: Setup, daily use and troubleshooting, in six languages.
+  - name: Question or private message
+    url: https://gitoodo.com/
+    about: The contact button on the website reaches the team by email; nothing is published.

@@ -1,0 +1,64 @@
+# Publishes the website and its docs for one release to GitHub Pages (docs/release.md, "Ship").
+# Only on purpose: the release dispatches it after the GitHub release exists, or a maintainer runs
+# it by hand. No push trigger and no schedule, so a merge never changes the live site by itself.
+# It builds the tagged sources with the release's releases.json (download buttons) through
+# scripts/release-site.sh, the same script the release checks locally.
+# The site lives at https://gitoodo.com/: for an Actions deploy the domain is the repository's
+# Pages setting; site/dist also carries the CNAME (site/src/domain.ts), checked by site:links.
+name: deploy-pages
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "release tag, e.g. v1.2.3 (its GitHub release must exist)"
+        required: true
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Check the tag
+        run: |
+          case "$TAG" in
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "not a release tag: $TAG"; exit 1 ;;
+          esac
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - name: Tag ref for release-site.sh
+        run: git fetch --depth=1 --no-tags origin "+refs/tags/$TAG:refs/tags/$TAG"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - name: releases.json of the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern releases.json --dir "$RUNNER_TEMP"
+      - name: Build the site for the tag
+        run: GITOODO_SITE_RELEASES="$RUNNER_TEMP/releases.json" bash scripts/release-site.sh "$TAG"
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site/dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

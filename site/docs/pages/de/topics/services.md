@@ -1,0 +1,3 @@
+<!-- after: lead -->
+
+Das Fenster zu schließen beendet sie nicht. Beendest du Gitoodo, während sie laufen, fragt es, was passieren soll: **Dienste weiterlaufen lassen** (Issues werden weiter verteilt und zusammengeführt, Fragen kommen weiter an) oder **Dienste mitbeenden** (App, Dispatcher und Klassifizierer bleiben aus, bis du Gitoodo wieder startest; auch eine Anmeldung startet sie nicht). **Nicht mehr fragen** merkt sich deine Wahl; ändern kannst du sie später unter Einstellungen › Allgemein › **Beim Beenden** mit **Fragen**, **Dienste weiterlaufen lassen** oder **Dienste mitbeenden**. Das Gitoodo-Menü in der Menüleiste oder im Infobereich bietet außerdem **Dienste beenden**, und die Statusübersicht zeigt den Zustand jedes Dienstes.

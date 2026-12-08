@@ -1,0 +1,29 @@
+# Gate workflow created by Gitoodo. The job name is the status check that merging requires. The
+# "Checks" step runs .gitoodo/gate.sh when the repository has one, otherwise the usual install and
+# test commands of the projects it finds (Node.js, Rust, Go, Python, Maven, Gradle, .NET, Ruby,
+# PHP). A tool the runner lacks fails the check and the log says how to fix it.
+name: {{check}}
+on:
+  pull_request:
+    branches: [{{branch}}]
+permissions:
+  contents: read
+concurrency:
+  group: {{check}}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  {{check}}:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checks
+        env:
+          GATE_FILE: .github/workflows/gate.yml
+          GATE_FIX: >-
+            Add the setup step for it before "Checks" in .github/workflows/gate.yml, or change
+            runs-on there to a runner that has it.
+        run: |
+          {{checks}}

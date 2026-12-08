@@ -1,0 +1,164 @@
+/*
+ * Steering in the overview (#352): quiet controls beside a row. They are the app's secondary
+ * `Button` (28px, `--text-md`, medium, `--radius-sm`), the same as every other text action on the
+ * board (#1107); this file only groups them. Worker actions sit in one segmented group, the final
+ * one (stop) last. Messages use the text colours; a failure carries the ink "!" mark like the
+ * error bar, never red alone.
+ */
+.orch-steer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-end: var(--space-2);
+}
+
+.orch-steer__button {
+  white-space: nowrap;
+}
+
+.orch-steer__button:focus-visible {
+  position: relative;
+}
+
+.orch-steer__boost {
+  color: var(--color-text-muted);
+}
+
+.orch-steer__boost--on {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+}
+
+.orch-steer__boost--on:hover:not([aria-disabled="true"]) {
+  background: var(--color-accent-soft);
+}
+
+/* One group: shared outline, hairline separators, the outer corners rounded. */
+.orch-steer__group {
+  display: inline-flex;
+}
+
+.orch-steer__group .orch-steer__button {
+  border-radius: 0;
+}
+
+.orch-steer__group .orch-steer__button + .orch-steer__button {
+  margin-inline-start: -1px;
+}
+
+.orch-steer__group .orch-steer__button:first-child {
+  border-start-start-radius: var(--radius-sm);
+  border-end-start-radius: var(--radius-sm);
+}
+
+.orch-steer__group .orch-steer__button:last-child {
+  border-start-end-radius: var(--radius-sm);
+  border-end-end-radius: var(--radius-sm);
+}
+
+/* Message line: takes the full row width below the row; empty while idle. */
+.orch-steer-line {
+  display: flex;
+  flex: 1 0 100%;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.orch-steer-line:has(> :not(:empty)) {
+  padding: 0 var(--space-2) var(--space-2);
+}
+
+.orch-steer-line__status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.orch-steer-line__status--done {
+  color: var(--color-text);
+}
+
+.orch-steer-line__check {
+  display: inline-flex;
+  color: var(--color-accent);
+}
+
+.orch-steer-line__error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-1);
+  padding-inline: var(--space-3) var(--space-1);
+  border: 1px solid var(--color-border);
+  border-inline-start: 3px solid var(--color-text);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+}
+
+.orch-steer-line__mark {
+  flex: none;
+  font-weight: var(--weight-bold);
+}
+
+.orch-steer-line__text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.orch-steer-line__dismiss {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+}
+
+.orch-steer-line__dismiss:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.orch-steer-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.orch-steer-confirm__text {
+  flex: 1 1 16em;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+/* Steering switched off (direct mode): one quiet line, like the release entry. */
+.orch-steer-off {
+  margin: 0 var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 640px) {
+  .orch-steer {
+    margin-inline: var(--space-2);
+    padding-bottom: var(--space-2);
+  }
+}

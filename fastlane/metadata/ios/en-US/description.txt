@@ -1,0 +1,12 @@
+Gitoodo is an orchestrator for AI coding agents built on issues, pull requests and Git. On your computer it runs every repository with one switch – autopilot on or paused – and hands issues to the agents as workers. When an agent needs a decision, it asks you.
+
+This app brings those questions to your phone:
+
+• See every question and approval waiting for you, across all accounts and repositories.
+• Answer with one tap: choices, yes or no, a short text, or "explain better".
+• Comment on an issue, close it, put it off until later, tick a task's checklist or hand it back to the orchestrator.
+• Get a notification with sound when a new question arrives.
+
+Private by design: the app pairs once with Gitoodo on your computer by scanning a QR code. Questions and answers travel end-to-end encrypted between your phone and your own computer – in the local network directly, on the go through an encrypted relay that cannot read them. No account, no tracking, no ads.
+
+Requires the Gitoodo desktop app (macOS, Windows or Linux) on your computer.

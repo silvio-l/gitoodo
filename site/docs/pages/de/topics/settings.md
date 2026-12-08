@@ -1,0 +1,11 @@
+<!-- after: group-accounts -->
+
+**Konto hinzufügen** öffnet den Token-Assistenten; **Token ersetzen …** an einem Konto (das Schlüsselsymbol oder, solange das Token ein Problem hat, die Schaltfläche) öffnet stattdessen einen kleinen Dialog: neues Token einfügen, **Speichern**, fertig. Gitoodo prüft, dass es zum selben Benutzer gehört und die Rechte für die Synchronisation hat, behält bis dahin das alte Token und fragt nach, bevor es ein Token speichert, dem nur Rechte zum Antworten oder Arbeiten fehlen. Die Hintergrunddienste nutzen es ab ihrer nächsten Runde. Der Assistent fragt zuerst **Was soll Gitoodo mit deinen Repositories tun?** mit **Fragen beantworten**, **Direkt arbeiten** oder **Orchestrator**, vorausgewählt nach deiner Betriebsart. Dann listet er in einem Block jedes Recht, das das Token dafür braucht: eine Zeile je Recht mit seinem Zweck, **Alles andere** (nicht ankreuzen) und **Rolle deines Kontos im Repository**, die in den Repo-Einstellungen unter Mitarbeitende vergeben wird, nicht am Token. Auf GitHub deckt er klassische und fein granulare Tokens ab. Weiter geht es erst, wenn du **Ich habe diese Rechte am Token gesetzt** ankreuzt; Rechte, die laut Forge fehlen, sind mit **fehlt** markiert.
+
+<!-- after: leftovers -->
+
+**Reste** nennt beendete Worker, die ungesicherte Arbeit hinterlassen haben, jeweils mit **Als Sicherungs-Branch pushen und entfernen** oder **Verwerfen**. Der Abschnitt erscheint nur, solange es welche gibt; bis 2026-11 stand er auf der Seite **Steuerung** von **Alle Repos**.
+
+<!-- after: group-general -->
+
+**Speicherplatz** zeigt, was den Datenträger füllt, und was Gitoodo selbst aufräumt. Wird der Platz knapp, entfernt Gitoodo zuerst die Build-Ausgabe beendeter und wartender Läufe, Caches und alte temporäre Dateien; solange das reicht, steht dort nur eine ruhige Zeile, und neue Worker warten kurz. Eine Warnung in der Statusleiste und eine Mitteilung gibt es erst, wenn du etwas tun kannst oder musst: Das Aufräumen hat alles getan, was es ohne dich darf, oder ist fehlgeschlagen. Kritisch wird es erst, wenn laufende Worker angehalten sind. Freigegebene Mengen gelten für die letzten 24 Stunden; die Build-Ausgabe deiner eigenen Repositorys entfernt Gitoodo nur nach deiner Bestätigung.

@@ -1,0 +1,163 @@
+/* Markdown field with visible formatting (#1460): looks like the app's text fields, formats in
+   place with the app's colours in both themes; syntax marks hide off the cursor line. */
+.md-editor {
+  position: relative;
+}
+
+.md-editor__fallback {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 9em;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.md-editor--compact .md-editor__fallback {
+  min-height: 6em;
+}
+
+.md-editor__host .cm-editor {
+  box-sizing: border-box;
+  min-height: 9em;
+  max-height: 50vh;
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.md-editor--compact .md-editor__host .cm-editor {
+  min-height: 6em;
+  max-height: 40vh;
+}
+
+.md-editor__host .cm-editor.cm-focused {
+  outline: var(--focus-ring);
+  outline-offset: 0;
+  border-color: var(--color-accent);
+}
+
+.md-editor--disabled .md-editor__host .cm-editor {
+  opacity: 0.6;
+}
+
+.md-editor__host .cm-scroller {
+  font-family: var(--font-ui);
+  line-height: 1.5;
+}
+
+.md-editor__host .cm-content {
+  padding: var(--space-2) 0;
+  caret-color: var(--color-text);
+  user-select: text;
+}
+
+.md-editor__host .cm-line {
+  padding: 0 var(--space-2);
+}
+
+.md-editor__host .cm-placeholder {
+  color: var(--color-text-muted);
+}
+
+.md-editor__host .cm-selectionBackground,
+.md-editor__host .cm-focused .cm-selectionBackground,
+.md-editor__host .cm-content ::selection {
+  background: var(--color-accent-soft);
+}
+
+.md-editor__host .cm-cursor {
+  border-inline-start-color: var(--color-text);
+}
+
+/* Syntax shown on the cursor line: still there, quieter than the text. */
+.md-editor__syntax {
+  color: var(--color-text-muted);
+}
+
+.md-editor__strong {
+  font-weight: var(--weight-bold);
+}
+
+.md-editor__em {
+  font-style: italic;
+}
+
+.md-editor__strike {
+  text-decoration: line-through;
+}
+
+.md-editor__code,
+.md-editor__line--codeblock {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+.md-editor__code {
+  padding: 0 0.2em;
+  border-radius: var(--radius-xs);
+  background: var(--color-surface);
+}
+
+.md-editor__line--codeblock {
+  background: var(--color-surface);
+}
+
+.md-editor__link {
+  color: var(--color-accent-text);
+  text-decoration: underline;
+}
+
+.md-editor__line--h1,
+.md-editor__line--h2,
+.md-editor__line--h3,
+.md-editor__line--h4,
+.md-editor__line--h5,
+.md-editor__line--h6 {
+  font-weight: var(--weight-semibold);
+}
+
+.md-editor__line--h1 {
+  font-size: var(--text-xl);
+}
+
+.md-editor__line--h2 {
+  font-size: var(--text-lg);
+}
+
+.md-editor__line--h3 {
+  font-size: var(--text-md);
+}
+
+.md-editor__line--quote {
+  border-inline-start: 3px solid var(--color-border-strong);
+  color: var(--color-text-muted);
+}
+
+.md-editor__line--rule {
+  color: var(--color-text-muted);
+}
+
+.md-editor__task {
+  width: 1em;
+  height: 1em;
+  margin: 0 0.3em 0 0;
+  vertical-align: -0.12em;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.md-editor__task:focus-visible {
+  outline: var(--focus-ring);
+}
+
+.md-editor__image {
+  display: inline-block;
+  max-width: min(100%, 320px);
+  max-height: 200px;
+  margin: var(--space-1) 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  vertical-align: top;
+}

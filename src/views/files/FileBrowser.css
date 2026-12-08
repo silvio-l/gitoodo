@@ -1,0 +1,363 @@
+/*
+ * File browser of a repository's working copy (#2057): a large dialog with the folder on the
+ * inline start and the open file beside it; below 720 pt the two stack, the folder on top.
+ */
+.files-dialog {
+  box-sizing: border-box;
+  width: min(1100px, calc(100% - 2 * var(--space-4)));
+  height: min(760px, calc(100dvh - 2 * var(--space-4)));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-text);
+  box-shadow: var(--shadow-dialog);
+  overflow: hidden;
+}
+
+.files-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.files-dialog::backdrop {
+  background: var(--color-scrim);
+}
+
+.files-dialog__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-3);
+  border-block-end: 1px solid var(--color-hairline);
+}
+
+.files-dialog__heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.files-dialog__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.files-dialog__where,
+.files-dialog__hint {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.files-dialog__where {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.files-dialog__close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.files-dialog__close:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.files-dialog__leave,
+.files-dialog__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border-block-end: 1px solid var(--color-hairline);
+}
+
+.files-dialog__confirm {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.files-dialog__leave > span:first-child,
+.files-dialog__confirm > span:first-child {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.files-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.files-dialog__body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(14rem, 20rem) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.files-dialog__tree {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: var(--space-3);
+  border-inline-end: 1px solid var(--color-hairline);
+  overflow-y: auto;
+}
+
+.files-dialog__crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.files-dialog__crumbs li + li::before {
+  content: "/";
+  padding-inline: var(--space-1);
+  color: var(--color-text-muted);
+}
+
+.files-dialog__crumb {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+  text-align: start;
+  cursor: pointer;
+}
+
+.files-dialog__crumb[aria-current] {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.files-dialog__crumb:hover {
+  text-decoration: underline;
+}
+
+.files-dialog__create {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.files-dialog__label {
+  font-size: var(--text-sm);
+}
+
+.files-dialog__name {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.files-dialog__field-error {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+.files-dialog__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.files-dialog__entry {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 1.75rem;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.files-dialog__entry:hover {
+  background: var(--color-hover);
+}
+
+.files-dialog__entry[aria-current] {
+  background: var(--color-accent-soft);
+}
+
+.files-dialog__entry[aria-disabled] {
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
+.files-dialog__entry > svg {
+  flex: none;
+}
+
+.files-dialog__entry[data-kind="dir"] > svg {
+  color: var(--color-icon-group);
+}
+
+.files-dialog__entry-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.files-dialog__size {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A link that leads nowhere: closed, and says why beside its name. */
+.files-dialog__missing {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-style: italic;
+}
+
+/* Where the folder or file a link led to really lies; shown whole, wrapped, never cut. */
+.files-dialog__link {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.files-dialog__link > svg {
+  flex: none;
+  margin-top: 0.15em;
+}
+
+.files-dialog__link-text {
+  min-width: 0;
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.files-dialog__more,
+.files-dialog__placeholder {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.files-dialog__file {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-3);
+}
+
+.files-dialog__file > .files-dialog__placeholder {
+  margin: auto;
+  text-align: center;
+}
+
+.files-dialog__file-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.files-dialog__file-name {
+  flex: 1 1 12rem;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.files-dialog__editor {
+  box-sizing: border-box;
+  flex: 1;
+  width: 100%;
+  min-height: 12rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  resize: none;
+  tab-size: 4;
+  white-space: pre;
+  overflow: auto;
+}
+
+.files-dialog__status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.files-dialog__unsaved {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+@media (width < 720px) {
+  .files-dialog {
+    width: 100%;
+    height: 100dvh;
+    border-radius: 0;
+  }
+
+  .files-dialog__body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(8rem, 40%) minmax(0, 1fr);
+  }
+
+  .files-dialog__tree {
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--color-hairline);
+  }
+}

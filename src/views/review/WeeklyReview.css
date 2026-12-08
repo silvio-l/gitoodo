@@ -1,0 +1,88 @@
+/* Weekly review (#707): a calm card in the flow above the list, like the inline ask. No colour
+   beyond the support heart; the numbers carry it. */
+.review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-block: var(--space-3) 0;
+  margin-inline: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  animation: review-in var(--motion-fast) ease-out;
+}
+
+.review__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+  min-inline-size: 0;
+}
+
+.review__title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.review__intro,
+.review__note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.review__numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.review__number {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--space-0);
+  min-inline-size: 0;
+}
+
+.review__number dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.review__number dd {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.review__ask {
+  display: flex;
+  gap: var(--space-3);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--color-border);
+}
+
+.review__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@keyframes review-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .review {
+    animation: none;
+  }
+}

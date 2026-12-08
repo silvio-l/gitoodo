@@ -1,0 +1,85 @@
+/* Triage's built-in rules and the field for own rules (docs/orchestrator/triage.md, "Own rules"). */
+.triage-rules__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.triage-rules__heading {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.triage-rules__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.triage-rules__rule {
+  display: grid;
+  grid-template-columns: minmax(4.5rem, max-content) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  align-items: baseline;
+  font-size: var(--text-sm);
+}
+
+.triage-rules__rule dt {
+  margin: 0;
+}
+
+.triage-rules__rule dd {
+  margin: 0;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.triage-rules__rule code {
+  padding: 1px var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: var(--text-xs);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Narrow: the meaning goes under its code. */
+@media (max-width: 30rem) {
+  .triage-rules__rule {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.triage-rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.input.triage-rules__text {
+  min-height: 5rem;
+  resize: vertical;
+}
+
+.triage-rules__meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.triage-rules__count {
+  margin-inline-start: auto;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.triage-rules__count--over {
+  color: var(--color-danger);
+  font-weight: var(--weight-semibold);
+}

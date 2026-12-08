@@ -1,0 +1,206 @@
+/* Voluntary support: heart entry, payment ways with brand tiles, the inline ask. Calm, never loud. */
+
+/* Settings entry: the pink heart is the only colour on the row. */
+.support-heart {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--color-heart);
+}
+
+.support-heart path,
+.support-ask__heart path {
+  fill: currentColor;
+}
+
+/* Payment ways. */
+.support-way:disabled,
+.support-row:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.support-way .support-way__rhythm {
+  white-space: normal;
+}
+
+/* In a narrow list the rhythm goes under the name instead of a column of one word per line
+   (#337). */
+.support-ways {
+  container-type: inline-size;
+}
+
+@container (width < 26.25rem) {
+  .support-way > .list-row__text {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+
+  .support-way > .list-row__text > .support-way__rhythm {
+    text-align: start;
+  }
+}
+
+/* Brand tile: the provider's colour with its mark, so each way is recognised at a glance. */
+.support-tile {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+}
+
+.support-tile img {
+  display: block;
+}
+
+/* Brand colours of the payment services, fixed by their brand guidelines: deliberately literals,
+   not theme tokens, so they stay the same in every appearance. */
+.support-tile--paypal {
+  background: #002991;
+}
+
+.support-tile--kofi {
+  background: #ff6433;
+}
+
+.support-tile--github {
+  background: #ea4aaa;
+}
+
+/* Yellow carries the dark mark (set in the SVG), white would fail contrast. */
+.support-tile--bmac {
+  background: #fd0;
+}
+
+/* In dark mode the tiles keep their colours; a hairline keeps the dark PayPal blue visible
+   (transparent in light mode). */
+.support-tile {
+  box-shadow: inset 0 0 0 1px var(--color-hairline);
+}
+
+/* "Weitere Wege": a quiet disclosure under the main ways. */
+.support-more {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.support-more__summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  align-self: flex-start;
+  min-height: 28px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  list-style: none;
+}
+
+.support-more__summary::-webkit-details-marker {
+  display: none;
+}
+
+.support-more__summary:hover {
+  color: var(--color-text);
+}
+
+.support-more__summary svg {
+  width: 12px;
+  height: 12px;
+  transition: transform var(--motion-fast) ease-out;
+}
+
+.support-more[open] .support-more__summary svg {
+  transform: rotate(90deg);
+}
+
+.support-note {
+  padding: 0 var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.support-note:empty {
+  display: none;
+}
+
+/* Inline ask: a card in the flow above the list, never a dialog. */
+.support-ask {
+  display: flex;
+  gap: var(--space-3);
+  margin: var(--space-3) var(--space-3) 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  animation: support-ask-in var(--motion-fast) ease-out;
+}
+
+.support-ask__heart {
+  display: inline-flex;
+  flex: 0 0 auto;
+  padding-top: 1px;
+  color: var(--color-heart);
+}
+
+.support-ask__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.support-ask__title {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.support-ask__text {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.support-ask__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+/* Third action as a quiet text button: present, but not competing with the other two. */
+.support-ask__never {
+  min-height: 28px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.support-ask__never:hover {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+@keyframes support-ask-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .support-ask {
+    animation: none;
+  }
+
+  .support-more__summary svg {
+    transition: none;
+  }
+}

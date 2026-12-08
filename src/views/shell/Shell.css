@@ -1,0 +1,626 @@
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  /* Content that reaches past the window (a tall sidebar list) must not make the page itself
+     scrollable: scrollIntoView and focus would shift the whole app, title bar included (#337). */
+  overflow: clip;
+}
+
+.shell__errors {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-3) 0;
+}
+
+/* Keychain note: calm surface instead of the red error bar, one secondary action. */
+.shell__hint-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.shell__hint-dismiss {
+  color: var(--color-text-muted);
+}
+
+.shell__hint-dismiss:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+/* Sections and the current view (#491): stacked under the tab bar in compact, side by side with
+   the nav rail (medium) or the sidebar (expanded, wide). */
+.shell__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.shell__column {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.shell:not([data-nav="tabs"]) .shell__body {
+  flex-direction: row;
+}
+
+.shell:not([data-nav="tabs"]) .shell__nav {
+  flex: 0 0 auto;
+  border-inline-end: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+/* Rail: icon above its label, narrow and centred. */
+.shell[data-nav="rail"] .shell__nav {
+  width: 88px;
+}
+
+.shell[data-nav="rail"] .tabs--vertical .tabs__tab {
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 56px;
+  padding: var(--space-2) var(--space-1);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+/* The count sits on the icon's corner, so a long label keeps its two lines. */
+.shell[data-nav="rail"] .tabs--vertical .tabs__tab {
+  position: relative;
+}
+
+.shell[data-nav="rail"] .tabs--vertical .counter {
+  position: absolute;
+  top: var(--space-1);
+  inset-inline-end: var(--space-1);
+  max-inline-size: calc(100% - var(--space-2));
+}
+
+.shell[data-nav="rail"] .tabs--vertical .tabs__icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.shell__panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Split: list and detail scroll on their own, the panel itself does not. */
+.shell[data-split] .shell__panel {
+  overflow: hidden;
+}
+
+.shell[data-split] .shell__content,
+.shell__content:has(> .chat) {
+  height: 100%;
+}
+
+/* Natural height of the view: measured to size the popover to its content. */
+.shell__content {
+  display: flow-root;
+}
+
+/* One line wherever it fits. In the narrow window the sync time, the agent usage, the version and
+   the icons do not fit next to each other in every language; what no longer fits moves to a second
+   line instead of cutting the sync time to "Abgeglichen vo…". The gap, not item margins, spaces
+   them, so a wrapped item starts flush with the footer padding. */
+.shell__footer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+  min-height: 32px;
+  padding: var(--space-0) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  container: shell-footer / inline-size;
+}
+
+/* The sync time itself never wraps (#478); only if it alone is wider than the footer does it end
+   in an ellipsis, the exact time stays in its tooltip. */
+.shell__footer > [data-testid="shell-last-sync"] {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The sync entry cuts its button itself; the wrapper stays open, or it would cut the panel that a
+   click opens above the footer. */
+.shell__footer > .sync-entry {
+  overflow: visible;
+}
+
+/* Version (#177): only the plain number, quiet, after the sync time; a click opens "Über
+   Gitoodo" with commit and build time. Short enough for the compact popover too. */
+.shell__build {
+  flex: 0 0 auto;
+  padding: 2px var(--space-1);
+  border-radius: var(--radius-xs);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.shell__build:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+/* Orchestrator account hint (#764, #919): one quiet entry, muted like the version, before the
+   trailing group; it shortens before anything else does and never wraps. */
+.shell__worker-hint {
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+  padding: 2px var(--space-1);
+  border-radius: var(--radius-xs);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.shell__worker-hint + .shell__footer-end {
+  margin-inline-start: var(--space-1);
+}
+
+.shell__worker-hint svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.shell__worker-hint-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shell__worker-hint:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+/* In the popover only the icon stays; its name and tooltip still say what it opens. */
+@container shell-footer (max-width: 40rem) {
+  .shell__worker-hint-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* The icon follows the version; heart and help keep to the trailing end, also when they wrap
+     to a line of their own. */
+  .shell__worker-hint {
+    margin-inline-start: 0;
+  }
+
+  .shell__worker-hint + .shell__footer-end {
+    margin-inline-start: auto;
+  }
+}
+
+/* Support heart and help "?": one group at the trailing end in either direction, also on a
+   wrapped second line; the last icon aligned with the footer padding. */
+/* The disk warning (#970): only while a disk runs low; amber when low, red when the workers are
+   paused. A click opens Settings › Storage. */
+.shell__disk {
+  display: inline-flex;
+  flex: 0 1 auto;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  min-height: 24px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  box-shadow: inset 0 0 0 1px var(--color-signal-stale);
+}
+
+.shell__disk[data-level="critical"] {
+  box-shadow: inset 0 0 0 1px var(--color-danger);
+}
+
+.shell__disk:hover {
+  background: var(--color-hover);
+}
+
+.shell__disk-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-signal-stale);
+}
+
+.shell__disk[data-level="critical"] .shell__disk-dot {
+  background: var(--color-danger);
+}
+
+.shell__disk-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shell__footer-end {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+.shell__footer-end > .help {
+  margin-inline-end: -6px;
+}
+
+/* The phone access (#1836): quiet like the version, icon and a short state ("Pair a phone",
+   "Paired: 2") before heart and help; in a narrow status bar only the icon, its name says the
+   rest. */
+.shell__phone {
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 24px;
+  margin-inline-end: var(--space-1);
+  padding: 2px var(--space-1);
+  border-radius: var(--radius-xs);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.shell__phone svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.shell__phone-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shell__phone:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+@container shell-footer (max-width: 40rem) {
+  .shell__phone {
+    margin-inline-end: 0;
+  }
+
+  .shell__phone-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.shell__support {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  color: var(--color-heart);
+}
+
+.shell__support svg {
+  flex: none;
+  display: block;
+}
+
+.shell__support path {
+  fill: currentColor;
+}
+
+.shell__support:hover {
+  background: var(--color-hover);
+}
+
+/* Side column (#492): the section nav, and in expanded and wide the repos below it. */
+.shell__side {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Sidebar: icon and label in one row, a calm width shared with the repos. The divider after it
+   (src/ui/PaneSplitter.tsx) sets the width and draws the line. */
+.shell[data-nav="sidebar"] .shell__side {
+  width: 280px;
+  background: var(--color-surface);
+}
+
+.shell[data-nav="sidebar"] .shell__side .shell__nav {
+  width: auto;
+  padding-block-end: var(--space-2);
+  border-inline-end: 0;
+  border-block-end: 1px solid var(--color-border);
+}
+
+.shell[data-nav="rail"] .shell__side .shell__nav {
+  flex: 1 1 auto;
+}
+
+/* A narrow side column wraps the "new group" button below the heading
+   instead of truncating the heading to an ellipsis. */
+.shell__side .repo-sidebar__head {
+  flex-wrap: wrap;
+  row-gap: var(--space-2);
+}
+
+.shell__side .repo-sidebar__head .button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.shell__side .repo-sidebar__title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.shell__side .repo-sidebar {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+
+/* Detail sheet (#478): the question slides in from the inline end over the current view. The
+   stage holds both, below the error bars, so the sheet never hides them or the navigation. */
+.shell__stage {
+  position: relative;
+  display: flex;
+  /* Basis 0: the stage takes the room the banners leave. With `auto` its long content counted as
+     its size, so the banners shrank with it even in a tall window and the halt banner showed only
+     its title line. */
+  flex: 1 1 0;
+  flex-direction: column;
+  /* Never below 120 pt while banners sit above it (#1073, see .shell__banners). */
+  min-height: 120px;
+}
+
+.shell-sheet {
+  position: absolute;
+  z-index: 2;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: flex;
+  max-width: 100%;
+  background: var(--color-bg);
+  animation: shell-sheet-in var(--motion-fast) cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Beside the list: lifted off it by the dialog shadow; no scrim, so the list stays readable. The
+   divider at its inline start draws the edge. */
+.shell-sheet[data-mode="partial"] {
+  box-shadow: var(--shadow-dialog);
+}
+
+.shell-sheet > .pane-splitter {
+  order: -1;
+}
+
+.shell-sheet[data-mode="cover"] {
+  inset-inline-start: 0;
+}
+
+.shell-sheet__column {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.shell-sheet__bar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding-block: var(--space-1);
+  padding-inline: var(--space-4) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.shell-sheet__heading {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.shell-sheet__heading:focus {
+  outline: none;
+}
+
+.shell-sheet__heading:focus-visible {
+  border-radius: var(--radius-sm);
+  outline: var(--focus-ring);
+}
+
+.shell-sheet__close {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+}
+
+.shell-sheet__close:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.shell-sheet__close:focus-visible {
+  outline: var(--focus-ring);
+}
+
+.shell-sheet__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The card's footer sticks to the bottom (#491): focused or scrolled-to content stops above it
+   instead of behind it (two footer rows in a narrow sheet). */
+.shell-sheet__body:has(.detail-footer) {
+  scroll-padding-block-end: 96px;
+}
+
+/* Below 440 pt the footer scrolls with the card (DetailView.css, #1158): nothing to keep clear. */
+@media (max-height: 440px) {
+  .shell-sheet__body:has(.detail-footer) {
+    scroll-padding-block-end: 0;
+  }
+}
+
+@keyframes shell-sheet-in {
+  from {
+    transform: translateX(calc(100% * var(--dir-sign, 1)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell-sheet {
+    animation: none;
+  }
+}
+
+/*
+ * Banners (the halt banner, sync errors) stay above the panel while the panel scrolls; the support
+ * ask and the weekly review scroll with the view inside it (#1366). A hairline and a gap mark that edge, so scrolled content
+ * reads as scrolled away and not as covered by the banner (the board's subpage tabs used to look
+ * cut in half in the narrow window).
+ */
+.shell__banners:not(:empty) {
+  padding-block-end: var(--space-2);
+}
+
+.shell__banners:not(:empty) + .shell__stage {
+  border-top: 1px solid var(--color-border);
+}
+
+/* Short windows (#1073): the banners give way first. Their area shrinks and scrolls by itself,
+   the view keeps at least 120 pt, so a list stays reachable and a focused tile scrolls into
+   view instead of sitting under a banner. */
+.shell__banners {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.shell__banners:empty {
+  display: none;
+}
+
+/* The prompts (support ask, weekly review) open the scrolling panel (#1366): they scroll away with
+   the view and never take height from it; a focused button scrolls into view with the panel. */
+.shell__prompts:empty {
+  display: none;
+}
+
+/* The worker count: quiet like the limits after it, "Worker: 3 von 5 · 2 frei". A narrow bar keeps
+   the lead and hides the rest visually (its name still says it); the machines are in the tooltip. */
+.shell__workers {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+}
+
+.shell__workers:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.shell__workers:focus-visible {
+  outline: var(--focus-ring);
+}
+
+@container shell-footer (max-width: 40rem) {
+  .shell__workers-rest {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Triage in the status bar (#1471): only while a call runs or the day's calls are used up. */
+.shell__triage {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 0;
+  min-height: 24px;
+  padding: 0 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shell__triage--action {
+  color: var(--color-text);
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--color-hairline);
+}
+
+.shell__triage--action:hover {
+  background: var(--color-hover);
+}
+
+.shell__triage--action:focus-visible {
+  outline: var(--focus-ring);
+}

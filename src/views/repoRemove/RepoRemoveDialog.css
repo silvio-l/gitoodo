@@ -1,0 +1,216 @@
+/* "Aus Gitoodo entfernen …": removal dialog and its result toast. The delete section is ink with
+   a strong edge, never red: red stays reserved for failing checks (tokens.css). */
+.repo-remove {
+  box-sizing: border-box;
+  width: min(520px, calc(100% - 2 * var(--space-4)));
+  max-height: calc(100% - 2 * var(--space-4));
+  overflow: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.repo-remove::backdrop {
+  background: var(--color-scrim);
+}
+
+.repo-remove__title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.repo-remove__intro,
+.repo-remove__text {
+  margin: 0 0 var(--space-2);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.repo-remove__points {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+  padding-inline-start: var(--space-5);
+  line-height: 1.45;
+}
+
+.repo-remove__details > summary {
+  cursor: pointer;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.repo-remove__details > p {
+  margin: var(--space-1) 0 0;
+}
+
+.repo-remove__names {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+  max-height: 120px;
+  overflow: auto;
+  margin: 0 0 var(--space-3);
+  padding-inline-start: var(--space-5);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.repo-remove__names--danger {
+  margin-bottom: var(--space-2);
+}
+
+.repo-remove__hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.repo-remove__option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  cursor: pointer;
+}
+
+.repo-remove__option input {
+  flex: none;
+  margin: 2px 0 0;
+}
+
+.repo-remove__option-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+}
+
+.repo-remove__danger {
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-inline-start: 3px solid var(--color-text);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.repo-remove__danger-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+}
+
+.repo-remove__rights {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.repo-remove__rights > p {
+  margin: 0;
+}
+
+.repo-remove__blockers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  font-weight: var(--weight-medium);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.repo-remove__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+/* One click selects the whole name for copy and paste (#961); the app body is not selectable. */
+.repo-remove__name {
+  user-select: all;
+  cursor: text;
+}
+
+.repo-remove__confirm .repo-remove__hint:empty {
+  display: none;
+}
+
+.repo-remove > .error-bar {
+  margin-top: var(--space-3);
+}
+
+/* The buttons stay in view when a long list or the delete section scrolls beneath them (#1315). */
+.repo-remove__actions {
+  position: sticky;
+  bottom: calc(-1 * var(--space-4));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin: var(--space-2) calc(-1 * var(--space-4)) calc(-1 * var(--space-4));
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  background: var(--color-bg);
+}
+
+.repo-remove__actions > .repo-remove__hint {
+  margin-inline-end: auto;
+}
+
+/* The destroying action: ink outline, bold; it is never the default button. */
+.repo-remove__destroy:not(:disabled) {
+  border-color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.repo-remove-toast-region {
+  z-index: 20;
+}
+
+.repo-remove-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  max-width: min(520px, 100%);
+  pointer-events: auto;
+}
+
+.repo-remove-toast__lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.repo-remove-toast__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.repo-remove-toast__action {
+  min-height: 24px;
+  padding: 0 var(--space-2);
+  border: 1px solid currentcolor;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+  white-space: nowrap;
+}

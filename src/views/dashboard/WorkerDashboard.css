@@ -1,0 +1,462 @@
+/*
+ * Worker dashboard (#306): a grid of live tiles. Each tile names the issue, the machine, the
+ * running time and the state in text; the preview below is a scaled-down, read-only terminal.
+ * The whole tile is the button (its ::after covers the preview), so a click anywhere opens it.
+ */
+.wdash {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.wdash__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+/* Grows only beside the count in the bar; in a column a flex basis would become its height and
+   leave a tall empty block under "No session runs" (#926). */
+.wdash__bar > .wdash__hint {
+  flex: 1 1 16em;
+}
+
+.wdash__count {
+  font-weight: var(--weight-semibold);
+}
+
+.wdash__hint {
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.wdash__stale {
+  font-size: var(--text-sm);
+}
+
+.wdash--empty {
+  align-items: flex-start;
+}
+
+/* Fixed tracks (#933): `auto-fill` keeps the empty ones, so one or two tiles take a track each
+   (under twice --tile-min wide) instead of stretching across a wide window. */
+.wdash__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--tile-min, 260px)), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wtile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.wtile:hover {
+  border-color: var(--color-border-strong);
+}
+
+.wtile:focus-within {
+  border-color: var(--color-accent);
+}
+
+/* Triage's and the resolver's sessions: tinted whole in their kind's hue (`.kind-tint`,
+   WorkKindMark.css) with a border of it, beside the marker in their head. A worker's tile stays
+   plain. */
+.wtile.kind-tint {
+  border-color: color-mix(in srgb, var(--kind-ink) 45%, var(--color-border));
+}
+
+.wtile__open {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.wtile__open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.wtile__open:focus-visible {
+  outline: none;
+}
+
+.wtile__open:focus-visible::after {
+  border-radius: var(--radius-md);
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.wtile__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+/* "owner/repo #number" (#912): the kind mark and the state move to a second line before the
+   label shrinks (#1160); only a tile narrower than the label itself cuts it, the owner first, then
+   the repository name. The issue number never shrinks, so every tile stays identifiable. */
+.wtile__label {
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--space-1);
+  min-width: 0;
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+/* The path "owner/repo #n" reads left to right in every language; in a right-to-left layout it
+   still sits at the start (right) of the heading, next to the agent icon. */
+[dir="rtl"] .wtile__label {
+  justify-content: flex-end;
+}
+
+.wtile__owner,
+.wtile__repo {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wtile__owner {
+  flex: 0 1 auto;
+  margin-inline-end: calc(var(--space-1) * -1);
+  color: var(--color-text-muted);
+  font-weight: var(--weight-regular);
+}
+
+/* The name keeps its width (a shrink share would cut it by a fraction already) and only gives way
+   beyond 70 % of the heading, so the number always has room. */
+.wtile__repo {
+  flex: none;
+  max-width: 70%;
+}
+
+.wtile__number {
+  flex: none;
+}
+
+.wtile__state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+/* Its issue lies outside the release focus (it ran before, or by hand): a quiet tag, why on hover. */
+.wtile__focus {
+  flex: none;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-2xs);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.wtile__state-mark {
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--color-accent);
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+/* The agent works (#1427): its mark breathes slowly; still with reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .wtile__state--working .wtile__state-mark {
+    animation: wtile-breathe 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes wtile-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.4;
+  }
+}
+
+/* The turn ended and Gitoodo takes the next step: a hollow ring in the accent colour. */
+.wtile__state--done .wtile__state-mark {
+  background: none;
+}
+
+/* Nothing came from a working session for a long time: a hollow square in the waiting colour. */
+.wtile__state--silent {
+  color: var(--color-text);
+}
+
+.wtile__state--silent .wtile__state-mark {
+  border-color: var(--color-waiting);
+  border-radius: var(--radius-2xs);
+  background: none;
+}
+
+/* A question or a dialog waits: a mark in the waiting colour; checks: a hollow ring. */
+.wtile__state--asks,
+.wtile__state--dialog {
+  color: var(--color-text);
+}
+
+.wtile__state--dialog .wtile__state-mark {
+  border-color: var(--color-waiting);
+  border-radius: var(--radius-2xs);
+  background: none;
+}
+
+.wtile__state--asks .wtile__state-mark {
+  border-color: var(--color-waiting);
+  border-radius: var(--radius-2xs);
+  background: var(--color-waiting);
+}
+
+.wtile__state--checks .wtile__state-mark {
+  background: none;
+}
+
+/* Paused softly (#884): a square mark in the muted colour, the agent waits on purpose. */
+.wtile__state--held {
+  color: var(--color-text-muted);
+}
+
+.wtile__state--held .wtile__state-mark {
+  border-color: var(--color-text-muted);
+  border-radius: var(--radius-2xs);
+  background: var(--color-text-muted);
+}
+
+/* At the usage limit: a square mark in the waiting colour, it goes on by itself at the reset. */
+.wtile__state--limit {
+  color: var(--color-text-muted);
+}
+
+.wtile__state--limit .wtile__state-mark {
+  border-color: var(--color-waiting);
+  border-radius: var(--radius-2xs);
+  background: var(--color-waiting);
+}
+
+/* Gone: a hollow square in the muted colour; the line under the preview says what comes next. */
+.wtile__state--ended {
+  color: var(--color-text-muted);
+}
+
+.wtile__state--ended .wtile__state-mark {
+  border-color: var(--color-text-muted);
+  border-radius: var(--radius-2xs);
+  background: none;
+}
+
+/* Idle: a hollow ring in the muted colour, the agent's turn is over and it waits for a person. */
+.wtile__state--idle {
+  color: var(--color-text-muted);
+}
+
+.wtile__state--idle .wtile__state-mark {
+  border-color: var(--color-text-muted);
+  background: none;
+}
+
+.wtile__title {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wtile__meta {
+  display: flex;
+  /* One line in every tile (#915): a wrapped line pushed this tile's terminal below its row's. */
+  flex-wrap: nowrap;
+  gap: 0 var(--space-2);
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.wtile__meta > span {
+  flex: none;
+}
+
+/* The machine gives way first; the full line stays in the tooltip. */
+.wtile__meta > span:first-child {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wtile__meta > span + span::before {
+  content: "·";
+  margin-inline-end: var(--space-2);
+}
+
+.wtile__preview {
+  position: relative;
+  background: var(--color-terminal-bg);
+  /* Larger tiles show more of the terminal (#879): a lone session gets a real look at it. In a row
+     with a taller neighbour the preview grows to the tile's bottom (#2726). */
+  flex: 1 0 auto;
+  height: clamp(132px, calc(var(--tile-min, 260px) * 0.5), 280px);
+  margin: 0 var(--space-2) var(--space-2);
+  overflow: hidden;
+  border-top: 1px solid var(--color-hairline);
+  pointer-events: none;
+}
+
+/*
+ * The terminal draws at the worker's size and is scaled to the box's width from the bottom left:
+ * the newest lines sit at the bottom, older ones are cut off at the top. A box taller than the
+ * drawing holds it at the top instead (`--short`), as a terminal does.
+ */
+.wtile__screen {
+  position: absolute;
+  inset-block-end: 0;
+  left: 0;
+  transform-origin: bottom left;
+}
+
+.wtile__screen--short {
+  inset-block: 0 auto;
+  transform-origin: top left;
+}
+
+/* xterm paints its viewport black inline; at fractional scales an edge of it shows as a line. */
+.wtile__screen .xterm-viewport {
+  overflow: hidden;
+  background: none !important;
+}
+
+/* No scroll bar in a preview: it has no scrollback and takes no pointer. */
+.wtile__screen .xterm .scrollbar {
+  display: none;
+}
+
+.wtile__ended {
+  margin: 0 var(--space-3) var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.wdash__zoom-meta {
+  flex-wrap: wrap;
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin-top: var(--space-0);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.wdash--zoom .term {
+  padding-inline: 0;
+}
+
+/* The zoom is the full view (#869): the terminal takes the height the pane leaves (#944, measured
+   by TerminalView), so the page around it does not scroll as well; this is the first guess. */
+.wdash--zoom .term__screen {
+  height: max(240px, calc(100vh - 360px));
+}
+
+/* Narrow window: less air around the zoomed terminal, so more of the screen fits. */
+.wdash--zoom {
+  container-type: inline-size;
+}
+
+@container (width < 30rem) {
+  .wdash--zoom .term {
+    gap: var(--space-1);
+    padding-block: var(--space-1) 0;
+  }
+
+  /* The popover gives the terminal at least half its height (#1061): like the maximized view the
+     header keeps name and title but drops the machine and running time line (the tile shows it),
+     maximize and the way back join the title row, the way back as its arrow alone (its name stays
+     for assistive tech and shows on hover), the header rows sit closer and the
+     page's own padding is the only air below the terminal. */
+  .wdash--zoom .term__head {
+    row-gap: var(--space-0);
+  }
+
+  .wdash--zoom .term__headline {
+    font-size: var(--text-md);
+  }
+
+  .wdash--zoom .wdash__zoom-meta {
+    display: none;
+  }
+
+  .wdash--zoom :is(.term__titles, .term__status, .term__prompts, .term__max, .term__detach) {
+    order: -1;
+  }
+
+  .wdash--zoom .term__detach {
+    min-width: 32px;
+    padding-inline: var(--space-2);
+  }
+
+  .wdash--zoom .term__detach-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.wtile__screen .xterm-rows .xterm-dim:not([class*="xterm-fg-"]) {
+  color: var(--color-terminal-muted);
+}
+
+.worker-model,
+.wtile__wait {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* A title in another script keeps its own direction, so a long one is cut at its end; it still
+   lines up with the rest of the tile on the right in a right-to-left layout. */
+[dir="rtl"] .wtile__title {
+  text-align: right;
+}
+
+/* Sessions still loading (#1421): the shared load line, not wider than a short sentence. */
+.wdash__loading {
+  max-inline-size: 28rem;
+}

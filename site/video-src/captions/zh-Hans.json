@@ -1,0 +1,42 @@
+{
+  "lang": "zh-Hans",
+  "dir": "ltr",
+  "note": "演示数据",
+  "poster": {
+    "headline": "从想法到合并的拉取请求。",
+    "sub": "看一个 issue 如何走完 Gitoodo。"
+  },
+  "scenes": {
+    "chat": {
+      "kicker": "1 · 项目",
+      "headline": "在编排器对话里，说说你想做什么。",
+      "sub": "Gitoodo 会提议 issue。点击“应用”之前，什么都不会创建。"
+    },
+    "ready": {
+      "kicker": "2 · 就绪",
+      "headline": "issue 一旦理清，就进入“就绪”。",
+      "sub": "“所有仓库”显示每个 issue 的状态和原因。"
+    },
+    "work": {
+      "kicker": "3 · 实施",
+      "headline": "每个就绪的 issue 都由一个智能体接手。",
+      "sub": "从“进行中”到“审查中”，每一步都看得到。"
+    },
+    "question": {
+      "kicker": "4 · 提问",
+      "headline": "缺少决定时，智能体会来问你。",
+      "sub": "推荐选项已经预先选好。"
+    },
+    "answer": {
+      "kicker": "4 · 提问",
+      "headline": "点一下，智能体就继续工作。",
+      "sub": "你的回答会作为评论写进 issue。"
+    },
+    "overview": {
+      "kicker": "5 · 概览",
+      "headline": "概览用数字呈现你的一周。",
+      "sub": "合并、回答、worker 使用情况。等你处理的事在“问我的”里。"
+    }
+  },
+  "end": "免费 · 开源 · macOS 和 Windows"
+}

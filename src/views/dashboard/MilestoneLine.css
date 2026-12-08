@@ -1,0 +1,56 @@
+.milestone-line {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.milestone-line[data-state="ready"] {
+  color: var(--color-text);
+}
+
+.milestone-line[data-attention="true"] {
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+}
+
+.milestone-line[data-state="failed"] {
+  align-items: flex-start;
+}
+
+.milestone-line[data-state="failed"] > .milestone-line__mark {
+  margin-block-start: 0.2em;
+}
+
+.milestone-line__mark {
+  flex: none;
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* "Benennen" after "no milestone", "Erneut versuchen" after a failed read: quiet link-like
+   buttons right after the line. */
+.milestone-line__action {
+  flex: none;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.milestone-line__action:hover {
+  color: var(--color-text);
+}

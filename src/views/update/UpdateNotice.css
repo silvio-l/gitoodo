@@ -1,0 +1,48 @@
+/* The update notice (#1569): a calm card in the flow above the list, like the support ask. */
+.update-notice {
+  display: flex;
+  gap: var(--space-3);
+  margin: var(--space-3) var(--space-3) 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.update-notice__mark {
+  display: inline-flex;
+  flex: 0 0 auto;
+  padding-top: 1px;
+  color: var(--color-accent);
+}
+
+.update-notice__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.update-notice__title {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.update-notice__text {
+  max-width: 70ch;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.update-notice__error {
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+}
+
+.update-notice__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}

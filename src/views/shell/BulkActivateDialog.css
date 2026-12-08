@@ -1,0 +1,33 @@
+/* Confirmation before many repos are switched on at once. */
+.bulk-activate {
+  box-sizing: border-box;
+  width: min(440px, calc(100% - 2 * var(--space-4)));
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.bulk-activate::backdrop {
+  background: var(--color-scrim);
+}
+
+.bulk-activate__title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.bulk-activate__text {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.bulk-activate__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}

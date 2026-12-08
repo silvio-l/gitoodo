@@ -1,0 +1,64 @@
+/* The question mark beside a figure (#1847): quiet like the label it follows, a 24 px target
+   (WCAG 2.5.8) that does not make the label's line taller, and above a tile's own click area. */
+.help-tip {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 1lh;
+  vertical-align: top;
+}
+
+.help-tip__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-block: calc((1lh - 24px) / 2);
+  margin-inline: -5px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: help;
+}
+
+.help-tip__button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.help-tip__button:hover,
+.help-tip__button[data-open] {
+  color: var(--color-text);
+}
+
+.help-tip__button:focus-visible {
+  outline-offset: -2px;
+}
+
+/* The explanation: a small floating panel beside the icon, placed by HelpTip.tsx. */
+.help-tip__bubble {
+  position: fixed;
+  z-index: 40;
+  max-width: min(18rem, calc(100vw - 16px));
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-popover);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  line-height: 1.4;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.help-tip__bubble[hidden] {
+  display: none;
+}

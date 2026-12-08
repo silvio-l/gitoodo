@@ -1,0 +1,277 @@
+/* Repository approval policy (#2135): editor and live structured preview side by side on wide
+   panes, stacking cleanly on narrow panes; light and dark tokens, wrapping long globs and rules
+   so nothing truncates. */
+.approval-policy__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.approval-policy__head .wizard-label {
+  margin: 0;
+}
+
+.approval-policy__body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.approval-policy__editor {
+  min-width: 0;
+}
+
+.input.approval-policy__text {
+  width: 100%;
+  min-height: calc(12 * 1.5em);
+  resize: vertical;
+}
+
+.approval-policy__preview {
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 8px);
+  background: var(--color-surface);
+}
+
+.approval-policy__preview--broken {
+  border-color: var(--color-signal-stale);
+}
+
+.approval-policy__preview-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.approval-policy__list {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.approval-policy__list dt {
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.approval-policy__list dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.approval-policy__rules {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.approval-policy__rule {
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--color-bg);
+  display: grid;
+  gap: var(--space-1);
+}
+
+.approval-policy__rule-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+.approval-policy__rule-purpose {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.approval-policy__rule-outcome {
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.approval-policy__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.chip.approval-policy__chip {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.approval-policy__muted {
+  color: var(--color-text-muted);
+}
+
+.approval-policy__fixed {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.approval-policy__errors {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--color-signal-stale);
+}
+
+.approval-policy__error-item {
+  overflow-wrap: anywhere;
+}
+
+.approval-policy__actions {
+  flex-wrap: wrap;
+}
+
+.approval-policy__done {
+  margin: 0;
+  color: var(--color-success);
+}
+
+.approval-policy__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.approval-policy__link:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Gaps (#2372): blocks that let files through unseen or can never be met. */
+.approval-policy__gaps {
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-signal-stale);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--color-bg);
+}
+
+.approval-policy__gaps-title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-signal-stale);
+}
+
+.approval-policy__gap-list {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--color-text);
+}
+
+.approval-policy__gap {
+  overflow-wrap: anywhere;
+}
+
+.approval-policy__gaps-note {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.approval-policy__confirm-box {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-signal-stale);
+  border-radius: var(--radius-sm, 6px);
+}
+
+.approval-policy__confirm-hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.approval-policy__confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.approval-policy__confirm input {
+  flex: none;
+  margin-top: 0.2em;
+}
+
+.approval-policy__observation {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm, 6px);
+  font-size: var(--text-sm);
+}
+
+.approval-policy__observation .approval-policy__preview-title {
+  margin: 0;
+}
+
+.approval-policy__observation p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.approval-policy__observation-summary {
+  color: var(--color-text);
+}
+
+@media (max-width: 30rem) {
+  .approval-policy__list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+
+  .approval-policy__list dd {
+    margin-bottom: var(--space-2);
+  }
+}
+
+/* Where the example came from (#2384): the code owners file and the lines it left out. */
+.approval-policy__source {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+  padding: 0 0 var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--text-sm);
+}
+
+.approval-policy__source-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!--
+    Service helper (GitoodoService.app, #594), Developer ID build only. Restricted entitlements:
+    authorized by src-tauri/profiles/service.provisionprofile (App ID
+    de.gitoodo.app.service, Developer ID), embedded by scripts/mac-service-helper.sh.
+    The keychain group is the app's (Entitlements.direct.keychain.plist), listed first so it is
+    the default group: app and services read the same token in the data protection keychain
+    without any prompt. Not sandboxed (it runs workers, git and ssh); hardened runtime without
+    exceptions, like the app.
+  -->
+  <key>com.apple.application-identifier</key>
+  <string>Q7V3X27S2U.de.gitoodo.app.service</string>
+  <key>com.apple.developer.team-identifier</key>
+  <string>Q7V3X27S2U</string>
+  <key>keychain-access-groups</key>
+  <array>
+    <string>Q7V3X27S2U.de.gitoodo.app</string>
+  </array>
+</dict>
+</plist>

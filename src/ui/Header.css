@@ -1,0 +1,285 @@
+.header {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: max(48px, var(--titlebar-height));
+  padding-block: 0;
+  padding-inline: var(--space-4) var(--space-2);
+  padding-left: max(var(--space-4), var(--titlebar-inset));
+  user-select: none;
+}
+
+/* The lockup on every view takes its full width and never clips; the status hint and the spacer
+   give way first. In a very tight header it scales down but stays complete. */
+.header__title {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  min-width: 0;
+}
+
+/* The second way to the start page: the lockup as a quiet button. Its padding keeps the brand's
+   clear space; the navigation's "Overview" entry marks the start page, the lockup does not. */
+.header__home {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  /* The lockup stays where it stood; only the hover field reaches into the header's padding (and
+     at most 8 px into the 14 px gap after the window controls on macOS). */
+  margin-inline-start: calc(-1 * var(--space-2));
+  border-radius: var(--radius-sm);
+}
+
+.header__home:hover {
+  background: var(--color-hover);
+}
+
+.header__home svg {
+  display: block;
+  flex: none;
+}
+
+@container (max-width: 15rem) {
+  .header__title svg {
+    width: auto;
+    height: 18px;
+  }
+}
+
+/* Gives way before the actions: a long sync result is cut off, its full text on hover. */
+.header__status {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.header__status:empty {
+  display: none;
+}
+
+.header__action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+}
+
+/* Fixed box: the icon never shrinks in the flex row, so it keeps its 1:1 aspect at every scale. */
+.header__action svg {
+  flex: none;
+  display: block;
+}
+
+.header__action:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+/* A part of the app fails (#519): the status button grows into a pill with the hint, in the
+   waiting tone because the user has to act. */
+.header__action--hint {
+  gap: var(--space-1);
+  width: auto;
+  min-width: 0;
+  max-width: 50%;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-waiting);
+  color: var(--color-on-waiting);
+}
+
+.header__action--hint:hover {
+  background: var(--color-waiting);
+  color: var(--color-on-waiting);
+  filter: brightness(1.08);
+}
+
+.header__hint {
+  overflow: hidden;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.header__hint-count {
+  display: none;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Narrow title bar: the hint would be cut off to a few words and squeeze the page title, so
+   the pill shows the count; the full hint stays in its name and tooltip. */
+@container (max-width: 30rem) {
+  .header__action--hint:has(.header__hint-count) .header__hint {
+    display: none;
+  }
+
+  .header__hint-count {
+    display: inline;
+  }
+}
+
+.header__action[aria-disabled="true"] {
+  cursor: default;
+}
+
+.header__action--spinning svg {
+  animation: header-spin 1s linear infinite;
+}
+
+@keyframes header-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header__action--spinning svg {
+    animation: none;
+  }
+}
+
+/* The emergency stop: the app's `Button` (28px, `--text-md`, medium, #1107), the same as the
+   banner's "Resume". Outlined in the danger tone while work may run; while everything is stopped
+   it is the filled primary "Resume". Icon and text change with the state. */
+.header__stop {
+  flex: none;
+  white-space: nowrap;
+}
+
+.header__stop:not(.header__stop--halted) {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.header__stop svg {
+  flex: none;
+  display: block;
+}
+
+.header__stop--halted:hover:not([aria-disabled="true"]) {
+  filter: brightness(1.15);
+}
+
+/* A very narrow title bar keeps the icon; the label stays in the tooltip and the name. Next to a
+   view title (not the lockup) that already starts at the tray panel's width, so the title is not
+   cut to a few letters ("Repo…", #491). */
+@container (max-width: 22.5rem) {
+  .header__stop {
+    padding: 0 var(--space-2);
+  }
+
+  .header__stop-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@container (max-width: 30rem) {
+  .header:has(> .header__title:not(.header__title--brand)) .header__stop {
+    padding: 0 var(--space-2);
+  }
+
+  .header:has(> .header__title:not(.header__title--brand)) .header__stop-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Overall state (#878): one glance in every view; a click goes to what needs the user. */
+.header__overall {
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.header__overall:hover {
+  background: var(--color-hover);
+}
+
+.header__overall-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The state's shape (#1064): tick, square or bars, coloured on top but never by colour alone. */
+.header__overall-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-success);
+}
+
+.header__overall-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.header__overall--needs {
+  border-color: var(--color-waiting);
+}
+
+.header__overall--halted .header__overall-icon,
+.header__overall--paused .header__overall-icon {
+  color: var(--color-danger);
+}
+
+.header__overall--halted .header__overall-icon path {
+  fill: currentColor;
+}
+
+@media (forced-colors: active) {
+  .header__overall {
+    border-color: ButtonText;
+    color: ButtonText;
+  }
+
+  .header__overall-icon {
+    color: ButtonText;
+  }
+}
+
+/* The stop button already says "stopped" in red; the pill keeps only its shape when narrow. */
+@container (max-width: 30rem) {
+  .header__overall-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .header__overall {
+    padding: 0 var(--space-2);
+  }
+}

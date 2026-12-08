@@ -1,0 +1,610 @@
+{
+  "default_task": "Prepare this release for publishing: check that its issues are done and nothing on the base branch is missing, update the changelog and the version numbers where this repository keeps them, run the repository's checks, and tell me what is left before I complete the release in Gitoodo.",
+  "templates": {
+    "rules": [
+      {
+        "combine": "all",
+        "conditions": [
+          {
+            "attribute": "origin",
+            "value": "follow_up_in_release"
+          }
+        ],
+        "effect": "assign",
+        "id": "follow_ups",
+        "name": "Follow-ups join their parent's release",
+        "target": {
+          "kind": "parent"
+        },
+        "template": "follow_ups"
+      },
+      {
+        "combine": "all",
+        "conditions": [
+          {
+            "at_most": 0,
+            "attribute": "priority"
+          }
+        ],
+        "effect": "assign",
+        "id": "urgent",
+        "name": "Urgent issues join the next release",
+        "target": {
+          "kind": "next"
+        },
+        "template": "urgent"
+      },
+      {
+        "combine": "any",
+        "conditions": [
+          {
+            "attribute": "label",
+            "value": "bug"
+          },
+          {
+            "attribute": "label",
+            "value": "type:bug"
+          },
+          {
+            "attribute": "label",
+            "value": "type::bug"
+          },
+          {
+            "attribute": "label",
+            "value": "type/bug"
+          },
+          {
+            "attribute": "label",
+            "value": "typ:bug"
+          },
+          {
+            "attribute": "label",
+            "value": "kind/bug"
+          },
+          {
+            "attribute": "label",
+            "value": "kind:bug"
+          },
+          {
+            "attribute": "issue_type",
+            "value": "Bug"
+          }
+        ],
+        "effect": "suggest",
+        "id": "bugs",
+        "name": "Bugs join the next release",
+        "target": {
+          "kind": "next"
+        },
+        "template": "bugs"
+      }
+    ],
+    "schemes": [
+      {
+        "kind": "semver"
+      },
+      {
+        "kind": "calendar",
+        "pattern": "YYYY.MM.N"
+      },
+      {
+        "kind": "calendar",
+        "pattern": "YY.M.N"
+      },
+      {
+        "kind": "calendar",
+        "pattern": "YYYY.N"
+      },
+      {
+        "kind": "build"
+      },
+      {
+        "kind": "pattern",
+        "pattern": "v{major}.{minor}.{patch}"
+      },
+      {
+        "kind": "pattern",
+        "pattern": "{major}.{minor}"
+      },
+      {
+        "kind": "pattern",
+        "pattern": "build-{n}"
+      },
+      {
+        "command": "./scripts/release/next-version.sh",
+        "kind": "script"
+      }
+    ],
+    "setups": [
+      {
+        "id": "tag_only",
+        "name": "Tag only",
+        "rules": [
+          {
+            "combine": "all",
+            "conditions": [
+              {
+                "attribute": "origin",
+                "value": "follow_up_in_release"
+              }
+            ],
+            "effect": "assign",
+            "id": "follow_ups",
+            "name": "Follow-ups join their parent's release",
+            "target": {
+              "kind": "parent"
+            },
+            "template": "follow_ups"
+          },
+          {
+            "combine": "all",
+            "conditions": [
+              {
+                "at_most": 0,
+                "attribute": "priority"
+              }
+            ],
+            "effect": "assign",
+            "id": "urgent",
+            "name": "Urgent issues join the next release",
+            "target": {
+              "kind": "next"
+            },
+            "template": "urgent"
+          }
+        ],
+        "steps": [
+          {
+            "kind": "close_milestone"
+          },
+          {
+            "kind": "create_tag"
+          }
+        ],
+        "version": {
+          "default_part": "patch",
+          "presets": ["plain", "prefixed", "issue_types"],
+          "scheme": {
+            "kind": "semver"
+          }
+        }
+      },
+      {
+        "id": "tag_and_release",
+        "name": "Tag and forge release",
+        "rules": [
+          {
+            "combine": "all",
+            "conditions": [
+              {
+                "attribute": "origin",
+                "value": "follow_up_in_release"
+              }
+            ],
+            "effect": "assign",
+            "id": "follow_ups",
+            "name": "Follow-ups join their parent's release",
+            "target": {
+              "kind": "parent"
+            },
+            "template": "follow_ups"
+          },
+          {
+            "combine": "all",
+            "conditions": [
+              {
+                "at_most": 0,
+                "attribute": "priority"
+              }
+            ],
+            "effect": "assign",
+            "id": "urgent",
+            "name": "Urgent issues join the next release",
+            "target": {
+              "kind": "next"
+            },
+            "template": "urgent"
+          }
+        ],
+        "steps": [
+          {
+            "kind": "close_milestone"
+          },
+          {
+            "kind": "notes"
+          },
+          {
+            "kind": "create_tag"
+          },
+          {
+            "draft": true,
+            "kind": "create_release"
+          }
+        ],
+        "version": {
+          "default_part": "patch",
+          "presets": ["plain", "prefixed", "issue_types"],
+          "scheme": {
+            "kind": "semver"
+          }
+        }
+      },
+      {
+        "id": "library",
+        "name": "Library with SemVer and changelog",
+        "rules": [
+          {
+            "combine": "all",
+            "conditions": [
+              {
+                "attribute": "origin",
+                "value": "follow_up_in_release"
+              }
+            ],
+            "effect": "assign",
+            "id": "follow_ups",
+            "name": "Follow-ups join their parent's release",
+            "target": {
+              "kind": "parent"
+            },
+            "template": "follow_ups"
+          },
+          {
+            "combine": "all",
+            "conditions": [
+              {
+                "at_most": 0,
+                "attribute": "priority"
+              }
+            ],
+            "effect": "assign",
+            "id": "urgent",
+            "name": "Urgent issues join the next release",
+            "target": {
+              "kind": "next"
+            },
+            "template": "urgent"
+          },
+          {
+            "combine": "any",
+            "conditions": [
+              {
+                "attribute": "label",
+                "value": "bug"
+              },
+              {
+                "attribute": "label",
+                "value": "type:bug"
+              },
+              {
+                "attribute": "label",
+                "value": "type::bug"
+              },
+              {
+                "attribute": "label",
+                "value": "type/bug"
+              },
+              {
+                "attribute": "label",
+                "value": "typ:bug"
+              },
+              {
+                "attribute": "label",
+                "value": "kind/bug"
+              },
+              {
+                "attribute": "label",
+                "value": "kind:bug"
+              },
+              {
+                "attribute": "issue_type",
+                "value": "Bug"
+              }
+            ],
+            "effect": "suggest",
+            "id": "bugs",
+            "name": "Bugs join the next release",
+            "target": {
+              "kind": "next"
+            },
+            "template": "bugs"
+          }
+        ],
+        "steps": [
+          {
+            "kind": "close_milestone"
+          },
+          {
+            "changelog": "CHANGELOG.md",
+            "kind": "notes"
+          },
+          {
+            "kind": "create_tag"
+          },
+          {
+            "draft": false,
+            "kind": "create_release"
+          },
+          {
+            "command": "./scripts/release/publish.sh",
+            "irreversible": true,
+            "kind": "command",
+            "name": "Publish the package",
+            "template": "publish_package",
+            "timeout_secs": 600
+          }
+        ],
+        "version": {
+          "default_part": "patch",
+          "presets": ["plain", "prefixed", "issue_types"],
+          "scheme": {
+            "kind": "semver"
+          }
+        }
+      },
+      {
+        "id": "web_service",
+        "name": "Web service with calendar versions",
+        "rules": [
+          {
+            "combine": "all",
+            "conditions": [
+              {
+                "attribute": "origin",
+                "value": "follow_up_in_release"
+              }
+            ],
+            "effect": "assign",
+            "id": "follow_ups",
+            "name": "Follow-ups join their parent's release",
+            "target": {
+              "kind": "parent"
+            },
+            "template": "follow_ups"
+          },
+          {
+            "combine": "all",
+            "conditions": [
+              {
+                "at_most": 0,
+                "attribute": "priority"
+              }
+            ],
+            "effect": "assign",
+            "id": "urgent",
+            "name": "Urgent issues join the next release",
+            "target": {
+              "kind": "next"
+            },
+            "template": "urgent"
+          }
+        ],
+        "steps": [
+          {
+            "kind": "close_milestone"
+          },
+          {
+            "kind": "notes"
+          },
+          {
+            "kind": "create_tag"
+          }
+        ],
+        "version": {
+          "default_part": "patch",
+          "presets": ["plain", "prefixed", "issue_types"],
+          "scheme": {
+            "kind": "calendar",
+            "pattern": "YYYY.MM.N"
+          }
+        }
+      },
+      {
+        "id": "desktop_app",
+        "name": "Desktop app with stores",
+        "rules": [
+          {
+            "combine": "all",
+            "conditions": [
+              {
+                "attribute": "origin",
+                "value": "follow_up_in_release"
+              }
+            ],
+            "effect": "assign",
+            "id": "follow_ups",
+            "name": "Follow-ups join their parent's release",
+            "target": {
+              "kind": "parent"
+            },
+            "template": "follow_ups"
+          },
+          {
+            "combine": "all",
+            "conditions": [
+              {
+                "at_most": 0,
+                "attribute": "priority"
+              }
+            ],
+            "effect": "assign",
+            "id": "urgent",
+            "name": "Urgent issues join the next release",
+            "target": {
+              "kind": "next"
+            },
+            "template": "urgent"
+          },
+          {
+            "combine": "any",
+            "conditions": [
+              {
+                "attribute": "label",
+                "value": "bug"
+              },
+              {
+                "attribute": "label",
+                "value": "type:bug"
+              },
+              {
+                "attribute": "label",
+                "value": "type::bug"
+              },
+              {
+                "attribute": "label",
+                "value": "type/bug"
+              },
+              {
+                "attribute": "label",
+                "value": "typ:bug"
+              },
+              {
+                "attribute": "label",
+                "value": "kind/bug"
+              },
+              {
+                "attribute": "label",
+                "value": "kind:bug"
+              },
+              {
+                "attribute": "issue_type",
+                "value": "Bug"
+              }
+            ],
+            "effect": "suggest",
+            "id": "bugs",
+            "name": "Bugs join the next release",
+            "target": {
+              "kind": "next"
+            },
+            "template": "bugs"
+          }
+        ],
+        "session_task": "Prepare this release of the desktop app: check that its issues are done and nothing on the base branch is missing, make sure CHANGELOG.md has a section for the version and write short user-facing release notes from it, set the version in the build files where this repository keeps it, run the repository's checks and a test build, and tell me what is left before I complete the release in Gitoodo. Do not tag, publish or upload anything.",
+        "steps": [
+          {
+            "command": "./scripts/release/build.sh",
+            "irreversible": false,
+            "kind": "command",
+            "name": "Check and build",
+            "template": "build",
+            "timeout_secs": 3600
+          },
+          {
+            "kind": "notes"
+          },
+          {
+            "kind": "close_milestone"
+          },
+          {
+            "kind": "create_tag"
+          },
+          {
+            "draft": true,
+            "kind": "create_release"
+          },
+          {
+            "command": "./scripts/release/upload.sh",
+            "irreversible": true,
+            "kind": "command",
+            "name": "Upload assets and update feed",
+            "template": "upload",
+            "timeout_secs": 3600
+          },
+          {
+            "command": "./scripts/release/publish.sh",
+            "irreversible": true,
+            "kind": "command",
+            "name": "Publish the release",
+            "template": "publish_release",
+            "timeout_secs": 600
+          },
+          {
+            "command": "./scripts/release/package-managers.sh",
+            "irreversible": true,
+            "kind": "command",
+            "name": "Package managers",
+            "template": "package_managers",
+            "timeout_secs": 600
+          },
+          {
+            "command": "./scripts/release/stores.sh",
+            "irreversible": true,
+            "kind": "command",
+            "name": "Submit to the stores",
+            "template": "stores",
+            "timeout_secs": 3600
+          }
+        ],
+        "version": {
+          "default_part": "patch",
+          "presets": ["plain", "prefixed", "issue_types"],
+          "scheme": {
+            "kind": "semver"
+          }
+        }
+      },
+      {
+        "id": "release_session",
+        "name": "Release session with an agent",
+        "rules": [
+          {
+            "combine": "all",
+            "conditions": [
+              {
+                "attribute": "origin",
+                "value": "follow_up_in_release"
+              }
+            ],
+            "effect": "assign",
+            "id": "follow_ups",
+            "name": "Follow-ups join their parent's release",
+            "target": {
+              "kind": "parent"
+            },
+            "template": "follow_ups"
+          },
+          {
+            "combine": "all",
+            "conditions": [
+              {
+                "at_most": 0,
+                "attribute": "priority"
+              }
+            ],
+            "effect": "assign",
+            "id": "urgent",
+            "name": "Urgent issues join the next release",
+            "target": {
+              "kind": "next"
+            },
+            "template": "urgent"
+          }
+        ],
+        "session_task": "Prepare this release from start to finish, so that completing it in Gitoodo only has to close, tag and draft the forge release. Check that every issue of the release is done and its changes are on the base branch, and name what is missing. Add a section for the version to the repository's changelog (CHANGELOG.md unless it keeps another one) and set the version wherever this repository keeps it; commit these changes on a new branch and open a pull request into the base branch, never commit on the base branch itself. Run the repository's checks and fix what fails because of this release. Write short user-facing release notes from the notes Gitoodo gives you, for me to put into the draft release. Then tell me what is ready and what is left. Do not tag, publish or upload anything.",
+        "steps": [
+          {
+            "kind": "close_milestone"
+          },
+          {
+            "kind": "notes"
+          },
+          {
+            "kind": "create_tag"
+          },
+          {
+            "draft": true,
+            "kind": "create_release"
+          }
+        ],
+        "version": {
+          "default_part": "patch",
+          "presets": ["plain", "prefixed", "issue_types"],
+          "scheme": {
+            "kind": "semver"
+          }
+        }
+      }
+    ]
+  }
+}

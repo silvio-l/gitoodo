@@ -1,0 +1,50 @@
+/* The start in the background (#1421): a calm chip in the status bar. */
+.start-chip {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 2px var(--space-2);
+  margin-inline-start: calc(-1 * var(--space-1));
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.start-chip:hover {
+  background: var(--color-hover);
+}
+
+.start-chip__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.start-chip__track {
+  position: relative;
+  width: 48px;
+  height: 4px;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-border);
+}
+
+.start-chip__fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-radius: inherit;
+  background: var(--color-accent);
+  transition: inline-size 300ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .start-chip__fill {
+    transition: none;
+  }
+}

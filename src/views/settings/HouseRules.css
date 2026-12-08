@@ -1,0 +1,135 @@
+/* House rules for pull requests (#2137): the text and, beside it on a wide pane, what Gitoodo
+   reads from it. Narrow panes stack both; long check names and paths wrap instead of cutting. */
+.house-rules__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.house-rules__head .wizard-label {
+  margin: 0;
+}
+
+.house-rules__body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.house-rules__editor {
+  min-width: 0;
+}
+
+.input.house-rules__text {
+  width: 100%;
+  min-height: calc(10 * 1.5em);
+  resize: vertical;
+}
+
+.house-rules__preview {
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 8px);
+  background: var(--color-surface);
+}
+
+.house-rules__preview-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.house-rules__list {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.house-rules__list dt {
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.house-rules__list dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.house-rules__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.chip.house-rules__chip {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.house-rules__none {
+  color: var(--color-text-muted);
+}
+
+.house-rules__generated {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.house-rules__generated code {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.house-rules__problem {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-signal-stale);
+}
+
+.house-rules__actions {
+  flex-wrap: wrap;
+}
+
+.house-rules__done {
+  margin: 0;
+  color: var(--color-success);
+}
+
+.house-rules__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.house-rules__link:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* One column on a narrow pane: names first, then their values. */
+@media (max-width: 30rem) {
+  .house-rules__list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+
+  .house-rules__list dd {
+    margin-bottom: var(--space-2);
+  }
+}

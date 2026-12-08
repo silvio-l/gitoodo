@@ -1,0 +1,35 @@
+/* The release chip of an issue (#1530): a quiet outlined tag with the flag and the version; a
+   click opens the release. It never grows past its version, the row keeps its title. */
+.release-member-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  max-inline-size: 12em;
+  min-block-size: 24px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.release-member-chip > bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.release-member-chip svg {
+  flex: none;
+  inline-size: 12px;
+  block-size: 12px;
+}
+
+.release-member-chip:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-bg);
+  color: var(--color-text);
+}

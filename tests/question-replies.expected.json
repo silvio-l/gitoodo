@@ -1,0 +1,374 @@
+[
+  {
+    "id": "release-1",
+    "reply": "2c",
+    "entries": [
+      {
+        "number": 2,
+        "choice": "c"
+      }
+    ]
+  },
+  {
+    "id": "release-1",
+    "reply": "1 ja",
+    "entries": [
+      {
+        "number": 1,
+        "yesno": "yes"
+      }
+    ]
+  },
+  {
+    "id": "release-1",
+    "reply": "1 Nein, 2 b",
+    "entries": [
+      {
+        "number": 1,
+        "yesno": "no"
+      },
+      {
+        "number": 2,
+        "choice": "b"
+      }
+    ]
+  },
+  {
+    "id": "release-1",
+    "reply": "1: ja; 2: a",
+    "entries": [
+      {
+        "number": 1,
+        "yesno": "yes"
+      },
+      {
+        "number": 2,
+        "choice": "a"
+      }
+    ]
+  },
+  {
+    "id": "release-1",
+    "reply": "1ja 2c",
+    "entries": [
+      {
+        "number": 1,
+        "yesno": "yes"
+      },
+      {
+        "number": 2,
+        "choice": "c"
+      }
+    ]
+  },
+  {
+    "id": "release-1",
+    "reply": "2c.\n\nThanks for asking",
+    "entries": [
+      {
+        "number": 2,
+        "choice": "c"
+      }
+    ]
+  },
+  {
+    "id": "release-1",
+    "reply": "> 1 ja\n2c",
+    "entries": [
+      {
+        "number": 2,
+        "choice": "c"
+      }
+    ]
+  },
+  {
+    "id": "release-1",
+    "reply": "\n\n1 ja",
+    "entries": [
+      {
+        "number": 1,
+        "yesno": "yes"
+      }
+    ]
+  },
+  {
+    "id": "release-1",
+    "reply": "```\n1 ja\n```\n2c",
+    "entries": [
+      {
+        "number": 2,
+        "choice": "c"
+      }
+    ]
+  },
+  {
+    "id": "release-1",
+    "reply": "2d",
+    "entries": null
+  },
+  {
+    "id": "release-1",
+    "reply": "2ab",
+    "entries": [
+      {
+        "number": 2,
+        "choice": "ab"
+      }
+    ]
+  },
+  {
+    "id": "release-1",
+    "reply": "1 b",
+    "entries": null
+  },
+  {
+    "id": "release-1",
+    "reply": "3 ja",
+    "entries": null
+  },
+  {
+    "id": "release-1",
+    "reply": "1 ja 1 nein",
+    "entries": null
+  },
+  {
+    "id": "release-1",
+    "reply": "Sounds good, 2c",
+    "entries": null
+  },
+  {
+    "id": "release-1",
+    "reply": "c",
+    "entries": null
+  },
+  {
+    "id": "release-1",
+    "reply": "2 c is fine",
+    "entries": null
+  },
+  {
+    "id": "release-1",
+    "reply": "> 2c",
+    "entries": null
+  },
+  {
+    "id": "release-1",
+    "reply": "<!-- gitoodo:answer v1 id=\"release-1\" -->\n2c",
+    "entries": null
+  },
+  {
+    "id": "platforms",
+    "reply": "1ac 2 \"Berlin, Paris\"",
+    "entries": [
+      {
+        "number": 1,
+        "choice": "ac"
+      },
+      {
+        "number": 2,
+        "text": "Berlin, Paris"
+      }
+    ]
+  },
+  {
+    "id": "platforms",
+    "reply": "1 a, c",
+    "entries": null
+  },
+  {
+    "id": "platforms",
+    "reply": "1 a,c",
+    "entries": null
+  },
+  {
+    "id": "platforms",
+    "reply": "1a 1c",
+    "entries": null
+  },
+  {
+    "id": "platforms",
+    "reply": "2 \"\"",
+    "entries": null
+  },
+  {
+    "id": "platforms",
+    "reply": "2 \"  \"",
+    "entries": null
+  },
+  {
+    "id": "platforms",
+    "reply": "2 \"open",
+    "entries": null
+  },
+  {
+    "id": "db-choice",
+    "reply": "1b",
+    "entries": [
+      {
+        "number": 1,
+        "choice": "b"
+      }
+    ]
+  },
+  {
+    "id": "db-choice",
+    "reply": "1B",
+    "entries": [
+      {
+        "number": 1,
+        "choice": "b"
+      }
+    ]
+  },
+  {
+    "id": "db-choice",
+    "reply": "1 b",
+    "entries": [
+      {
+        "number": 1,
+        "choice": "b"
+      }
+    ]
+  },
+  {
+    "id": "db-choice",
+    "reply": "1ab",
+    "entries": [
+      {
+        "number": 1,
+        "choice": "ab"
+      }
+    ]
+  },
+  {
+    "id": "db-choice",
+    "reply": "1bb",
+    "entries": null
+  },
+  {
+    "id": "db-choice",
+    "reply": "12b",
+    "entries": null
+  },
+  {
+    "id": "db-choice",
+    "reply": "1234b",
+    "entries": null
+  },
+  {
+    "id": "u-c12ccce97fc6026d",
+    "reply": "1a 2 nein",
+    "entries": [
+      {
+        "number": 1,
+        "choice": "a"
+      },
+      {
+        "number": 2,
+        "yesno": "no"
+      }
+    ]
+  },
+  {
+    "id": "release-1",
+    "reply": "2 erklären",
+    "entries": [
+      {
+        "number": 2,
+        "explain": ""
+      }
+    ]
+  },
+  {
+    "id": "release-1",
+    "reply": "1 ja, 2: Erklären \"Was heißt Staging?\"",
+    "entries": [
+      {
+        "number": 1,
+        "yesno": "yes"
+      },
+      {
+        "number": 2,
+        "explain": "Was heißt Staging?"
+      }
+    ]
+  },
+  {
+    "id": "platforms",
+    "reply": "2 erklären; 1ab",
+    "entries": [
+      {
+        "number": 2,
+        "explain": ""
+      },
+      {
+        "number": 1,
+        "choice": "ab"
+      }
+    ]
+  },
+  {
+    "id": "release-1",
+    "reply": "3 erklären",
+    "entries": null
+  },
+  {
+    "id": "release-1",
+    "reply": "2 erklärenx",
+    "entries": null
+  },
+  {
+    "id": "release-1",
+    "reply": "2 anders \"Erst nur intern testen\"",
+    "entries": [
+      {
+        "number": 2,
+        "other": "Erst nur intern testen"
+      }
+    ]
+  },
+  {
+    "id": "release-1",
+    "reply": "1 ja, 2: other \"Wait for the audit\"",
+    "entries": [
+      {
+        "number": 1,
+        "yesno": "yes"
+      },
+      {
+        "number": 2,
+        "other": "Wait for the audit"
+      }
+    ]
+  },
+  {
+    "id": "platforms",
+    "reply": "1 其他 \"只要 Linux\"",
+    "entries": [
+      {
+        "number": 1,
+        "other": "只要 Linux"
+      }
+    ]
+  },
+  {
+    "id": "release-1",
+    "reply": "2 anders",
+    "entries": null
+  },
+  {
+    "id": "release-1",
+    "reply": "2 other \"\"",
+    "entries": null
+  },
+  {
+    "id": "release-1",
+    "reply": "1 other \"Later\"",
+    "entries": null
+  },
+  {
+    "id": "platforms",
+    "reply": "2 other \"Beta\"",
+    "entries": null
+  }
+]

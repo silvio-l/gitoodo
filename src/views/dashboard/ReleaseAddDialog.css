@@ -1,0 +1,353 @@
+/* "Issues hinzufügen" (#1439): a wider sheet; per issue the title line and one quiet line of
+   facts, the text and labels only when opened. */
+.label-dialog.release-dialog--wide:has(.release-pick) {
+  width: min(720px, calc(100% - 2 * var(--space-4)));
+}
+
+/* One scrollbar (#1807): the sheet is a column as high as the window allows; only the list
+   scrolls, the head and the buttons stay. A window too short for the head and a few rows (400 x
+   567, #1541) scrolls the sheet too: clipped, the sticky buttons covered all but one row. */
+.label-dialog.release-dialog--wide:has(.release-pick)[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: var(--dialog-max-height);
+  inset-block: var(--dialog-inset-block);
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.release-pick {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.release-pick > * {
+  flex: none;
+}
+
+.release-pick__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-2) 0 var(--space-2);
+}
+
+.release-pick__filter {
+  display: flex;
+  flex: 1 1 9em;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.input.release-pick__select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
+.release-pick__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+
+/* "Select all 244" (#1546): the header checkbox, aligned with the rows' boxes. */
+.release-pick__all {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  padding-inline-start: calc(var(--space-2) + 1px);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.release-pick__all > input {
+  flex: none;
+  margin: 0;
+}
+
+.release-pick__count {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.release-pick__suggest {
+  margin-inline-start: auto;
+}
+
+/* Text buttons in the bar, the summary and an opened issue. */
+.release-pick__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 28px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.release-pick__link:hover:not(:disabled) {
+  background: var(--color-hover);
+  text-decoration: underline;
+}
+
+.release-pick__link:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* The list takes the room the sheet has left, never less than a few rows (#1807); the gutter
+   keeps the rows' end off the scrollbar. */
+.release-pick > .release-pick__list {
+  flex: 0 1 auto;
+  min-block-size: min(12rem, 30dvh);
+  min-inline-size: 0;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+/* The rows' hidden texts are absolute: the list holds them inside its scroll box (#1807). */
+.release-pick__group {
+  position: relative;
+  /* A fieldset is as wide as its widest content by default: the list would scroll sideways. */
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.release-pick__items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.release-pick__item {
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.release-pick__item:last-child {
+  border-bottom: 0;
+}
+
+.release-pick__item:hover {
+  background: var(--color-hover);
+}
+
+.release-pick__item[data-picked] {
+  background: var(--color-accent-soft);
+}
+
+.release-pick__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.release-pick__head > input {
+  flex: none;
+  margin: 0;
+}
+
+.release-pick__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.release-pick__more {
+  inline-size: 28px;
+  block-size: 28px;
+}
+
+/* RTL: the closed chevron points to the start side's opposite, like the tree's carets. */
+[dir="rtl"] .release-pick__more:not([aria-expanded="true"]) svg {
+  transform: scaleX(-1);
+}
+
+.release-pick__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-2);
+  margin: 2px 0 0;
+  padding-inline-start: calc(13px + var(--space-2));
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+.release-pick__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-text);
+}
+
+.release-pick__state::before {
+  content: "";
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: var(--color-text-muted);
+}
+
+.release-pick__state--ready::before {
+  background: var(--color-success);
+}
+
+.release-pick__state--blocked::before {
+  background: var(--color-danger);
+}
+
+.release-pick__state--you::before {
+  background: var(--color-waiting);
+}
+
+.release-pick__state--running::before {
+  background: var(--color-accent);
+}
+
+/* Kept back (#1816): the quiet default dot, no colour that asks for anything. */
+
+.release-pick__chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.release-pick__chip--p0,
+.release-pick__chip--p1 {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+  font-weight: var(--weight-semibold);
+}
+
+.release-pick__chip--topic {
+  max-width: 16em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.release-pick__dep {
+  color: var(--color-text);
+}
+
+.release-pick__along {
+  color: var(--color-accent-text);
+  font-style: italic;
+}
+
+.release-pick__age {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.release-pick__details {
+  margin: var(--space-2) 0 0;
+  padding-inline-start: calc(13px + var(--space-2));
+  font-size: var(--text-sm);
+}
+
+.release-pick__topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-xs);
+}
+
+.release-pick__body {
+  margin: 0 0 var(--space-1);
+  color: var(--color-text);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+/* The running count and size sum sit on the start side of the buttons. */
+.label-dialog__actions.release-pick__actions {
+  align-items: center;
+}
+
+.release-pick__summary {
+  display: flex;
+  flex: 1 1 16em;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-2);
+  min-width: 0;
+  margin: 0;
+  margin-inline-end: auto;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.release-pick__summary > span:first-child {
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+}
+
+/* "Auswahl leeren" lines up with the text when it wraps to a line of its own: its padding is
+   only for the hover background. */
+.release-pick__summary > .release-pick__link {
+  margin-inline-start: calc(-1 * var(--space-1));
+}
+
+.release-pick__buttons {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+/* Quick actions of an opened row (#1818): open on the forge, priority, close. */
+.release-pick__quick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-1);
+}
+
+.release-pick__priority,
+.release-pick__ask {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.release-pick__step[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.release-pick__danger {
+  color: var(--color-danger);
+}

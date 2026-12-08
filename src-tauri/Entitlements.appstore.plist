@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Mac App Store build: App Sandbox is mandatory. -->
+  <key>com.apple.security.app-sandbox</key>
+  <true/>
+  <!-- Outgoing connections to the forge (Rust core). -->
+  <key>com.apple.security.network.client</key>
+  <true/>
+  <!-- Incoming connections only for the phone access (#1687): listens on the local network while
+       a pairing is open or a phone is paired; off by default. -->
+  <key>com.apple.security.network.server</key>
+  <true/>
+  <!-- ~/.claude is reachable only through the folder the user picks in the open panel. -->
+  <key>com.apple.security.files.user-selected.read-write</key>
+  <true/>
+  <!-- Allows keeping the picked folder across launches (security-scoped bookmark). -->
+  <key>com.apple.security.files.bookmarks.app-scope</key>
+  <true/>
+</dict>
+</plist>

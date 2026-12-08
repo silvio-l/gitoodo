@@ -1,0 +1,295 @@
+/* Repo view work area (#879): sessions large, the queue as a narrow column beside them; below
+   each other where the view is narrow. The query below reads the nearest container around it (the
+   repository page) or, on the board, only the window. No container of its own (#1390): its
+   inline-size containment left WebKit's scroll range of the panel short of the live tiles, so the
+   last tiles could be neither scrolled nor focused into view. */
+.repo-sessions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 280px);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.repo-sessions--zoomed,
+.repo-sessions--solo {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A container query never measures the element that declares the container, so the query below
+   needs the parent's width: beside a sidebar dragged wide the page is far narrower than the
+   window, and the queue must still move under the sessions (#1162). */
+:has(> .repo-sessions) {
+  container-type: inline-size;
+}
+
+@container (max-width: 45rem) {
+  .repo-sessions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 860px) {
+  .repo-sessions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.repo-sessions__sessions,
+.repo-sessions__queue {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* An enlarged session is the whole view (#944): the queue comes back with the tiles. */
+.repo-sessions__queue[hidden] {
+  display: none;
+}
+
+.repo-sessions__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  list-style: none;
+}
+
+.repo-sessions__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+}
+
+/* A queued issue with its priority steps and its release flag at the end of the row, one above
+   the other, so neither adds an empty line under the title or the reason it waits for. */
+.repo-sessions__item--priority {
+  position: relative;
+  min-block-size: calc(56px + 2px + 2 * var(--space-1));
+  padding-inline-end: calc(var(--space-3) + 60px);
+}
+
+.repo-sessions__item--priority > .priority-actions {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
+}
+
+.repo-sessions__item--priority > .release-assign {
+  position: absolute;
+  inset-block-end: var(--space-1);
+  inset-inline-end: var(--space-1);
+}
+
+/* A tinted entry (triage, the resolver) at either end of the list keeps the list's corners. */
+.repo-sessions__item.kind-tint:first-child {
+  border-start-start-radius: calc(var(--radius-md) - 1px);
+  border-start-end-radius: calc(var(--radius-md) - 1px);
+}
+
+.repo-sessions__item.kind-tint:last-child {
+  border-end-start-radius: calc(var(--radius-md) - 1px);
+  border-end-end-radius: calc(var(--radius-md) - 1px);
+}
+
+/* Triage and the resolver: their marker under the title, at its start. */
+.repo-sessions__item > .work-kind {
+  align-self: flex-start;
+}
+
+/* Entries follow each other on a hairline, without gaps, so tinted ones read as one band. */
+.repo-sessions__item + .repo-sessions__item {
+  border-top: 1px solid var(--color-hairline);
+}
+
+.repo-sessions__gate {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.repo-sessions__more {
+  border-top: 1px solid var(--color-hairline);
+}
+
+.repo-sessions__open {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* Across all repositories (#880) the repository and number stand above the title. */
+.repo-sessions__open--all {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.repo-sessions__open--all .repo-sessions__number {
+  overflow: hidden;
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.repo-sessions__open:hover .repo-sessions__title {
+  text-decoration: underline;
+}
+
+.repo-sessions__number {
+  flex: none;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.repo-sessions__title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  min-width: 0;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.repo-sessions__note,
+.repo-sessions__more,
+.repo-sessions__hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.repo-sessions__more {
+  padding: var(--space-1) var(--space-2);
+}
+
+.repo-sessions__toggle {
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+
+.repo-sessions__toggle:hover {
+  color: var(--color-text);
+}
+
+.repo-sessions__toggle:focus-visible {
+  outline: var(--focus-ring);
+}
+
+.repo-sessions__hint {
+  margin: 0;
+}
+
+.repo-sessions__queue > .repo-sessions__queue + .repo-sessions__queue {
+  margin-top: var(--space-4);
+}
+
+/* "Sessions" with "New session" (#991) at its end; the button wraps below on a narrow column. */
+.repo-sessions__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.repo-sessions__head > .overview__section-title {
+  margin: 0;
+}
+
+.repo-sessions__new {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Triage's system row (#1471): one calm line above the sessions, its marker, one sentence on what
+   it does or why it waits and, after a used-up cap, the way to the limit; over the older issues a
+   thin progress bar along its foot. It wraps on a narrow column. */
+.triage-row {
+  position: relative;
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0 0 var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) calc(var(--space-2) + 3px);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.triage-row > :first-child {
+  flex: none;
+}
+
+.triage-row__text {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.triage-row__action {
+  flex: none;
+  min-height: 24px;
+  white-space: nowrap;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-accent-text);
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+}
+
+.triage-row__action:hover {
+  color: var(--color-text);
+}
+
+.triage-row__action:focus-visible {
+  outline: var(--focus-ring);
+}
+
+.triage-row__bar {
+  position: absolute;
+  inset: auto var(--space-2) 0;
+  block-size: 2px;
+  border-radius: 1px;
+  overflow: hidden;
+  background: var(--color-kind-triage-soft);
+}
+
+.triage-row__bar > span {
+  display: block;
+  block-size: 100%;
+  background: var(--color-kind-triage);
+  transition: inline-size 400ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .triage-row__bar > span {
+    transition: none;
+  }
+}
+
+.repo-sessions__external {
+  flex: none;
+  color: var(--color-text-muted);
+}

@@ -1,0 +1,3 @@
+<!-- after: lead -->
+
+Closing the window does not stop them. When you quit Gitoodo while they run, it asks what should happen: **Keep services running** (issues keep being distributed and merged, questions still arrive) or **Stop services too** (the app, the dispatcher and the classifier stay off until you start Gitoodo again; signing in does not start them either). **Don’t ask again** remembers your choice; you change it later under Settings › General › **When quitting** with **Ask**, **Keep services running** or **Stop services too**. The Gitoodo menu in the menu bar or notification area also offers **Stop services**, and the status overview shows each service’s state.

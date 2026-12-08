@@ -1,0 +1,42 @@
+[package]
+name = "gitoodo-mobile-protocol"
+description = "The phone access protocol of Gitoodo (docs/mobile.md): its cryptography and labels for the desktop's core and the native phone app, and the phone's client of it."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+default = ["ring"]
+# Rust's cryptography (`crypto::Ring`). Without it a build installs its own backend
+# (`crypto::install`): the iOS app takes CryptoKit's, so no Rust cryptography is in its protocol.
+ring = ["dep:ring"]
+# The phone's HTTP client (`client`): only the native phone app (src-mobile) needs it.
+client = ["dep:reqwest", "dep:tokio"]
+
+[dependencies]
+base64.workspace = true
+reqwest = { workspace = true, optional = true }
+subtle = "2"
+ring = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+# Pairing's pause between tries (`client`).
+tokio = { workspace = true, optional = true }
+zeroize.workspace = true
+
+[dev-dependencies]
+# The fixed X25519 vectors of `vectors/crypto.json` (`ring` takes no fixed private key).
+x25519-dalek = { version = "3", features = ["static_secrets"] }
+tokio = { workspace = true, features = ["net", "io-util"] }
+reqwest.workspace = true
+
+[lints]
+workspace = true
+
+# The desktop's end of the iOS cross-test (scripts/ios-crypto-test.sh).
+[[example]]
+name = "crypto_peer"
+required-features = ["ring"]

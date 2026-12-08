@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Menu-bar app: no Dock icon, no app menu. -->
+  <key>LSUIElement</key>
+  <true/>
+  <!-- Shown by macOS when the app first talks to a host in the local network (self-hosted forge). -->
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Gitoodo connects to your self-hosted Git server in the local network to fetch your issues and notifications.</string>
+  <!-- Only HTTPS plus local-network HTTP (self-hosted forges and their avatars); no arbitrary loads. -->
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <key>NSAllowsLocalNetworking</key>
+    <true/>
+  </dict>
+  <!-- The app uses only the system's TLS; no own cryptography, so no export compliance prompt. -->
+  <key>ITSAppUsesNonExemptEncryption</key>
+  <false/>
+  <!-- The UI languages (docs/localisation.md). Without them AppKit takes the bundle for English
+       only and leaves the menu items macOS inserts itself (Close All, Writing Tools, Emoji &
+       Symbols, ...) in English (#1601). Checked against LANGS by bundleLocalizations.test.ts. -->
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>de</string>
+    <string>en</string>
+    <string>es</string>
+    <string>ar</string>
+    <string>hi</string>
+    <string>zh-Hans</string>
+  </array>
+  <!-- Lets AppKit use these languages although the bundle ships no *.lproj folders: the open and
+       save panels (Save As, Where, Cancel, New Folder, ...) then follow the system language (#1306). -->
+  <key>CFBundleAllowMixedLocalizations</key>
+  <true/>
+  <key>LSApplicationCategoryType</key>
+  <string>public.app-category.developer-tools</string>
+</dict>
+</plist>

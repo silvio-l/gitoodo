@@ -1,0 +1,48 @@
+[package]
+name = "gitoodo-cli"
+description = "Gitoodo command line and headless daemon: queue status, system service, shared core config."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The app package is `gitoodo-app`, so the binary name `gitoodo` is free in the target folder.
+[[bin]]
+name = "gitoodo"
+path = "src/main.rs"
+
+[dependencies]
+tempfile.workspace = true
+quote = "1"
+syn = { version = "2", features = ["full"] }
+base64.workspace = true
+zeroize.workspace = true
+getrandom = "0.4"
+gitoodo-core.workspace = true
+portable-pty.workspace = true
+vt100.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+jiff.workspace = true
+time.workspace = true
+tracing.workspace = true
+futures-util.workspace = true
+tokio = { workspace = true, features = ["net", "io-util", "io-std", "signal", "rt", "process", "fs", "sync", "time", "macros"] }
+# Windows pipes and stderr redirect; on every platform: service tokens leave the environment.
+gitoodo-pipe-security.workspace = true
+notify = "8.2.1"
+
+[target.'cfg(unix)'.dependencies]
+nix = { workspace = true, features = ["process", "signal", "socket", "term"] }
+
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+sysinfo = { version = "0.38.4", default-features = false, features = ["system"] }
+
+[dev-dependencies]
+async-trait.workspace = true
+wiremock.workspace = true

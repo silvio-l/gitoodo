@@ -1,0 +1,39 @@
+/* "Bearbeiten …" of a release (#1499). */
+.release-edit__fields {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.release-edit__due {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  /* The other fields' inputs keep this space to the next label (`.label-dialog__field ~ .input`);
+     the date sits in a row of its own, so the row keeps it. */
+  margin-bottom: var(--space-3);
+}
+
+.release-edit__due .input {
+  inline-size: auto;
+}
+
+.release-edit__description {
+  resize: vertical;
+  min-block-size: 5lh;
+}
+
+.release-edit__warnings {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  list-style: none;
+}

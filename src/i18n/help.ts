@@ -1,0 +1,41 @@
+import { defineMessages } from "./define";
+
+/** Help menu "Hilfe & Feedback" (#203): footer "?" button, Cmd-? and F1. */
+export const help = defineMessages({
+  de: {
+    title: "Hilfe & Feedback",
+    menuTitle: "Hilfe",
+    groupContact: "Kontakt & Mitmachen",
+    shortcuts: "Tastaturkürzel",
+    feedback: "Feedback senden",
+    onboarding: "Erste Schritte",
+    docs: "Dokumentation",
+    changelog: "Änderungsprotokoll",
+    contactGithub: "Silvio auf GitHub",
+    contactX: "Silvio auf X",
+    repo: "Quellcode",
+    reportBug: "Fehler auf GitHub melden (öffentlich)",
+    updates: "Nach Updates suchen",
+    restart: "App neu starten",
+    opensBrowser: "öffnet im Browser",
+    failed: "Das ließ sich nicht öffnen.",
+  },
+  en: {
+    title: "Help & Feedback",
+    menuTitle: "Help",
+    groupContact: "Contact & Contribute",
+    shortcuts: "Keyboard shortcuts",
+    feedback: "Send feedback",
+    onboarding: "Getting started",
+    docs: "Documentation",
+    changelog: "Changelog",
+    contactGithub: "Silvio on GitHub",
+    contactX: "Silvio on X",
+    repo: "Source code",
+    reportBug: "Report a bug on GitHub (public)",
+    updates: "Check for updates",
+    restart: "Restart app",
+    opensBrowser: "opens in the browser",
+    failed: "That could not be opened.",
+  },
+});

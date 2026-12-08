@@ -1,0 +1,34 @@
+/* "Needs you" (#919): the magenta disc with "?", the same shape wherever the app says it. */
+.needs-you-mark {
+  flex: none;
+  overflow: visible;
+}
+
+.needs-you-mark__fill {
+  fill: var(--color-waiting);
+}
+
+.needs-you-mark__on {
+  fill: none;
+  stroke: var(--color-on-waiting);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+.needs-you-mark__dot {
+  fill: var(--color-on-waiting);
+}
+
+@media (forced-colors: active) {
+  .needs-you-mark__fill {
+    fill: CanvasText;
+  }
+
+  .needs-you-mark__on {
+    stroke: Canvas;
+  }
+
+  .needs-you-mark__dot {
+    fill: Canvas;
+  }
+}

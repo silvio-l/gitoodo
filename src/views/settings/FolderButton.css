@@ -1,0 +1,11 @@
+/* A folder field (#728): path input plus a "choose" button that wraps below on narrow widths. */
+.folder-field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.folder-field > .input {
+  flex: 1 1 16ch;
+  min-width: 0;
+}

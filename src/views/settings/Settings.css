@@ -1,0 +1,5376 @@
+/*
+ * Settings, accounts and token wizard. Teal = connected / done, ink "!" = invalid / failed,
+ * grey = open. No magenta here: nothing in settings is "waiting".
+ */
+
+.settings-page {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-6);
+}
+
+.settings-back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-1);
+  min-height: 28px;
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding-block: 0;
+  padding-inline: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+}
+
+.settings-back:hover:not(:disabled) {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.settings-page__title {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.settings-page__hint {
+  color: var(--color-text-muted);
+}
+
+/* Sections: heading with a quiet count, outlined card of rows. */
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.settings-section + .settings-section,
+.settings-page > .error-bar {
+  margin-top: var(--space-3);
+}
+
+/* Move up, move down and delete of a view (#145). */
+.settings-view-actions {
+  display: flex;
+  align-self: center;
+  gap: var(--space-1);
+}
+
+/* Group heading inside a section, e.g. "Contact & Contribute" in "Help & Feedback" (#212). */
+.settings-help__group {
+  margin: var(--space-1) var(--space-1) 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.settings-add {
+  align-self: flex-start;
+}
+
+.settings-section + .settings-add {
+  margin-top: var(--space-3);
+}
+
+/* Account row: bar column, label over "login · host", status chip, remove. */
+.account-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3) var(--space-2);
+  scroll-margin: var(--space-4);
+}
+
+.account-row--focused {
+  box-shadow: inset calc(2px * var(--dir-sign)) 0 0 var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.account-row__main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 34px;
+}
+
+/* The status word stays whole; the account name shortens and the host wraps instead. */
+.account-row__main > .chip {
+  flex-shrink: 0;
+}
+
+/* Ink "!" pill in the bar column: the token needs attention. */
+.account-row__alert {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--bar-step-3);
+  height: 14px;
+  border-radius: 5px 4px 4px 5px / 4px 5px 4px 5px;
+  background: var(--color-error-bg);
+  color: var(--color-on-error);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+}
+
+.account-row__text {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.account-row__label {
+  /* Wraps in every layout (single pane too): the name is what tells accounts apart (#1053). */
+  overflow-wrap: anywhere;
+  font-weight: var(--weight-semibold);
+}
+
+/* Login and host wrap (at the dot or inside a long host) instead of cutting the host off. */
+.account-row__host {
+  overflow-wrap: anywhere;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.account-row__action,
+.account-row__ask-to {
+  padding-inline-start: calc(var(--bar-column) + var(--space-3));
+}
+
+/* Narrow detail pane (settings beside the sidebar, #337): the status chip moves below the text
+   so the account name stays readable instead of shrinking to a few letters, and the host
+   wraps at its dots rather than mid-label. */
+@container list-detail (max-width: 26.25rem) {
+  .account-row__main {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    column-gap: var(--space-3);
+    row-gap: var(--space-1);
+  }
+
+  .account-row__main > .chip {
+    grid-row: 2;
+    grid-column: 2;
+    justify-self: start;
+    max-width: 100%;
+  }
+
+  /* Replace and remove side by side: in one cell the remove button hid the replace button
+     (#1161). Remove is always the last; replace is absent while the renewal shows below. */
+  .account-row__main > .icon-button {
+    grid-row: 1;
+    grid-column: 3;
+  }
+
+  .account-row__main > .icon-button:last-child {
+    grid-column: 4;
+  }
+
+  .account-row__label {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .account-row__host {
+    overflow-wrap: break-word;
+  }
+}
+
+.account-row__scopes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+  padding-inline-start: calc(var(--bar-column) + var(--space-3));
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.account-row__scope-line {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.account-row__scope-line--required {
+  color: var(--color-text);
+}
+
+.account-row__scope {
+  font-family: var(--font-mono);
+  user-select: text;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+}
+
+.icon-button:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.icon-button:is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.45;
+}
+
+.account-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-inline-start: calc(var(--bar-column) + var(--space-3));
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.account-confirm__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* Calm permission note: quiet surface, one secondary action. */
+.settings-hint {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.settings-hint__title {
+  font-weight: var(--weight-semibold);
+}
+
+.settings-hint__text {
+  color: var(--color-text-muted);
+}
+
+/* Log entry: label and hint, then its two actions; not a row that opens a page. */
+.settings-log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+
+/* An empty status line stays in the page for screen readers but takes no row and draws no
+   divider; it returns once it has something to say (#337). */
+.settings-log > [role="status"]:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Switch right in the overview (autostart, #87): hint below the label, errors below the switch. */
+.settings-toggle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.settings-toggle > .error-bar,
+.settings-toggle > .settings-page__hint {
+  margin: 0 var(--space-3) var(--space-2);
+}
+
+/* Actions under a switch (rating, #76): aligned with the label, past the track. */
+.settings-toggle > .settings-toggle__actions,
+.settings-toggle > .account-confirm {
+  margin: 0 var(--space-3) var(--space-2);
+  margin-inline-start: calc(var(--space-3) * 2 + 36px);
+}
+
+/* A switch that only refines the one above (start at login): indented to its label. */
+.settings-toggle > .settings-toggle__sub {
+  margin-inline-start: calc(var(--space-3) + 36px);
+}
+
+.settings-toggle__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.settings-switch__hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.settings-log__hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.settings-log__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.settings-skeleton {
+  display: block;
+  width: 55%;
+  height: 10px;
+  border-radius: var(--radius-xs);
+  background: var(--color-skeleton);
+}
+
+.settings-skeleton--title {
+  width: 72px;
+  margin: var(--space-1) var(--space-1);
+}
+
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Shortcut recorder: field, reset and remove share one row; buttons wrap below on long labels. */
+.shortcut-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+.shortcut-recorder {
+  display: flex;
+  flex: 1 1 9rem;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-text);
+  cursor: pointer;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
+}
+
+.shortcut-recorder:hover:not(:disabled) {
+  background: var(--color-hover);
+}
+
+.shortcut-recorder:focus-visible {
+  outline-offset: 0;
+  border-color: var(--color-accent);
+}
+
+.shortcut-recorder[data-recording="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-bg);
+}
+
+.shortcut-recorder[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.shortcut-recorder__prompt,
+.shortcut-recorder__empty {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.shortcut-caps {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.shortcut-cap {
+  min-width: 22px;
+  padding: 1px 6px;
+  border: 1px solid var(--color-border);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-family: inherit;
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  line-height: 1.4;
+  text-align: center;
+}
+
+.shortcut-cancel {
+  margin-top: calc(-1 * var(--space-1));
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+/* The reason and the way out must stay readable; the bar wraps them, this adds air. */
+.shortcut-problem .error-bar {
+  padding-block: var(--space-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shortcut-recorder {
+    transition: none;
+  }
+}
+
+.settings-status {
+  min-height: 1.4em;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.settings-choices,
+.wizard-forges {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.settings-choice,
+.wizard-forge {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.settings-choice:hover,
+.wizard-forge:hover {
+  background: var(--color-hover);
+}
+
+.settings-choice:has(input:checked),
+.wizard-forge:has(input:checked) {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.settings-choice input,
+.wizard-forge input {
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.settings-choices:disabled .settings-choice {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Accent picker (#489): each swatch shows its own palette (data-swatch in tokens.css); the
+   choice is named in text and marked with a check, never by colour alone. */
+.settings-accents {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: var(--space-2);
+}
+
+.settings-accent {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.settings-accent:hover {
+  background: var(--color-hover);
+}
+
+.settings-accent:has(input:checked) {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.settings-accent:has(input:focus-visible),
+:root[data-modality="keyboard"] .settings-accent:has(input[type="radio"]:focus) {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.settings-accent:has(input[aria-disabled="true"]) {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.settings-accent input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: inherit;
+}
+
+.settings-accent__swatch {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent-l);
+  color: var(--color-on-accent);
+}
+
+:root[data-theme="dark"] .settings-accent__swatch {
+  background: var(--accent-d);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .settings-accent__swatch {
+    background: var(--accent-d);
+  }
+}
+
+.settings-accent__swatch svg {
+  width: 14px;
+  height: 14px;
+  visibility: hidden;
+}
+
+.settings-accent:has(input:checked) .settings-accent__swatch svg {
+  visibility: visible;
+}
+
+.settings-accent__label {
+  font-size: var(--text-md);
+}
+
+/* Segmented control (#87): one outlined strip; wraps when the options do not fit. */
+.settings-segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-0);
+  margin: 0;
+  padding: var(--space-0);
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+/* Four options: two rows of two in a narrow place instead of three and a lone fourth. The frame
+   measures the place itself, not the window: in the settings pane beside the list the window is
+   wide while the pane is narrow, and four equal cells ran into each other (#1380). */
+.settings-segments-frame {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.settings-segments--pairs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@container (min-width: 34rem) {
+  .settings-segments--pairs {
+    grid-template-columns: none;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+}
+
+/* A long label ("Automatisch (Montag)") wraps between its words inside its own cell. */
+.settings-segments--pairs .settings-segment {
+  min-width: 0;
+  padding-block: var(--space-1);
+  white-space: normal;
+}
+
+.settings-segment {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) ease-out;
+}
+
+.settings-segment:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.settings-segment:has(input:checked) {
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.settings-segment:has(input:focus-visible),
+:root[data-modality="keyboard"] .settings-segment:has(input[type="radio"]:focus) {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.settings-segments:is(:disabled, [aria-disabled="true"]) .settings-segment {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.settings-switch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.settings-switch input {
+  position: absolute;
+  z-index: 1;
+  opacity: 0;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.settings-switch__track {
+  position: relative;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 36px;
+  height: 20px;
+  border-radius: var(--radius-pill);
+  /* Off (#1052): an outlined track with a knob in the same field edge colour, so both reach
+     3:1 on every ground and contrast (WCAG 1.4.11), like the sidebar's autopilot switch. */
+  border: 1px solid var(--color-field-border);
+  background: transparent;
+  transition:
+    background-color var(--motion-fast) ease-out,
+    border-color var(--motion-fast) ease-out;
+}
+
+.settings-switch__track::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  inset-inline-start: 1px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-field-border);
+  transition: transform var(--motion-fast) ease-out;
+}
+
+.settings-switch input:checked + .settings-switch__track {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+.settings-switch input:checked + .settings-switch__track::after {
+  background: var(--color-bg);
+  box-shadow: var(--shadow-knob);
+}
+
+.settings-switch input:checked + .settings-switch__track::after {
+  transform: translateX(16px);
+}
+
+[dir="rtl"] .settings-switch input:checked + .settings-switch__track::after {
+  transform: translateX(-16px);
+}
+
+.settings-switch input:focus-visible + .settings-switch__track {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.settings-switch input:is(:disabled, [aria-disabled="true"]) + .settings-switch__track {
+  opacity: 0.6;
+}
+
+.card .settings-switch {
+  padding: var(--space-2) var(--space-3);
+}
+
+/* Forced colours (#1052): backgrounds and shadows are dropped, so the track draws a system edge,
+   the knob is text-coloured and the on state fills with the selection colour. */
+@media (forced-colors: active) {
+  .settings-switch__track {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  .settings-switch__track::after {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .settings-switch input:checked + .settings-switch__track {
+    border-color: Highlight;
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .settings-switch input:checked + .settings-switch__track::after {
+    background: HighlightText;
+  }
+
+  .settings-switch input:is(:disabled, [aria-disabled="true"]) + .settings-switch__track {
+    border-color: GrayText;
+    opacity: 1;
+  }
+
+  .settings-switch input:is(:disabled, [aria-disabled="true"]) + .settings-switch__track::after {
+    background: GrayText;
+  }
+
+  .settings-switch input:focus-visible + .settings-switch__track {
+    outline-color: Highlight;
+  }
+
+  /* The chosen segment: a system edge instead of the dropped inset shadow and soft ground;
+     every segment keeps an edge in the ground colour so the choice does not shift the row. */
+  .settings-segment {
+    border: 2px solid Canvas;
+  }
+
+  .settings-segment:has(input:checked) {
+    border-color: Highlight;
+  }
+}
+
+/* Quit choice (#737): label and hint above the segments, both with the row's inset. */
+.settings-quit {
+  padding: var(--space-2) var(--space-3);
+  container-type: inline-size;
+}
+
+.settings-quit__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+}
+
+.settings-quit > .settings-segments {
+  flex-wrap: nowrap;
+}
+
+/* Three options do not share one row in the narrow side column: one per line instead of a lone
+   segment wrapping below the other two. The options name the quit dialog's buttons (#1049), so the
+   longest language (Spanish) needs about 460px in one row. */
+@container (max-width: 30rem) {
+  .settings-quit > .settings-segments {
+    flex-direction: column;
+  }
+}
+
+.settings-toggle.settings-quit > .error-bar {
+  margin: 0;
+}
+
+.card .settings-labels,
+.card .dispatcher-card-row {
+  padding: var(--space-2) var(--space-3);
+}
+
+/* Repo list (#430): search and "Add repository" on one line, one scannable row per repo. */
+.repo-list__tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.repo-list__search {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.repo-list__tools .button {
+  flex: 0 0 auto;
+}
+
+/* One repo per row (#522): the fetch switch on the start side, then the name that opens the
+   details. Two separate targets; the switch never opens the details. */
+.repo-list__line {
+  display: flex;
+  align-items: center;
+}
+
+.card .repo-list__line > .settings-switch {
+  flex: 0 0 auto;
+  padding-block: 0;
+  padding-inline: var(--space-3) 0;
+}
+
+.repo-list__row {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* In a narrow pane the name keeps a readable width and the state moves under it, instead of the
+   name shrinking to a few letters beside a state of full width (#337). */
+.repo-list__row > .list-row__text {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.repo-list__row > .list-row__text > .list-row__label--truncate {
+  flex: 1 1 8em;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* A name longer than the pane wraps (after its hyphens, else anywhere) rather than ending in an
+   ellipsis: the name is the only thing telling the rows apart (#337). */
+@container list-detail (max-width: 32.5rem) {
+  .repo-list__row > .list-row__text > .list-row__label--truncate {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
+.repo-list__item > .error-bar {
+  margin: 0 var(--space-3) var(--space-2);
+}
+
+/* The activation preview of a list row (#1134) opens under the row, inside the card's padding. */
+.repo-list__item > .repo-preview {
+  margin: 0 var(--space-3) var(--space-2);
+}
+
+/* Active repos read as handled (teal), paused ones neutral (magenta means only "waiting for you", #1344); off and observed stay muted. */
+.repo-list__state--active {
+  color: var(--color-accent-text);
+}
+
+.repo-list__state--paused {
+  color: var(--color-text);
+}
+
+/* Repos the forge no longer lists: apart from the live list, under a one-line reason. */
+.repo-list__gone-hint {
+  margin: var(--space-2) 0 0;
+}
+
+.repo-list__state--gone {
+  color: var(--color-text-muted);
+}
+
+/* Repo detail (#430): three named parts, each with its hint under the teal-underlined heading. */
+.repo-detail__hint {
+  margin: 0;
+}
+
+.repo-detail__copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+
+/* Paths read left to right in every language (dir="ltr"), but sit on the page's start side.
+   They wrap anywhere instead of losing their end, which tells the repos apart (#337). */
+.repo-detail__path {
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+:root[dir="rtl"] .repo-detail__path {
+  text-align: right;
+}
+
+.input.repo-detail__folders {
+  min-height: calc(3 * 1.5em + 2 * var(--space-2) + 2px);
+}
+
+/* Repo state (#304): name and hint left, compact segmented control right; wraps when narrow. */
+.repo-state {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+
+.card .repo-state > .settings-switch {
+  padding: 0;
+}
+
+/* Release planning below the activation in the same card, set apart by a quiet rule. */
+.repo-state--extra {
+  border-top: 1px solid var(--color-border);
+}
+
+.card .repo-state--extra .settings-switch {
+  padding: 0;
+}
+
+/* The level only shows while the repo is switched on; a quiet rule sets it apart from the switch. */
+.repo-state__level {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+/* On the repository's own page nothing sits above the switch: no line opening an empty band. */
+.repo-state__level:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* "Entfernen …" in the repo detail: a separate row under the switches. */
+.repo-state.repo-state__remove {
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--color-border);
+}
+
+.repo-state__remove > .settings-switch__hint {
+  flex: 1 1 14rem;
+}
+
+.repo-state__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.repo-state__text {
+  flex: 1 1 12rem;
+}
+
+.repo-state__name {
+  overflow-wrap: anywhere;
+}
+
+.repo-state__segments {
+  flex: 0 1 auto;
+}
+
+.repo-state__segments .settings-segment {
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+
+/* View criterion (#146): label left, compact segmented control right, optional list below. */
+.settings-criterion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+
+.settings-criterion__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+/* Only inside a row: in the column layout of the account list a 10rem basis became 160px height. */
+.settings-criterion__row > .settings-criterion__text {
+  flex: 1 1 10rem;
+}
+
+.settings-criterion__row > .settings-segments {
+  flex: 0 1 auto;
+}
+
+.settings-criterion__row .settings-segment {
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.settings-criterion__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card .settings-criterion__list .settings-switch {
+  padding: 0;
+}
+
+.settings-criterion__account {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.settings-criterion__group + .settings-criterion__group {
+  margin-top: var(--space-2);
+}
+
+.settings-criterion .empty-state {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.repo-state__readiness[aria-expanded="true"] {
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+}
+
+/* Rule switches (#347): a quiet disclosure under the hint, the six switches in two columns. */
+.repo-state__rules {
+  align-self: flex-start;
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+}
+
+.repo-rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.repo-rules__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--space-1) var(--space-4);
+}
+
+/* Repo readiness (#380): compact checklist below the repo row; mark, name and state on one
+   line, the reason under it, actions only where something can be done. */
+.readiness {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.readiness__wait {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.readiness__wait > p {
+  flex: 1 1 16rem;
+  margin: 0;
+}
+
+.readiness__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.readiness__heading {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+
+.readiness__title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.readiness__title:focus {
+  outline: none;
+}
+
+.readiness__recheck {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.readiness > .settings-switch__hint {
+  margin: 0;
+}
+
+.readiness__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.readiness-item {
+  display: flex;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.readiness-item__mark {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 1.4em;
+  color: var(--color-check);
+}
+
+.readiness-item__mark::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.readiness-item--fits .readiness-item__mark::before {
+  display: none;
+}
+
+.readiness-item--needs-change .readiness-item__mark::before {
+  background: var(--color-signal-stale);
+}
+
+.readiness-item--denied .readiness-item__mark::before,
+.readiness-item--unsupported .readiness-item__mark::before {
+  border: 1.5px solid var(--color-text-muted);
+}
+
+.readiness-item__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.readiness-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+}
+
+.readiness-item__name {
+  font-weight: var(--weight-semibold);
+}
+
+.readiness-item__state {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  /* The state keeps to the end edge, also when it wraps below a long name. */
+  margin-inline-start: auto;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.readiness-item--needs-change .readiness-item__state {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.readiness-item__reason {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.readiness-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.readiness-item__toggle,
+.readiness-item__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 24px;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+.readiness-item__link {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.readiness-item__toggle:hover,
+.readiness-item__link:hover {
+  color: var(--color-accent-text);
+}
+
+.readiness-item__chevron {
+  display: inline-flex;
+  color: var(--color-text-muted);
+  transition: transform var(--motion-fast);
+}
+
+.readiness-item__chevron[data-open="true"] {
+  /* The chevron is mirrored in RTL, so the turn is too; both end up pointing down. */
+  transform: rotate(calc(90deg * var(--dir-sign, 1)));
+}
+
+.readiness-item__steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  font-size: var(--text-sm);
+}
+
+.readiness-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-hover);
+}
+
+.readiness-confirm > p {
+  margin: 0;
+}
+
+.readiness-confirm__title {
+  font-weight: var(--weight-semibold);
+}
+
+.repo-preview__readiness {
+  align-self: flex-start;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .readiness-item__chevron {
+    transition: none;
+  }
+}
+
+/* Project setup (#399): owner / name side by side, then the plan in the readiness checklist
+   look; "after" rows are quiet, failed rows carry a red mark and the missing permission. */
+.project-setup__names {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.4fr);
+  align-items: start;
+  gap: var(--space-2);
+}
+
+.project-setup__slash {
+  /* Sits on the inputs' line: label height plus its gap. */
+  padding-top: calc(var(--text-sm) * 1.4 + var(--space-2) + 6px);
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+}
+
+.project-setup__field {
+  min-width: 0;
+}
+
+.project-setup__field .input {
+  width: 100%;
+}
+
+.project-setup__panel {
+  margin-top: var(--space-1);
+}
+
+/* The new project's local folder (#1653): path and picker on one line, the check below. */
+.project-setup__folder-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.project-setup__folder-row .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.project-setup__folder-row .button {
+  flex: none;
+}
+
+.project-setup__folder-check {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+/* No lone count or word on the last line ("… im ersten Stand:" / "3."). */
+.project-setup__folder-check p {
+  text-wrap: pretty;
+}
+
+.project-setup__folder-check code,
+.project-setup__folder-row + .wizard-hint code {
+  overflow-wrap: anywhere;
+}
+
+.project-setup__secrets {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.project-setup__confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.project-setup__actions {
+  margin-top: 0;
+}
+
+.project-setup__permission {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.project-setup__permission code {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--color-hover);
+}
+
+.readiness-item--after .readiness-item__mark::before {
+  border: 1.5px dashed var(--color-text-muted);
+}
+
+.readiness-item--after .readiness-item__name {
+  font-weight: var(--weight-regular);
+}
+
+/* Not a CI state: error ink, with the "!" disc of the error bar as the marker (#337). */
+.readiness-item--failed .readiness-item__mark {
+  background: radial-gradient(circle 8px at center, var(--color-error-bg) 98%, transparent 100%);
+  color: var(--color-on-error);
+  font-weight: var(--weight-bold);
+}
+
+.readiness-item--failed .readiness-item__mark::before {
+  display: none;
+}
+
+.readiness-item--failed .readiness-item__state {
+  color: var(--color-error-bg);
+  font-weight: var(--weight-semibold);
+}
+
+@media (max-width: 520px) {
+  .project-setup__names {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .project-setup__slash {
+    display: none;
+  }
+}
+
+/* Overview settings (#196): the days field, reset after it; wraps when narrow. */
+.leitstand-repo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
+
+/* Days field (#926): label and hint, the field with "days" right under them, never at the far
+   edge of a wide window. */
+.leitstand-days {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.leitstand-days__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.leitstand-days__field {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.input.leitstand-days__input {
+  width: 4.5rem;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.leitstand-days__unit {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.leitstand-days__error {
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+.leitstand-repo__reset {
+  flex: 0 0 auto;
+}
+
+/* Dispatcher settings (#368): sections as on the other pages, actions below the last one. */
+.dispatcher-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Trusted authors that no longer act (#943): one line each, removal on request. */
+.dispatcher-quiet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* In a narrow page column the badge and the remove button wrap below the login instead of
+   squeezing it to an ellipsis (#1162). */
+.dispatcher-quiet__entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.dispatcher-quiet__login {
+  overflow: hidden;
+  min-width: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dispatcher-quiet__badge {
+  flex: none;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.dispatcher-quiet__remove {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.dispatcher-error {
+  flex-basis: 100%;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+/* The question when leaving would drop an edit (#1321): at the top of the page, the actions
+   wrap under the text on a narrow pane. */
+.dispatcher-leave {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-block-end: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.dispatcher-leave__text {
+  flex: 1 1 18em;
+  min-width: 0;
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.dispatcher-leave__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.settings-labels code {
+  font-family: var(--font-mono);
+}
+
+/* Activation preview (#304): what the first write pass maps, creates and leaves alone. */
+.repo-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.repo-preview__title {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+
+.repo-preview > .settings-switch__hint {
+  margin: 0;
+}
+
+.repo-preview__groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--space-3);
+  margin-block: var(--space-1);
+}
+
+.repo-preview__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.repo-preview__group > .settings-switch__hint {
+  margin: 0;
+}
+
+.repo-preview__heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.repo-preview__count {
+  font-variant-numeric: tabular-nums;
+}
+
+.repo-preview__labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.repo-preview__label {
+  max-width: 100%;
+  padding: var(--space-0) var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-hover);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.repo-preview__label--new {
+  background: var(--color-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+/* Leftover labels (#386): a delete action per chip, "delete all" and an inline confirmation. */
+.repo-preview__label--leftover {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0);
+  padding-inline-end: var(--space-0);
+}
+
+.repo-preview__label--failed {
+  box-shadow: inset 0 0 0 1px var(--color-text);
+}
+
+.repo-preview__delete.icon-button {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-pill);
+}
+
+.repo-preview__delete.icon-button svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* A real outline (not a box-shadow), so Windows forced colours keep the ring. */
+.repo-preview__delete.icon-button:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.repo-preview__delete-all.button {
+  align-self: flex-start;
+  margin-block-start: var(--space-1);
+}
+
+.repo-preview__denied.settings-switch__hint {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.repo-preview__denied svg {
+  flex: 0 0 auto;
+  margin-block-start: 1px;
+}
+
+.repo-preview__errors {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+  margin: 0;
+  padding: 0;
+  padding-inline-start: var(--space-2);
+  border-inline-start: 2px solid var(--color-text);
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  list-style: none;
+}
+
+.repo-preview__error-label {
+  font-family: var(--font-mono);
+  font-weight: var(--weight-semibold);
+}
+
+.repo-preview__cleanup-error,
+.repo-preview__cleanup {
+  grid-column: 1 / -1;
+}
+
+.repo-preview__cleanup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.repo-preview__cleanup > p {
+  margin: 0;
+}
+
+.repo-preview__uses {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.repo-preview__uses li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.repo-preview__use-count {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-labels .wizard-label {
+  margin-bottom: 0;
+  font-weight: var(--weight-regular);
+}
+
+/* Wizard. */
+.wizard-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.wizard-progress__bars {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wizard-progress__bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--bar-height);
+  border-radius: 5px 4px 4px 5px / 4px 5px 4px 5px;
+  background: var(--color-skeleton);
+  transition: background-color var(--motion-fast) ease-out;
+}
+
+.wizard-progress__bar--done {
+  background: var(--color-accent);
+}
+
+.wizard-progress__bar--current {
+  background: var(--color-skeleton);
+  box-shadow: inset 0 0 0 1.5px var(--color-accent);
+}
+
+.wizard-progress__bar--failed {
+  height: 14px;
+  margin-top: -3px;
+  background: var(--color-error-bg);
+  color: var(--color-on-error);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+}
+
+.wizard-progress__text {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.wizard-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.wizard-step__title {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.wizard-step__title:focus-visible {
+  outline-offset: 2px;
+  border-radius: var(--radius-2xs);
+}
+
+.wizard-text {
+  color: var(--color-text);
+}
+
+.wizard-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.wizard-label {
+  margin-bottom: var(--space-1);
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.wizard-hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* A field's hint that says what is wrong with the value (#750 machine names, addresses). */
+.wizard-hint--problem {
+  color: var(--color-danger);
+}
+
+/* Machine name fields: the polite lower-case note takes no room while empty; the one-click fix
+   sits under the hint. */
+.host-name-field__note:empty {
+  position: absolute;
+}
+
+.host-name-field__fix {
+  align-self: flex-start;
+}
+
+.wizard-permissions__title {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+
+/* Renew (#178): the stored token's gaps are marked in the permissions block below. */
+.wizard-renew-missing {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+
+.wizard-open {
+  align-self: flex-start;
+}
+
+.wizard-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.wizard-actions--start {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.wizard-done {
+  align-items: center;
+  text-align: center;
+}
+
+.wizard-done .wizard-actions {
+  align-self: stretch;
+  justify-content: center;
+}
+
+.wizard-done__account {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wizard-progress__bar,
+  .settings-segment,
+  .settings-switch__track,
+  .settings-switch__track::after {
+    transition: none;
+  }
+}
+
+/* "Sichern und Laden": preview of a settings file, renew list and the automatic backup. */
+.backup-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.backup-preview__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.backup-preview__label {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.backup-preview__items {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+}
+
+.backup-confirm {
+  margin-inline-start: 0;
+}
+
+/* "Restore defaults" at the end of a settings page (#337), set apart from the page's own controls. */
+.settings-restore {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.settings-restore > .button,
+.settings-reset-inline {
+  align-self: flex-start;
+}
+
+.backup-renew,
+.backup-restore {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.backup-renew__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.backup-renew__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.backup-renew__label {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Setup assistant (#276): a numbered step list; the current step is open, done ones summarize. */
+.settings-mode-setup,
+.setup-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.settings-mode-setup > p,
+.setup-notice > p {
+  margin: 0;
+}
+
+.setup-loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.setup-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.setup-progress > p {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.setup-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.setup-step {
+  position: relative;
+  display: flex;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+}
+
+/* Rail from one marker to the next. */
+.setup-step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 11px;
+  top: 28px;
+  bottom: 4px;
+  width: 2px;
+  border-radius: var(--radius-2xs);
+  background: var(--color-border);
+}
+
+.setup-step--done:not(:last-child)::before {
+  background: var(--color-accent);
+}
+
+.setup-step__marker {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.setup-step--done .setup-step__marker {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.setup-step--current .setup-step__marker {
+  border-color: var(--color-text);
+  color: var(--color-text);
+}
+
+.setup-step--waiting .setup-step__marker {
+  border-color: var(--color-waiting);
+  color: var(--color-waiting);
+}
+
+.setup-step--skeleton {
+  align-items: center;
+}
+
+.setup-step__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-0);
+}
+
+.setup-step--current .setup-step__main {
+  padding: var(--space-3);
+  margin-top: -6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.setup-step__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.setup-step__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.setup-step__title:focus {
+  outline: none;
+}
+
+.setup-step__title:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-2xs);
+}
+
+.setup-step--blocked .setup-step__title {
+  color: var(--color-text-muted);
+}
+
+.setup-step__state {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.setup-step--waiting .setup-step__state {
+  color: var(--color-waiting);
+}
+
+.setup-step__main > .wizard-hint,
+.setup-step__content > p {
+  margin: 0;
+}
+
+.setup-step__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.setup-step__summary {
+  color: var(--color-text);
+}
+
+.setup-step__open {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.setup-step__open:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-2xs);
+}
+
+.setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.setup-command {
+  padding: 1px var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xs);
+  background: var(--color-bg);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  user-select: all;
+  /* The command moves to its own line whole and breaks only where it is wider than the line. */
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* Worker agent precheck (#714): the ready line in the onboarding setup and the setup assistant. */
+.agent-check__ok {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-check);
+}
+
+.setup-notes {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.setup-pick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.setup-map {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.setup-map > legend {
+  padding: 0;
+  margin-bottom: var(--space-1);
+}
+
+.setup-map > p {
+  margin: 0;
+}
+
+.setup-map__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.setup-map__rows > * + * {
+  border-top: 1px solid var(--color-border);
+}
+
+.setup-map__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
+
+.setup-map__catalog {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* What a setup does to the labels of the picked repos, before it writes (#591). */
+.label-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.label-preview > p {
+  margin: 0;
+}
+
+.label-preview__totals {
+  font-weight: 600;
+}
+
+.label-preview__failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.label-preview__failed > p {
+  flex: 1 1 16rem;
+  margin: 0;
+}
+
+.label-preview__repos {
+  max-block-size: 15rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  list-style: none;
+}
+
+.label-preview__repos > * + * {
+  border-top: 1px solid var(--color-border);
+}
+
+.label-preview__row {
+  padding: var(--space-1) var(--space-3);
+}
+
+.label-preview__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: var(--space-3);
+  min-block-size: 2rem;
+  padding-block: var(--space-1);
+}
+
+/* The summary keeps its disclosure marker; the head inside it lays out name and note. */
+.label-preview__summary {
+  cursor: pointer;
+}
+
+.label-preview__summary > .label-preview__head {
+  display: inline-flex;
+  inline-size: calc(100% - 1.25em);
+  vertical-align: baseline;
+}
+
+.label-preview__repo {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.label-preview__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-block: var(--space-1);
+}
+
+.label-preview__group-title {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+summary.label-preview__group-title {
+  cursor: pointer;
+}
+
+.label-preview__labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-sm);
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+/* The repo step links to the repo list instead of repeating each repo's local copy (#430). */
+.setup-repos {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.setup-repos > p {
+  margin: 0;
+}
+
+/* The local-copy step lists every repo adopted in this run (#590): one row per repo with its
+   state, its folder and its actions; wraps instead of cutting names or paths. */
+.setup-copies {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.setup-copies > p {
+  margin: 0;
+}
+
+.setup-copies__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.setup-copies__head > h4 {
+  margin: 0;
+}
+
+.setup-copies__select {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.setup-copies__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.setup-copies__rows > * + * {
+  border-top: 1px solid var(--color-border);
+}
+
+.setup-copies__row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+}
+
+.setup-copies__line {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.setup-copies__line > input {
+  margin: 0;
+}
+
+.setup-copies__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.setup-copies__mark {
+  display: inline-flex;
+  justify-content: center;
+  font-weight: 600;
+}
+
+.setup-copies__state {
+  text-align: end;
+}
+
+.setup-copies__row--skipped .setup-copies__name {
+  color: var(--color-text-muted);
+}
+
+.setup-copies__path {
+  padding-inline-start: calc(1.25rem + var(--space-2));
+  color: var(--color-text-muted);
+}
+
+.setup-copies__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-inline-start: calc(1.25rem + var(--space-2));
+}
+
+.setup-copies__progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.setup-copies__bar {
+  display: block;
+  block-size: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-border);
+}
+
+.setup-copies__fill {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--color-accent);
+  transition: inline-size 240ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setup-copies__fill {
+    transition: none;
+  }
+}
+
+/* Narrow: the state moves under the name instead of squeezing it. */
+@media (max-width: 560px) {
+  .setup-copies__line {
+    grid-template-columns: 1.25rem minmax(0, 1fr);
+  }
+
+  .setup-copies__state {
+    grid-column: 2;
+    text-align: start;
+  }
+}
+
+.setup-waiting {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.setup-waiting__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-waiting);
+  animation: setup-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes setup-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.setup-success {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+}
+
+.setup-success__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.setup-success__text p {
+  margin: var(--space-1) 0 0;
+}
+
+.setup-success > .button {
+  grid-column: 2;
+  justify-self: start;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setup-waiting__dot {
+    animation: none;
+  }
+}
+
+/* Prompt automations (#351): one card row per job, meta as a quiet two-column list, the form
+   inline below the row it edits. */
+.automation-row,
+.automation-preset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.automation-row__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+/* In a narrow pane the state chip moves below instead of squeezing the schedule onto two lines. */
+.automation-row__head .settings-switch {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.automation-chip {
+  flex: 0 0 auto;
+  max-width: none;
+  margin-block-start: var(--space-1);
+}
+
+.automation-meta {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.automation-meta__item {
+  display: contents;
+}
+
+/* Short facts (a host's version, system, cores …) flow as one wrapped line instead of a table. */
+.automation-meta--inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+.automation-meta--inline .automation-meta__item {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.automation-meta dt {
+  color: var(--color-text-muted);
+}
+
+.automation-meta dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  margin: 0;
+}
+
+.automation-precheck {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.automation-lock {
+  display: inline-flex;
+  color: var(--color-text-muted);
+}
+
+.automation-lock svg {
+  width: 12px;
+  height: 12px;
+}
+
+.automation-code,
+.automation-excerpt pre {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.automation-code {
+  padding: 1px var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+
+.automation-outcome {
+  color: var(--color-text-muted);
+}
+
+.automation-outcome--failed,
+.automation-outcome--gave_up {
+  color: var(--color-error-bg);
+  font-weight: var(--weight-semibold);
+}
+
+.automation-failure {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 3px solid var(--color-error-bg);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+}
+
+/* A job whose prompt worked the queue: the autopilot does that now (#953). Says what to do. */
+.automation-replaced {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 3px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+}
+
+.automation-excerpt summary {
+  width: fit-content;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.automation-excerpt pre {
+  max-height: 240px;
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3);
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.automation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.automation-actions__delete {
+  margin-inline-start: auto;
+}
+
+.automation-actions__hint {
+  flex-basis: 100%;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.automation-confirm {
+  margin-inline-start: 0;
+}
+
+/* Delete confirmation of a view (#1325): under its header, flush with the card below. */
+.view-confirm {
+  margin-inline-start: 0;
+  margin-block-end: var(--space-2);
+}
+
+/* Silent until a view was deleted; the live region stays in the page for screen readers. */
+.view-status:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.automation-form {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.automation-new .automation-form {
+  background: transparent;
+}
+
+.automation-form__title {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.automation-field--narrow .input {
+  max-width: 8rem;
+}
+
+.automation-every {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.automation-every__unit {
+  margin-block-start: calc(var(--text-sm) * 1.4 + var(--space-1) + var(--space-2));
+  color: var(--color-text-muted);
+}
+
+.automation-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+.automation-pair__hint {
+  flex-basis: 100%;
+}
+
+.input.automation-textarea {
+  min-height: 96px;
+}
+
+.automation-preset {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+.automation-preset .list-row__text {
+  flex: 1 1 14rem;
+}
+
+.automation-section-hint {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Satellite hosts (#357): the automation row layout with host chips, the SSH target in quiet
+   monospace and a named problem with its technical text folded away. */
+.host-list__header {
+  align-items: center;
+}
+
+.host-list__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.host-row__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.host-row__ssh {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.host-row__progress {
+  margin: 0;
+}
+
+.host-problem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.host-problem__title {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+
+.host-unsupported {
+  margin-block-end: var(--space-3);
+}
+
+/* This machine's name for `host:` labels (#750): the name with its other names as small
+   removable chips, and the rename form inline below. */
+/* The rename button stays beside the name until the pane is too narrow for both. */
+.local-host__text {
+  flex: 1 1 14rem;
+}
+
+.local-host__aliases {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.local-host__alias {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.local-host__alias:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--color-hover);
+}
+
+.local-host__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Editing a worker machine (#2551): the fields line up with the row's name, and the port sits
+   beside the SSH target where there is room. */
+.card .host-edit .settings-labels {
+  padding: 0;
+}
+
+.host-edit__target {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+
+.host-edit__ssh {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.host-edit__port {
+  flex: 0 1 7rem;
+}
+
+.host-alias {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* "Workers at once" per machine (#967): a small label with a narrow select beside it. */
+.host-max-workers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+/* In a narrow page column (wide window, three columns) the select keeps to its row (#1162). */
+.host-max-workers__select {
+  width: auto;
+  min-width: min(9rem, 100%);
+  max-width: 100%;
+}
+
+/* The per-machine fields ("Workers at once", "Desktop tests", #995) share one label column, so
+   their selects line up in every language. When the column is narrow the labels wrap instead
+   of pushing the selects past the card's edge (#1162). */
+/* The heading above the test machines in the list (test machines never run AI). */
+.host-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.host-group > .wizard-label,
+.host-group > .automation-section-hint {
+  margin: 0;
+}
+
+.host-fields {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, max-content);
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: start;
+}
+
+.host-fields > .host-max-workers {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.host-fields:empty {
+  display: none;
+}
+
+/* `host:` labels that name no host (#750): a waiting-coloured box, one row per label with its
+   count and the three ways out. */
+.host-labels__box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-inline-start: 3px solid var(--color-waiting);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.host-labels__box .section-header {
+  margin: 0;
+  padding: 0;
+}
+
+.host-labels__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.host-labels__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.host-labels__item + .host-labels__item {
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--color-hairline);
+}
+
+.host-labels__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+.host-labels__name {
+  font-family: var(--font-mono);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.host-labels__count {
+  font-weight: var(--weight-semibold);
+}
+
+.host-labels__repos {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* "Add remote machine" assistant (#429): a quiet step count with dots, the step heading that
+   takes focus, two-line sign-in choices and the host key fingerprint in monospace. */
+/* Two classes: the shared `.card` (no padding, a divider between children) comes later in the
+   bundle and otherwise pressed the step count and heading against the card's edge (#1162). */
+.card.remote-assistant {
+  padding: var(--space-4);
+}
+
+.card.remote-assistant > * + * {
+  border-block-start: 0;
+}
+
+.remote-assistant__progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.remote-assistant__count {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.remote-assistant__steps {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.remote-assistant__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-border);
+}
+
+.remote-assistant__dot--done {
+  background: var(--color-accent);
+}
+
+.remote-assistant__title {
+  margin: var(--space-2) 0 var(--space-3);
+  font-size: var(--text-md, 15px);
+  font-weight: var(--weight-semibold);
+  border-radius: var(--radius-sm, 4px);
+}
+
+.remote-assistant__title:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.remote-assistant__title:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Read-only coding agent status of a remote machine (#957, #2505), in its row and in the
+   assistant: a title line with the check time beside it, a compact list of agent statuses with
+   login transfer actions, and a button to Coding agents -> Workers where switches live. */
+.host-agents {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.host-agents > .wizard-hint {
+  margin: 0;
+}
+
+.host-agents__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.host-agents__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-1) 0;
+  min-width: 0;
+}
+
+.host-agents__item--off .host-agents__name {
+  color: var(--color-text-muted);
+}
+
+.host-agents__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.host-agents__name {
+  font-weight: var(--weight-medium);
+}
+
+.host-agents__state {
+  overflow-wrap: anywhere;
+}
+
+/* This computer's sign-in for one agent (#1259): under its label. */
+.host-agents__login {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  padding-inline-start: calc(36px + var(--space-3));
+  padding-block-end: var(--space-1);
+}
+
+.host-agents__login--flat {
+  padding-inline-start: 0;
+}
+
+.host-agents__login .settings-switch__hint {
+  overflow-wrap: anywhere;
+}
+
+.host-agents__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-top: var(--space-1);
+}
+
+.host-agents__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.host-agents__aside {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+/* Port and user side by side when both fit; in a narrow pane the user field takes its own line
+   instead of shrinking to a sliver whose hint runs out of the card (#337). */
+.remote-assistant__pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.remote-assistant__pair > :first-child {
+  flex: 0 1 8rem;
+  min-width: 0;
+}
+
+.remote-assistant__pair > :last-child {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.remote-assistant__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The key test above the sign-in methods: one line, ssh's own text folded below. */
+.remote-assistant__key-test {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1, 4px);
+  overflow-wrap: anywhere;
+}
+
+.remote-assistant__key-test > .wizard-hint {
+  margin: 0;
+}
+
+.remote-assistant__choice {
+  align-items: flex-start;
+  padding-block: var(--space-2);
+}
+
+.remote-assistant__choice input {
+  margin-block-start: 3px;
+}
+
+.remote-assistant__choice-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+}
+
+.remote-assistant__fingerprint {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.remote-assistant__missing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding-inline-start: var(--space-4);
+}
+
+/* Machine suggestions of the assistant (#440): known and found machines below the fields, one
+   listbox with a single Tab stop (#1340). */
+.machine-suggest {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-block-start: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.machine-suggest__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.machine-suggest__action {
+  flex: 0 0 auto;
+}
+
+.machine-suggest__progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.machine-suggest__track {
+  flex: 1 1 auto;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-2xs);
+  background: var(--color-border);
+}
+
+.machine-suggest__bar {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-accent);
+  transition: inline-size var(--motion-fast) ease-out;
+}
+
+.machine-suggest__count {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.machine-suggest__status:empty {
+  display: none;
+}
+
+.machine-suggest__status,
+.machine-suggest__empty {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.machine-suggest__list {
+  display: flex;
+  flex-direction: column;
+  max-block-size: 15rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  list-style: none;
+}
+
+.machine-suggest__list > li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.machine-suggest__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  inline-size: 100%;
+  padding: var(--space-2) var(--space-3);
+  background: transparent;
+  color: var(--color-text);
+  text-align: start;
+  cursor: pointer;
+}
+
+.machine-suggest__item:hover:not([aria-disabled="true"]) {
+  background: var(--color-hover);
+}
+
+.machine-suggest__item:focus-visible,
+:root[data-modality="keyboard"] .machine-suggest__item:focus {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.machine-suggest__item[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.45;
+}
+
+/* A readable width first: in a narrow pane the chips move under the name and address instead
+   of squeezing them to a few letters per line (#337). */
+.machine-suggest__text {
+  display: flex;
+  flex: 1 1 12em;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.machine-suggest__label {
+  overflow: hidden;
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.machine-suggest__item--added .machine-suggest__label {
+  color: var(--color-text-muted);
+}
+
+.machine-suggest__target {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.machine-suggest__chips {
+  display: flex;
+  flex: 0 0 auto;
+  max-width: 100%;
+  margin-inline-start: auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+/* Source chips keep their whole text (#1218 larger system text, #1162 narrow column on Windows):
+   the chip row does not shrink beside a long host name but wraps below it, and a chip wider
+   than the row breaks its text instead of an ellipsis. Two classes, because the shared `.chip`
+   (45 % cap, nowrap) comes later in the bundle. */
+.machine-suggest__chips > .machine-suggest__chip {
+  flex-shrink: 0;
+  max-width: 100%;
+  white-space: normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .machine-suggest__bar {
+    transition: none;
+  }
+}
+
+/* Chat agents of AI assist (#425): the readiness rows inside a card, a recheck beside the title. */
+.settings-agents {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.settings-agents__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.settings-agents__head > .settings-help__group {
+  margin: 0 var(--space-1);
+}
+
+.settings-agents__list {
+  margin: 0;
+  padding: 0 var(--space-3);
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.settings-agents__list > .readiness-item:first-child {
+  border-top: 0;
+}
+
+/* One step of the AI settings: its name, the agent, then the model or why there is none. */
+.settings-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+
+.settings-step > .settings-status {
+  margin: 0;
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+}
+
+.settings-step__note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Settings search above the groups (#426). */
+.settings-search {
+  display: flex;
+}
+
+.settings-search__input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Collapsed "Advanced" section of a settings group (#426). */
+.settings-advanced {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.settings-advanced__summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: fit-content;
+  padding: var(--space-1) var(--space-2);
+  margin-inline-start: calc(-1 * var(--space-2));
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+  list-style: none;
+}
+
+/* The content: <details> lays out its children without its own gap, so the body spaces them. */
+.settings-advanced__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.settings-advanced__body > p {
+  margin: 0;
+}
+
+.settings-advanced__summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-advanced__summary:hover {
+  color: var(--color-text);
+}
+
+.settings-advanced__summary:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.settings-advanced__summary svg {
+  transition: transform 120ms ease;
+}
+
+/* Open: the chevron points down, in either reading direction. */
+.settings-advanced[open] > .settings-advanced__summary svg {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-advanced__summary svg {
+    transition: none;
+  }
+}
+
+/* Bundled skills share the compact settings-list language. */
+.skill-catalog-toolbar,
+.skill-catalog-access,
+.skill-catalog-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3, 12px);
+  flex-wrap: wrap;
+}
+.skill-catalog-toolbar,
+.skill-catalog-access,
+.skill-catalog-row {
+  justify-content: space-between;
+}
+.skill-catalog-list {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-4, 16px) 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.skill-catalog-row {
+  padding: var(--space-4, 16px);
+}
+.skill-catalog-row + .skill-catalog-row {
+  border-top: 1px solid var(--color-border);
+}
+.skill-catalog-info {
+  display: grid;
+  gap: var(--space-1, 4px);
+  min-width: 0;
+}
+.skill-catalog-info .settings-status {
+  margin: 0;
+}
+.skill-catalog-toolbar .settings-switch__hint {
+  flex: 1 1 20em;
+  min-width: 0;
+  margin: 0;
+}
+.skill-catalog-access {
+  margin-top: var(--space-4, 16px);
+}
+
+/* Bulk selection over the repos of an account (#569): select on top, one action row below. */
+.repo-bulk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.repo-bulk__select,
+.repo-bulk__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.repo-bulk__all {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.repo-bulk__count {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Stays in the tree as a live region; takes no room while empty. */
+.repo-bulk__note:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.repo-bulk__note p {
+  margin: 0;
+}
+
+/* The select box sits in a label that fills the row's height and reaches from the card edge to
+   the switch, so a near miss still selects instead of toggling the autopilot (WCAG 2.5.8, #1051). */
+.card .repo-list__line > .repo-list__select {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  align-self: stretch;
+  min-block-size: 24px;
+  padding-inline: var(--space-3) var(--space-1);
+  cursor: pointer;
+}
+
+.repo-list__select > input {
+  margin: 0;
+  cursor: inherit;
+}
+
+.repo-list__select:has(input:disabled) {
+  cursor: default;
+}
+
+/* Config-only repo options (#569): the human field and the release switch, one per line. */
+.repo-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* An option that depends on the one above it: indented to that option's label, under its
+   switch, and pulled closer so the two read as one. */
+.repo-options__sub {
+  margin-block-start: calc(-1 * var(--space-2));
+  margin-inline-start: calc(36px + var(--space-3));
+}
+
+/* The review's usage and open pull requests (#2386): plain rows, the action at the row's end,
+   wrapping under the text on narrow panes. */
+.repo-review-usage__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.repo-review-usage__open {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+.repo-review-usage__text {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Routing rules (#704): one label and one login per row, wrapping on narrow panes. */
+.repo-routes {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.repo-routes .wizard-hint {
+  margin: 0;
+}
+
+/* Fields start at the top so an open picker list (in the flow, #728) does not push the field
+   beside it down; the remove button still sits on the inputs' baseline while lists are closed. */
+.repo-routes__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+  align-self: stretch;
+}
+
+.repo-routes__field {
+  display: flex;
+  flex: 1 1 10rem;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.repo-routes__remove {
+  align-self: flex-end;
+}
+
+.repo-routes__caption {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.repo-routes__error {
+  flex-basis: 100%;
+}
+
+/* Token rights per mode (#567): mode cards in the wizard, the rights list, the repo check. */
+.wizard-forge--hinted {
+  align-items: flex-start;
+  padding-block: var(--space-2);
+}
+
+.wizard-forge--hinted input {
+  margin-top: 3px;
+}
+
+.wizard-forge__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wizard-forge__hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.rights {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.rights__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  list-style: none;
+}
+
+.rights-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-block: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.rights-item + .rights-item {
+  border-top: 1px solid var(--color-border);
+}
+
+.rights-item--missing {
+  position: relative;
+  padding-inline-start: var(--space-4);
+}
+
+.rights-item--missing::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: calc(var(--space-2) + 0.45em);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-signal-stale);
+}
+
+.rights-fix__scopes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.rights-item__scope {
+  padding: 1px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  user-select: text;
+}
+
+.rights-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.rights-item__head .rights-item__scope {
+  overflow-wrap: anywhere;
+}
+
+.rights-item__why {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+/* What the forge reported missing: the warning tone of the stale signal, never red. */
+.rights-item__flag {
+  color: var(--color-signal-stale);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.rights-item--rest {
+  color: var(--color-text-muted);
+}
+
+/* The one permissions block of the token wizard (#732): token kinds, rest, repository role. */
+.rights-block {
+  gap: var(--space-2);
+}
+
+.rights-block__title {
+  margin: 0;
+}
+
+.rights-block__set {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.rights-block__or {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.rights-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.rights-confirm:hover {
+  background: var(--color-hover);
+}
+
+.rights-confirm:has(input:checked) {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.rights-confirm:has(input:disabled) {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.rights-confirm input {
+  flex: none;
+  margin: 3px 0 0;
+  accent-color: var(--color-accent);
+}
+
+.rights-check {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.rights-check[data-state="missing"] {
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  background: transparent;
+}
+
+.rights-check > .rights__list {
+  align-self: stretch;
+}
+
+.rights-check__title,
+.rights-check__text {
+  margin: 0;
+}
+
+.rights-check__title {
+  font-weight: var(--weight-semibold);
+}
+
+.rights-check__text {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.rights-check__text--complete {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text);
+}
+
+.rights-check__text--complete svg {
+  color: var(--color-check);
+}
+
+.rights-check__recheck {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.rights-fix {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-self: stretch;
+}
+
+.rights-fix__steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  font-size: var(--text-sm);
+}
+
+.rights-fix__steps .rights-fix__scopes {
+  margin-top: var(--space-1);
+}
+
+.rights-fix__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.rights-fix__actions .button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Adoption preview (#598): what happens to the issues already open when a repo is turned on. */
+.backlog-choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.backlog-choice__facts {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+}
+
+.backlog-choice__option {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  cursor: pointer;
+}
+
+.backlog-choice__option > input {
+  accent-color: var(--color-accent);
+  margin-block-start: 0.2em;
+}
+
+.backlog-choice__option > span {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.backlog-choice__label {
+  font-weight: var(--weight-medium);
+}
+
+/* Setup wizard (#589): progress bar of all steps, one step per page, Back and Next. */
+.setup-stepper {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+.setup-stepper__item {
+  display: flex;
+}
+
+.setup-stepper__button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.setup-stepper__button:hover:not(:disabled) {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.setup-stepper__button:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.setup-stepper__button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.setup-stepper__button[aria-current="step"] {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.setup-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.setup-page--blocked .setup-step__title {
+  color: var(--color-text-muted);
+}
+
+.setup-page--waiting .setup-step__state {
+  color: var(--color-waiting);
+}
+
+.setup-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* Why Next is off (#337): above both buttons, over the whole width. */
+.setup-nav__hint {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: end;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .setup-stepper__button {
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+}
+
+/* Final check of the setup assistant (#601). */
+.setup-readiness {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.setup-readiness__items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.setup-readiness__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.setup-readiness__item--ok {
+  color: var(--color-text-muted);
+}
+
+.setup-readiness__item--ok svg {
+  color: var(--color-accent);
+}
+
+.setup-readiness__item--bad svg {
+  color: var(--color-waiting);
+}
+
+.setup-readiness__text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Usage statistics: the invitation to help leads the switch's hint on its own line (#1328). */
+.usage-row__lead {
+  display: block;
+  color: var(--color-text);
+}
+
+/* Usage statistics: what is measured and what never is, folded until asked for. */
+.usage-details {
+  font-size: var(--text-sm);
+}
+
+.settings-toggle > .usage-details {
+  margin: 0 var(--space-3) var(--space-2);
+  margin-inline-start: calc(var(--space-3) * 2 + 36px);
+}
+
+.usage-details summary {
+  width: fit-content;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.usage-details > .settings-page__hint {
+  margin: var(--space-2) 0 var(--space-1);
+  font-weight: var(--weight-semibold);
+}
+
+.usage-details__list {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  color: var(--color-text-muted);
+}
+
+.usage-details__list li + li {
+  margin-top: var(--space-1);
+}
+
+/* Wide detail pane (#757): settings use the whole width instead of stretching single rows across
+   it. Prose keeps a readable measure; lists of rows flow into balanced columns; accounts become
+   cards; paired sections share a row, and a section without a partner spans the full width. */
+.settings-page__hint,
+.settings-switch__hint {
+  max-inline-size: var(--measure);
+}
+
+@container list-detail (min-width: 62.5rem) {
+  .settings-page {
+    padding-inline: var(--page-gutter);
+  }
+
+  /* Accounts: one card each in a grid that fills the row. */
+  .settings-section > .card:has(> .account-row) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
+    gap: var(--space-3);
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+  }
+
+  .settings-section > .card > .account-row {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+  }
+
+  /* Lists of rows (group pages, repos, skills): balanced columns read like a table. The hairline
+     moves into a shadow so the first row of a column does not double the frame's top edge. */
+  :is(
+    .settings-page > .card,
+    .settings-section > .card:has(> .repo-list__item),
+    .skill-catalog-list
+  ):has(> :nth-child(2)) {
+    columns: 2;
+    column-gap: 0;
+    column-rule: 1px solid var(--color-border);
+  }
+
+  :is(
+      .settings-page > .card,
+      .settings-section > .card:has(> .repo-list__item),
+      .skill-catalog-list
+    ):has(> :nth-child(2))
+    > * {
+    break-inside: avoid;
+    border-block-start: 0;
+    box-shadow: 0 -1px 0 var(--color-border);
+  }
+
+  /* Segmented controls hug their options instead of stretching three words across the pane. */
+  .settings-segments {
+    inline-size: fit-content;
+    min-inline-size: min(100%, var(--measure));
+    max-inline-size: 100%;
+  }
+
+  .wizard-field > .input,
+  .shortcut-recorder {
+    max-inline-size: var(--measure);
+  }
+
+  /* Radio choices sit side by side instead of one full-width row each. */
+  .settings-page > .settings-choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  }
+
+  /* Help & Feedback: its groups pair up; the group headings span the row. */
+  .settings-section:has(> .settings-help__group) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2) var(--page-gap);
+    align-items: start;
+  }
+
+  .settings-section:has(> .settings-help__group) > :not(.card) {
+    grid-column: 1 / -1;
+  }
+
+  /* About: the build facts and the links side by side under the lockup. */
+  .settings-page > .about {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--page-gap);
+    align-items: start;
+  }
+
+  .about > * {
+    grid-column: 1 / -1;
+  }
+
+  .about
+    > :is(
+      .about__heading:nth-child(1 of .about__heading),
+      .about__card:nth-child(1 of .about__card)
+    ) {
+    grid-column: 1;
+  }
+
+  .about
+    > :is(
+      .about__heading:nth-child(2 of .about__heading),
+      .about__card:nth-child(2 of .about__card)
+    ) {
+    grid-column: 2;
+  }
+
+  .about > .about__heading {
+    grid-row: 2;
+  }
+
+  .about > .about__card {
+    grid-row: 3;
+  }
+
+  /* Dispatcher: its sections pair up; the odd one out spans the row. */
+  .dispatcher-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--page-gap);
+    align-items: start;
+  }
+
+  .dispatcher-form > * {
+    grid-column: 1 / -1;
+  }
+
+  .dispatcher-form > .settings-section {
+    margin-top: 0;
+  }
+
+  .dispatcher-form > .settings-section:has(+ .settings-section),
+  .dispatcher-form > .settings-section + .settings-section {
+    grid-column: auto;
+  }
+
+  .dispatcher-form
+    > .settings-section:nth-child(odd of .settings-section):not(:has(~ .settings-section)) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Three columns once they fit; four rows stay two by two instead of leaving a column empty. */
+@container list-detail (min-width: 100rem) {
+  :is(.settings-page > .card, .settings-section > .card:has(> .repo-list__item)):has(
+      > :nth-child(3)
+    ):not(:has(> :nth-child(4):last-child)) {
+    columns: 3;
+  }
+}
+
+/* Agent Desktop on the skill page (#995). */
+.desk-ctl {
+  display: grid;
+  gap: var(--space-2, 8px);
+  margin-block: var(--space-4, 16px);
+  padding: var(--space-4, 16px);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+.desk-ctl p {
+  margin: 0;
+}
+.desk-ctl__title {
+  margin: 0;
+  font-size: var(--text-md, 1rem);
+  font-weight: var(--weight-semibold, 600);
+}
+.desk-ctl__subhead {
+  margin: var(--space-2, 8px) 0 0;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+.desk-ctl__part,
+.desk-ctl__request {
+  display: grid;
+  gap: var(--space-2, 8px);
+  min-width: 0;
+}
+.desk-ctl__request {
+  justify-items: start;
+}
+.desk-ctl__line,
+.desk-ctl__perm,
+.desk-ctl__host-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2, 8px) var(--space-3, 12px);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.desk-ctl__summary {
+  flex: 1 1 16em;
+  min-width: 0;
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+.desk-ctl__perms,
+.desk-ctl__hosts {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--space-2, 8px);
+}
+.desk-ctl__state {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+/* Name, state and button on one baseline: the smaller state text would sit high if centred. */
+.desk-ctl__perm,
+.desk-ctl__perm-end {
+  align-items: baseline;
+}
+.desk-ctl__perm-end {
+  display: inline-flex;
+  gap: var(--space-2, 8px) var(--space-3, 12px);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.desk-ctl__state--missing {
+  color: var(--color-danger, var(--color-text));
+  font-weight: var(--weight-medium);
+}
+.desk-ctl__host {
+  display: grid;
+  gap: var(--space-2, 8px);
+  padding-block-start: var(--space-2, 8px);
+  border-top: 1px solid var(--color-border);
+  min-width: 0;
+}
+/* The permission checklist of the setup assistant (#1487): name, then what it is for. */
+.desk-ctl--checklist {
+  margin-block: 0;
+}
+.desk-ctl__checklist {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  overflow-wrap: anywhere;
+}
+.desk-ctl__check-name {
+  font-weight: var(--weight-medium);
+}
+.desk-ctl__check-purpose {
+  color: var(--color-text-muted);
+}
+.desk-ctl__check-purpose::before {
+  content: "– ";
+}
+/* Setup results name one part per line; nothing is cut off. */
+.desk-ctl__detail,
+.host-problem__text {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+}
+
+/* "Set up" in place of the install button once nothing is left to do there (#995). */
+.host-row__set-up {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* The quiet "Saved" after an instant save (#935): one line, so the page does not jump. */
+.settings-saved {
+  min-height: 1.4em;
+  margin-block: var(--space-2) 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* A long model catalogue in the AI settings: a list instead of wrapping segments. */
+.settings-step__select {
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+/* Worker agents (#963): the three agents side by side, each with readiness, share and model. */
+.worker-agents {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+
+.worker-agents > .settings-switch__hint {
+  margin: 0;
+}
+
+.worker-agents__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  list-style: none;
+}
+
+/* One agent per row (#963, #2505): on/off switch, name/state, share, concurrency limit, model,
+   and expandable worker machines below. */
+.worker-agent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+
+.worker-agent + .worker-agent {
+  border-top: 1px solid var(--color-border);
+}
+
+.worker-agent--off .worker-agent__name {
+  color: var(--color-text-muted);
+}
+
+.worker-agent__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+
+.worker-agent__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.worker-agent__head .settings-switch {
+  padding: 0;
+}
+
+.worker-agent__logo {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.worker-agent__title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.worker-agent__name {
+  font-weight: var(--weight-semibold);
+}
+
+.worker-agent__state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.worker-agent--needs-change .worker-agent__state {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.worker-agent__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  flex: 1 1 18rem;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.worker-agent__share {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.worker-agent .worker-agent__share-input {
+  width: 4.5em;
+  text-align: end;
+}
+
+.worker-agent .worker-agent__share-input[readonly] {
+  border-style: dashed;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.worker-agent__unit {
+  color: var(--color-text-muted);
+}
+
+.worker-agent__limit {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.worker-agent__limit-label {
+  white-space: nowrap;
+}
+
+.worker-agent .worker-agent__limit-input {
+  width: 4.5em;
+  text-align: end;
+}
+
+.worker-agent__model {
+  flex: 1 1 10rem;
+  min-width: 8rem;
+  max-width: 100%;
+}
+
+/* The ACP agent takes no model choice (#1821): a quiet line in the model's place. */
+.worker-agent__model--none {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* Expandable per-machine switches for one agent (#2505). */
+.worker-agent__machines {
+  border-top: 1px dashed var(--color-border);
+  padding-top: var(--space-2);
+}
+
+.worker-agent__machines-summary {
+  cursor: pointer;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  user-select: none;
+}
+
+.worker-agent__machines-summary:hover {
+  color: var(--color-text);
+}
+
+.worker-agent__machines-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  padding-inline-start: var(--space-3);
+  list-style: none;
+}
+
+.worker-agent__machine {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.worker-agent__machine .settings-switch {
+  padding: var(--space-1) 0;
+}
+
+.worker-agent__machine-error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+}
+
+@container (max-width: 30rem) {
+  .worker-agent__controls {
+    justify-content: flex-start;
+  }
+
+  .worker-agent__model {
+    flex-basis: 100%;
+  }
+}
+
+.worker-agent__why,
+.worker-agent__note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* A ready agent at 0 % (#2504): the quiet note and its one-click way back on one line. */
+.worker-agent__idle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* "CI runner" in a machine's card: off until set up; the preview lists every fact in full
+   (long paths and addresses wrap), the warning stands out with a side bar. */
+.host-ci-runner__title {
+  font-weight: var(--weight-medium);
+}
+
+.host-ci-runner__form,
+.host-ci-runner__preview,
+.host-ci-runner__active,
+.host-ci-runner__remove {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+}
+
+.host-ci-runner__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.host-ci-runner__scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.host-ci-runner__scope label,
+.host-ci-runner__confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.host-ci-runner__value {
+  overflow-wrap: anywhere;
+}
+
+.host-ci-runner__warning,
+.host-ci-runner__failure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  border-inline-start: 3px solid var(--color-signal-stale);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+
+.host-ci-runner__failure {
+  border-inline-start-color: var(--color-danger);
+}
+
+.host-ci-runner__warning p,
+.host-ci-runner__failure p {
+  margin: 0;
+}
+
+.host-ci-runner .wizard-actions {
+  justify-content: flex-start;
+}
+
+/* "Take my setup along" in a worker machine's card: the switch shares its line with "What goes
+   along"; the list on demand sits under the label, past the switch track. */
+.host-carry .host-agents__head .settings-switch {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.host-carry__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding-inline-start: calc(36px + var(--space-3));
+}
+
+.host-carry__group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.host-carry__group > summary {
+  cursor: pointer;
+}
+
+.host-carry__items {
+  margin: var(--space-1) 0 0;
+  padding-inline-start: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.host-carry__hint {
+  opacity: 0.75;
+}
+
+/* #1416: what a switched-off or removed machine still holds goes at its next contact; the line
+   sits under the switch label, like the list on demand. */
+.host-carry__leaving {
+  margin: 0;
+  padding-inline-start: calc(36px + var(--space-3));
+  overflow-wrap: anywhere;
+}
+
+/* A list field's message names a typed path (#1583): a long one without break opportunities
+   wraps instead of widening the page. */
+.list-field__message {
+  overflow-wrap: anywhere;
+}
+
+/* Files workers most likely need (#2542): the paths beside one button, wrapping below it where
+   the pane is narrow. */
+.worktree-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: calc(-1 * var(--space-2));
+}
+
+.worktree-suggest > .wizard-hint {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+/* Coding agents page (#2206): your agents as compact cards, side by side where the page is wide. */
+.agent-cards {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-cards__status:empty {
+  display: none;
+}
+
+.agent-card,
+.agent-more {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.agent-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.agent-card__logo {
+  display: inline-flex;
+  flex: none;
+}
+
+.agent-card__name,
+.agent-variant__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.agent-variant__name {
+  font-size: var(--text-sm);
+}
+
+/* The status as a quiet pill: ready, waiting for the person, not there. */
+.agent-card__status {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.agent-card__status--ready {
+  border-color: color-mix(in srgb, var(--color-success) 45%, transparent);
+  color: var(--color-success);
+}
+
+.agent-card__status--attention {
+  border-color: color-mix(in srgb, var(--color-signal-stale) 55%, transparent);
+  color: var(--color-signal-stale);
+  font-weight: var(--weight-semibold);
+  white-space: normal;
+}
+
+.agent-card__note,
+.agent-more__purpose {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* The facts: a term beside its value, the term above it where the card is narrow. */
+.agent-card__facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.agent-card__fact {
+  display: contents;
+}
+
+.agent-card__fact > dt {
+  color: var(--color-text-muted);
+}
+
+.agent-card__fact > dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@container (max-width: 22rem) {
+  .agent-card__facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .agent-card__fact > dd + dt,
+  .agent-card__fact + .agent-card__fact > dt {
+    margin-top: var(--space-1);
+  }
+}
+
+.agent-card__machines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-machine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+}
+
+.agent-machine__name {
+  font-weight: var(--weight-medium);
+}
+
+.agent-machine__state {
+  color: var(--color-text-muted);
+}
+
+.agent-machine--ready .agent-machine__state,
+.agent-machine--uses_this .agent-machine__state {
+  color: var(--color-success);
+}
+
+.agent-machine--transfer .agent-machine__state,
+.agent-machine--signed_out .agent-machine__state {
+  color: var(--color-signal-stale);
+}
+
+.agent-card__fix {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+/* A command with its copy button; the pair wraps to its own line whole. */
+.agent-command {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.agent-command .agent-command__copy {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Gemini CLI on Google's card: the API-key variant, set off by a line. */
+.agent-variant {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.agent-card__ended {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 3px solid var(--color-signal-stale);
+  border-radius: var(--radius-xs);
+  background: var(--color-bg);
+  font-size: var(--text-sm);
+}
+
+.agent-card__ended > p {
+  margin: 0;
+}
+
+.agent-cards--more {
+  margin-top: var(--space-2);
+}
+
+/* A role: its name, then the agent and the model side by side where there is room. */
+.agent-role + .agent-role {
+  border-top: 1px solid var(--color-border);
+}
+
+/* The worker pool inside its role lines up with the role's title, like the other roles. */
+.agent-role .worker-agents,
+.card .agent-role .settings-switch {
+  padding-inline: 0;
+}
+
+/* Agent above model at every width: side by side, the model choice wrapped its last family. */
+.agent-role__picks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.agent-role__picks > * {
+  min-width: 0;
+}
+
+.agent-fallbacks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+.agent-fallbacks__title {
+  margin: 0;
+  font-weight: var(--weight-medium);
+}
+
+.agent-fallbacks__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  list-style: none;
+}
+
+.agent-fallbacks__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+}
+
+.agent-fallbacks__item + .agent-fallbacks__item {
+  border-top: 1px solid var(--color-border);
+}
+
+.agent-fallbacks__rank {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.agent-fallbacks__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.agent-fallbacks__actions {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-0);
+}
+
+.agent-fallbacks__add {
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.agent-advanced > li {
+  padding: var(--space-2) var(--space-3);
+}
+
+.agent-advanced > li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+/* Checkout files: `source → target` rows with their button at the end, the proposals below and a
+   form to add one by path. Long paths wrap anywhere instead of pushing the button out. */
+.checkout-files__title {
+  margin: 0;
+}
+
+.checkout-files__none {
+  margin: 0;
+}
+
+.checkout-files__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checkout-files__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.checkout-files__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.checkout-files__paths {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.checkout-files__path {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.checkout-files__arrow {
+  display: inline-flex;
+  color: var(--color-text-muted);
+}
+
+.checkout-files__root {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-style: italic;
+}
+
+.checkout-files__note {
+  font-size: var(--text-xs);
+}
+
+.checkout-files__proposals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.checkout-files__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.checkout-files__field {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* The empty target says "repository root" in words, so its placeholder reads as text, not a path
+   (a monospace font spreads Arabic letters apart). */
+.checkout-files__field .input--mono:placeholder-shown:not([dir]) {
+  font-family: var(--font-ui);
+}
+
+/* Files for worker machines: chosen paths with their facts and "Remove", the form to add one by
+   path, the suggestions on demand, and per machine its last check with counts per state. Long
+   paths wrap anywhere instead of pushing the buttons out. */
+.satellite-files__card > * {
+  margin: 0;
+  padding: var(--space-3);
+}
+
+.satellite-files__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.satellite-files__card > .satellite-files__list {
+  padding: 0 var(--space-3);
+}
+
+.satellite-files__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+}
+
+.satellite-files__item + .satellite-files__item {
+  border-block-start: 1px solid var(--color-border);
+}
+
+.satellite-files__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.satellite-files__path {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.satellite-files__skipped > summary {
+  cursor: pointer;
+}
+
+.satellite-files__paths {
+  margin: var(--space-1) 0 0;
+  padding-inline-start: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.satellite-files__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2) var(--space-3);
+}
+
+.satellite-files__field {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.satellite-files__suggest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.satellite-files__suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.satellite-files__subtitle {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.satellite-files__machine {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+}
+
+.satellite-files__machine-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+
+.satellite-files__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+.satellite-files__kept {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.satellite-files__kept > button {
+  margin-inline-start: auto;
+}
+
+.satellite-files__kept > p {
+  flex: 1 1 16rem;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Wake devices: the device list and the scan's offers share one compact row. */
+.wake-list {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-3, 12px) 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.wake-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3, 12px);
+  padding: var(--space-3, 12px) var(--space-4, 16px);
+}
+.wake-row + .wake-row {
+  border-top: 1px solid var(--color-border);
+}
+.wake-row__info {
+  display: grid;
+  gap: var(--space-1, 4px);
+  min-width: 0;
+  flex: 1 1 14em;
+}
+.wake-row__info .settings-status {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.wake-row__name {
+  max-width: 22em;
+}
+.wake-row__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3, 12px);
+}
+.wake-manual {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-3, 12px);
+}
+.wake-manual__field {
+  display: grid;
+  gap: var(--space-1, 4px);
+  flex: 1 1 12em;
+}

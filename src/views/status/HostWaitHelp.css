@@ -1,0 +1,94 @@
+/* Why ready issues wait for a worker machine and the fix in place (#750). */
+.host-wait-help {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.host-wait-help__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.host-wait-help__groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.host-wait-help__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-1) var(--space-2);
+}
+
+.host-wait-help__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-start: var(--space-1);
+}
+
+/* The question beside its "yes": one line, never squeezed below the button. */
+.host-wait-help__ask {
+  min-width: 0;
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+/* Issues waiting for a system nobody connected yet: no problem, so no emphasis. */
+.host-wait-help__calm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  color: var(--color-text-muted);
+}
+
+/* Below what needs the user, set apart as the quieter part. */
+.host-wait-help__actions + .host-wait-help__calm {
+  margin-block-start: var(--space-1);
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--color-border);
+}
+
+.host-wait-help__calm .host-wait-help__text {
+  flex: 1 1 16rem;
+}
+
+.host-wait-help__note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.host-wait-help__note:empty {
+  display: none;
+}
+
+/* A build that does not fit (#1809): why, the figures, then the two ways out. Below other waits
+   it is set apart like the calm part. */
+.host-wait-help__build {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.host-wait-help__head {
+  font-weight: var(--weight-medium);
+}
+
+.host-wait-help__actions + .host-wait-help__build,
+.host-wait-help__text + .host-wait-help__build {
+  margin-block-start: var(--space-1);
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--color-border);
+}

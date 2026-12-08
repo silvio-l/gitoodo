@@ -1,0 +1,37 @@
+[package]
+name = "gitoodo-scoped-folder"
+description = "macOS security-scoped bookmarks, the native rating request and the delegate that reports a click on a notification and the read of the notification permission, the action of the menu bar button for keyboard and accessibility presses, the APFS private size of a file, the power assertion that keeps a worker computer awake: the only unsafe calls of the workspace, kept in one tiny crate."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2.workspace = true
+objc2.workspace = true
+objc2-app-kit.workspace = true
+objc2-foundation.workspace = true
+objc2-store-kit.workspace = true
+objc2-user-notifications = { workspace = true, features = ["UNNotification", "UNNotificationResponse", "UNNotificationSettings"] }
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
+
+# Deliberately not `[lints] workspace = true`: the workspace forbids `unsafe`, but resolving a
+# security-scoped bookmark and starting/stopping the access are `unsafe` in the AppKit bindings,
+# and so are declaring the notification delegate class and the menu bar button's action target.
+# `deny` keeps every other use out; each call carries a reasoned `#[expect]`.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+
+# AppKit controls belong to the main thread: the test runs as its own `main`.
+[[test]]
+name = "press"
+harness = false

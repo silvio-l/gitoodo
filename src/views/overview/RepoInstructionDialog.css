@@ -1,0 +1,40 @@
+.repo-instruction {
+  width: calc(100% - 2 * var(--space-4));
+  max-height: var(--dialog-max-height);
+  inset-block: var(--dialog-inset-block);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.repo-instruction .label-dialog__labels {
+  max-height: 25vh;
+  gap: var(--space-2);
+}
+
+.repo-instruction .label-dialog__label {
+  align-items: baseline;
+}
+
+.repo-instruction input[type="checkbox"] {
+  flex-shrink: 0;
+}
+
+.repo-instruction__restored {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.repo-instruction__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!--
+    Mac App Store build with the data protection keychain (#126): Entitlements.appstore.plist
+    plus the identifiers and the keychain group shared with the direct build. Used only together
+    with tauri.keychain.appstore.conf.json, which embeds the App Store provisioning profile.
+  -->
+  <key>com.apple.security.app-sandbox</key>
+  <true/>
+  <key>com.apple.security.network.client</key>
+  <true/>
+  <!-- Incoming connections only for the phone access (#1687): listens on the local network while
+       a pairing is open or a phone is paired; off by default. -->
+  <key>com.apple.security.network.server</key>
+  <true/>
+  <key>com.apple.security.files.user-selected.read-write</key>
+  <true/>
+  <key>com.apple.security.files.bookmarks.app-scope</key>
+  <true/>
+  <key>com.apple.application-identifier</key>
+  <string>Q7V3X27S2U.de.gitoodo.app</string>
+  <key>com.apple.developer.team-identifier</key>
+  <string>Q7V3X27S2U</string>
+  <key>keychain-access-groups</key>
+  <array>
+    <string>Q7V3X27S2U.de.gitoodo.app</string>
+  </array>
+</dict>
+</plist>

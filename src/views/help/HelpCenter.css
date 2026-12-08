@@ -1,0 +1,360 @@
+/* Help center (user guide): fills narrow windows like the shortcut sheet, a centred card with topic
+   list and article side by side in wider ones. */
+.guide {
+  box-sizing: border-box;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.guide[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.guide::backdrop {
+  background: var(--color-scrim);
+}
+
+/* Below 640px the help covers the whole window, title bar included: on macOS the window buttons sit
+   in the reserved inset (tokens.css), as in the app header, and the bar drags the window. */
+.guide__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-block-size: max(48px, var(--titlebar-height));
+  padding: var(--space-3) var(--space-4);
+  /* Physical: the window buttons stay on the left in right-to-left languages too. */
+  padding-left: max(var(--space-4), var(--titlebar-inset));
+  user-select: none;
+  border-block-end: 1px solid var(--color-border);
+}
+
+.guide__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.guide__close {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: background var(--motion-fast);
+}
+
+.guide__close:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.guide__main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.guide__side {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.guide__search {
+  padding-block: var(--space-3) var(--space-2);
+  padding-inline: var(--space-4);
+}
+
+.guide__input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 30px;
+  padding-inline: var(--space-2);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+.guide__input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.guide__input:focus-visible {
+  border-color: var(--color-accent);
+  outline-offset: 0;
+}
+
+.guide__nav {
+  flex: 1;
+  min-height: 0;
+  padding-block: 0 var(--space-3);
+  padding-inline: var(--space-2);
+  overflow-y: auto;
+}
+
+.guide__topics {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide__topic {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 32px;
+  padding-block: var(--space-1);
+  padding-inline: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  text-align: start;
+  cursor: pointer;
+  transition: background var(--motion-fast);
+}
+
+.guide__topic:hover {
+  background: var(--color-hover);
+}
+
+.guide__topic[aria-current="page"] {
+  background: var(--color-accent-soft);
+  font-weight: var(--weight-semibold);
+}
+
+.guide__empty {
+  margin: var(--space-4) var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.guide__article {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding-block: var(--space-3) var(--space-5);
+  padding-inline: var(--space-4);
+  overflow-y: auto;
+  font-size: var(--text-sm);
+  line-height: 1.55;
+}
+
+/* The card grows with the window (#757); the text keeps a reading measure. */
+.guide__article > * {
+  max-inline-size: var(--measure);
+}
+
+/* Narrow: list or article, never both. */
+.guide[data-pane="list"] .guide__article,
+.guide[data-pane="article"] .guide__side {
+  display: none;
+}
+
+.guide__back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-block-end: var(--space-2);
+  margin-inline-start: calc(-1 * var(--space-1));
+  padding-block: var(--space-1);
+  padding-inline: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.guide__back:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.guide__heading {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  line-height: 1.3;
+}
+
+.guide__heading:focus {
+  outline: none;
+}
+
+.guide__section {
+  margin-block: var(--space-4) var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  scroll-margin-block-start: var(--space-3);
+}
+
+.guide__p {
+  margin-block: 0 var(--space-3);
+}
+
+.guide__steps,
+.guide__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-block: 0 var(--space-3);
+  padding-inline-start: var(--space-5);
+}
+
+.guide__ui {
+  font-weight: var(--weight-semibold);
+}
+
+.guide__term,
+.guide__commands {
+  margin-block: 0 var(--space-3);
+}
+
+.guide__term dd,
+.guide__commands dd {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.guide__term dt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.guide__command {
+  padding-block: var(--space-1);
+  border-block-end: 1px solid var(--color-border);
+}
+
+.guide__command:last-child {
+  border-block-end: 0;
+}
+
+.guide__code {
+  padding-inline: 4px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  unicode-bidi: isolate;
+  direction: ltr;
+}
+
+.guide__label-name {
+  font-weight: var(--weight-semibold);
+}
+
+.guide__arg {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.guide :focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (min-width: 640px) {
+  .guide {
+    /* Centred by the inset and auto margins, not a transform: inside a translated card WebKit
+       reported the frame of the hidden switch input hundreds of points off (#1161, native pass). */
+    inset: 0;
+    margin: auto;
+    width: calc(100% - 48px);
+    height: min(640px, calc(100% - 48px));
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-dialog);
+  }
+
+  /* As a centred card the help no longer reaches the window buttons. */
+  .guide__header {
+    min-block-size: 0;
+    padding-left: var(--space-4);
+  }
+
+  /* Wide: topic list beside the article, both always shown. */
+  .guide[data-pane] .guide__side,
+  .guide[data-pane] .guide__article {
+    display: flex;
+  }
+
+  .guide[data-pane] .guide__article {
+    display: block;
+  }
+
+  .guide__side {
+    flex: 0 0 220px;
+    border-inline-end: 1px solid var(--color-border);
+  }
+
+  .guide__back {
+    display: none;
+  }
+}
+
+/* Large window (#757): the card takes most of the window instead of a fixed 860 x 640 px, the topic
+   list gets room for its longer names, and the article text keeps a reading measure. */
+@media (min-width: 1200px) and (min-height: 760px) {
+  .guide {
+    width: calc(100% - 2 * clamp(48px, 8vw, 240px));
+    height: calc(100% - 2 * clamp(48px, 6vh, 120px));
+  }
+
+  .guide__side {
+    flex-basis: 280px;
+  }
+
+  .guide__article {
+    padding-inline: var(--space-6);
+    font-size: var(--text-md);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guide__close,
+  .guide__topic {
+    transition: none;
+  }
+}
+
+/* Link to the matching web docs page (#745), below the topic. */
+.guide__docs {
+  margin-block-start: var(--space-4);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--color-border);
+}

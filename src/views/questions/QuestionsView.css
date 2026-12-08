@@ -1,0 +1,1233 @@
+.questions-view {
+  --question-row-height: 34px;
+  padding: var(--space-4) var(--space-3) var(--space-3);
+  container: questions / inline-size;
+}
+
+.questions-intro {
+  display: flow-root;
+  margin: 0 var(--space-2) var(--space-3);
+}
+
+.questions-heading {
+  float: inline-start;
+  margin-inline-end: var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  /* The count changes with the filter (#109): keep the digits from jumping. */
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keep the help beside the title when it fits, but give its explanation the full width. */
+
+.questions-subtitle {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.question-group + .question-group {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+/* Estimate the content box from the header and row count; `auto` remembers the real size
+   after rendering. Rows remain in the DOM for focus, search and accessibility. */
+.question-group--defer-offscreen {
+  --question-item-height: var(--question-row-height);
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto
+    calc(
+      1.4 * var(--text-md) + 6px + var(--space-1) + var(--question-row-count) *
+        var(--question-item-height)
+    );
+}
+
+/* Repo name on a teal tray underline: the group sign. */
+.question-group__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 var(--space-2) var(--space-1);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.question-group__name {
+  unicode-bidi: isolate;
+  padding-bottom: 3px;
+  border-bottom: 3px solid var(--color-accent);
+  border-radius: 0 0 3px 3px;
+  /* A long or owner-qualified name may use the header's width; RepoName keeps its end (#1165). */
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.question-group__rows {
+  container-type: inline-size;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Fixed bar slot (28 pt) + fixed gap = fixed title inset; meta on the same line, right. */
+.question-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--question-row-height);
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  text-align: start;
+}
+
+.question-row:focus-visible {
+  outline-offset: -2px;
+}
+
+/* `dir="auto"` isolates each title (#491): an English title in an Arabic list keeps its own
+   direction, so the ellipsis lands at its logical end; it still aligns with the list. */
+.question-row__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  unicode-bidi: isolate;
+  text-align: match-parent;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--weight-medium);
+}
+
+/* A Latin title keeps its own direction but sits at the right edge in a right-to-left window:
+   `match-parent` resolves against the title's own `dir="auto"` in Chromium, and the detail sheet
+   covers the inline end of the list (#478). */
+[dir="rtl"] .question-row__title {
+  text-align: right;
+}
+
+.question-row__meta {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Task (#897): a row without a question block, in its repo after the questions. */
+.question-row__tag {
+  flex: 0 0 auto;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-xs);
+  background: var(--color-surface-2, var(--color-hover));
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+/* Overdue: a quiet outlined tag in the muted text colour. Static, so reduced motion needs no rule. */
+.question-row__overdue {
+  flex: 0 0 auto;
+  padding: 0 var(--space-1, var(--space-1));
+  border: 1px solid var(--color-text-muted);
+  border-radius: var(--radius-xs);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+/* Skeleton: grey, with the shared calm shimmer (.shimmer, #940; a slow fade with reduced motion). */
+.questions-skeleton__heading {
+  width: 58%;
+  height: 14px;
+  margin: 3px var(--space-2) var(--space-4);
+  border-radius: var(--radius-xs);
+  background-color: var(--color-skeleton);
+}
+
+.questions-skeleton__line {
+  display: block;
+  flex: 0 1 auto;
+  height: 10px;
+  border-radius: var(--radius-xs);
+  background-color: var(--color-skeleton);
+}
+
+.questions-skeleton__line--group {
+  width: 72px;
+  margin: var(--space-1) 0;
+}
+
+.questions-skeleton__line--meta {
+  width: 64px;
+  margin-inline-start: auto;
+}
+
+.question-row--skeleton:hover {
+  background: none;
+}
+
+.questions-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-9) var(--space-6) 0;
+  text-align: center;
+}
+
+.questions-notice__title {
+  margin-top: var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.questions-notice__text {
+  max-width: 280px;
+  margin-bottom: var(--space-3);
+  color: var(--color-text-muted);
+}
+
+/* Row plus its quick actions; the item carries hover and selection, so the actions read as part
+   of the row. The row button keeps the remaining width. */
+.question-item {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  border-radius: var(--radius-md);
+}
+
+.question-item:hover {
+  background: var(--color-hover);
+}
+
+.question-item:has(> .question-row--selected) {
+  background: var(--color-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+/* The row button keeps at least 20rem for the title; where the shown actions would leave it
+   less (a mid-width list, a long tag such as "Überfällig"), they wrap to a line of their own at
+   the inline end instead of cutting the title to a few letters (#1162). */
+.question-item > .question-row {
+  flex: 1 1 auto;
+  min-width: min(100%, 20rem);
+}
+
+/* Quick actions of a row (#491): answer first, then open, mark read and snooze, then copy and
+   share. With a pointer they appear beside the row's number and age while the row is hovered,
+   focused or selected (#1069: number and age stay readable): they sit in the flow at the inline
+   end, the title ellipsis shortens in front of them and nothing is covered; the row height never changes while the
+   title keeps 20rem (otherwise, and in a list under 480 px, they take a line of their own). At rest they stay in the
+   accessibility tree and in tab order (visually hidden), so focus reveals them. Without a fine
+   hovering pointer (touch, pen, or a touch screen next to the mouse) they sit on their own line
+   under the row, always visible and never under the row button (#494). */
+.question-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-0);
+  margin-inline-start: auto;
+  padding-inline-end: var(--space-1);
+}
+
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  .question-item:not(:hover, :focus-within) > .question-actions:not([data-selected]) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Escape hides the bar again while the pointer rests on the row (WCAG 1.4.13, #1069). */
+  .question-item[data-actions-dismissed]:not(:focus-within)
+    > .question-actions:not([data-selected]) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.question-actions > .share-actions {
+  opacity: 1;
+}
+
+.question-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+}
+
+.question-action--text {
+  padding: 0 var(--space-2);
+  color: var(--color-accent-text);
+  font-weight: var(--weight-medium);
+}
+
+.question-action:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.question-action__text {
+  white-space: nowrap;
+}
+
+/* A narrow list keeps the row readable: the question is what the row is for, so its title wraps
+   to a second line instead of being cut after a few words (#337); the row grows by that line,
+   short titles keep the single-line height. */
+@container (width < 30rem) {
+  /* Beside the detail sheet the list is only a strip (#1098): tags, number and age move to a line
+     of their own once the title would get narrower than a few words. */
+  .question-row {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-block: var(--space-1);
+  }
+
+  .question-row__title {
+    flex-basis: 0;
+    min-width: min(9em, 100%);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* No room for title and actions on one line (#491): shown actions take a line of their own
+     below the title instead of squeezing it to a few letters, so the main action keeps its word
+     ("Antworten", "Erledigen"). At rest they are out of the flow. */
+  .question-item {
+    flex-wrap: wrap;
+  }
+
+  .question-item > .question-row {
+    flex-basis: 100%;
+  }
+
+  /* Beside the open sheet the strip can be narrower than a full action bar (Answer plus up to
+     six icons, about 260 px): the bar wraps onto a second line inside the row instead of running
+     past its frame (#1161, native pass). */
+  .question-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 100%;
+    margin-inline-start: auto;
+    padding-block-end: var(--space-1);
+  }
+}
+
+/* A strip narrower still (beside the open sheet, #1161): the title takes the line after the bar
+   and the task tag, marks and number move below it, aligned with the title; beside them the
+   title shrank to a letter per line. */
+@container (width < 21.25rem) {
+  .question-row {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .question-row__title {
+    flex-basis: calc(100% - var(--bar-column) - var(--space-3));
+  }
+
+  .question-row__title + * {
+    margin-inline-start: calc(var(--bar-column) + var(--space-3));
+  }
+}
+
+/* Snooze presets in place of the row actions (#491). */
+.question-snooze {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.question-snooze__label {
+  padding-inline-end: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.question-snooze__preset {
+  height: 28px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.question-snooze__preset:hover {
+  background: var(--color-hover);
+  border-color: var(--color-border-strong);
+}
+
+@media (hover: none), (pointer: coarse), (any-pointer: coarse) {
+  .question-group--defer-offscreen {
+    --question-item-height: calc(var(--question-row-height) + 28px + var(--space-1));
+  }
+
+  .question-item {
+    flex-wrap: wrap;
+  }
+
+  .question-actions {
+    position: relative;
+    z-index: 1;
+    justify-content: flex-end;
+    width: 100%;
+    padding-block-end: var(--space-1);
+  }
+}
+
+/* Bundled approvals of foreign contributions (#705): one calm card above the list. */
+.intake-bundle {
+  margin: 0 var(--space-2) var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.intake-bundle__heading {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.intake-bundle__hint {
+  margin: 0 0 var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.intake-bundle__rows {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+}
+
+.intake-item + .intake-item {
+  border-block-start: 1px solid var(--color-hairline);
+}
+
+.intake-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+}
+
+.intake-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.intake-row--focused {
+  background: var(--color-hover);
+}
+
+.intake-row__text {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* The title opens the item, so the contribution can be read before deciding. */
+.intake-row__title {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--weight-medium);
+  text-align: start;
+  unicode-bidi: isolate;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.intake-row__title:hover {
+  text-decoration: underline;
+}
+
+/* Grouping and the answer for everything, above the groups. */
+.intake-bundle__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-2) 0;
+}
+
+.intake-bundle__grouping {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.intake-bundle__grouping-label {
+  margin-inline-end: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.intake-toggle {
+  min-height: 24px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.intake-toggle:hover {
+  background: var(--color-hover);
+}
+
+.intake-toggle[aria-pressed="true"] {
+  border-color: var(--color-pressed-edge);
+  background: var(--color-pressed-bg);
+  font-weight: var(--weight-medium);
+}
+
+/* A group answer waits here with its one undo until it is sent. */
+.intake-bundle__pending {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.intake-bundle__groups {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+}
+
+.intake-group + .intake-group {
+  border-block-start: 1px solid var(--color-hairline);
+}
+
+.intake-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding-block: var(--space-1);
+}
+
+.intake-group__toggle {
+  display: inline-flex;
+  flex: 1 1 14rem;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.intake-group__toggle:hover {
+  background: var(--color-hover);
+}
+
+.intake-group__toggle svg {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+  color: var(--color-text-muted);
+}
+
+[dir="rtl"] .intake-group__toggle[aria-expanded="false"] svg {
+  transform: rotate(180deg);
+}
+
+.intake-group__toggle[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
+.intake-group__name {
+  min-width: 0;
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+  unicode-bidi: isolate;
+}
+
+.intake-group__count {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.intake-group__actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.intake-group .intake-bundle__rows {
+  margin: 0 0 var(--space-2);
+  padding-inline-start: var(--space-4);
+}
+
+/* Confirmation of a group answer: names the count before anything is answered. */
+.intake-confirm {
+  box-sizing: border-box;
+  width: min(440px, calc(100% - 2 * var(--space-4)));
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.intake-confirm::backdrop {
+  background: var(--color-scrim);
+}
+
+.intake-confirm__title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.intake-confirm__scope {
+  margin: 0 0 var(--space-2);
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+  unicode-bidi: isolate;
+}
+
+.intake-confirm__text,
+.intake-confirm__note {
+  margin: 0 0 var(--space-3);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.intake-confirm__note {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.intake-confirm__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+/* The issue a worker was on when it proposed the follow-up (#950). */
+.intake-row__lead {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.intake-row__meta {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* "Trust this author" (#916): one quiet action, shown while the row is pointed at or focused. */
+.intake-row__trust {
+  opacity: 0;
+  transition: opacity var(--motion-fast) ease-out;
+}
+
+.intake-row:hover .intake-row__trust,
+.intake-row:focus-within .intake-row__trust,
+.intake-row--focused .intake-row__trust {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .intake-row__trust {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intake-row__trust {
+    transition: none;
+  }
+}
+
+/* Text-weight action inside a line of text; accent text keeps AA. */
+.intake-link {
+  padding: 0 2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.intake-link:hover {
+  background: var(--color-hover);
+}
+
+/* "Don't ask again for this repository…": quiet beside the group's name, louder on hover. */
+.intake-group__stop {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+}
+
+.intake-group__stop:hover {
+  color: var(--color-accent-text);
+}
+
+/* The heading with the way to the trusted authors and the help on approvals at its end. */
+.intake-bundle__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  margin: 0 0 var(--space-1);
+}
+
+.intake-bundle__head .intake-bundle__heading {
+  margin: 0;
+}
+
+.intake-bundle__links {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.intake-bundle__links .intake-link {
+  min-height: 24px;
+  padding-inline: var(--space-1);
+}
+
+/* A failed post is no alarm: the item simply needs an answer again. */
+.intake-row__failed {
+  color: var(--color-waiting);
+  font-size: var(--text-sm);
+}
+
+.intake-row__choice {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.intake-row__status {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+/* Yes and no look the same on purpose: neither is a default. */
+.intake-answer {
+  min-width: 4.5rem;
+  white-space: nowrap;
+  min-height: 28px;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-window);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.intake-answer:hover {
+  background: var(--color-hover);
+}
+
+/* Repos without the autopilot (#897): behind one quiet note at the end of the list. */
+.questions-others {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.questions-others:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.questions-others__none {
+  margin: 0 var(--space-2) var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.questions-others__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: start;
+  cursor: pointer;
+}
+
+.questions-others__toggle:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.questions-others__toggle svg {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+  transition: transform var(--duration-fast, 120ms) ease;
+}
+
+.questions-others__toggle[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
+/* The stuck issues the resolver takes, opened under their quiet line: the stuck card's look. */
+.stalled-taken__list {
+  margin-top: var(--space-2);
+}
+
+/* No heading above the rows: they start at the card's edge. */
+.stalled-taken__list > .intake-bundle__rows {
+  margin-top: 0;
+}
+
+.questions-others > .question-group {
+  margin-top: var(--space-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .questions-others__toggle svg {
+    transition: none;
+  }
+}
+
+/* Large window (#757): repo groups in columns of at least 520 px instead of rows that stretch
+   title and age 1300 px apart. Not while the question sheet covers the right part: then the list
+   beside it stays one column. */
+@container questions (min-width: 75rem) {
+  :not(:has(> .shell-sheet)) > .shell__panel .questions-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(520px, 1fr));
+    gap: var(--space-4) var(--page-gap);
+    align-items: start;
+  }
+
+  :not(:has(> .shell-sheet)) > .shell__panel .question-group + .question-group {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  :not(:has(> .shell-sheet)) > .shell__panel .questions-others {
+    grid-column: 1 / -1;
+  }
+}
+
+/* "From earlier" behind the heading (#940): quiet, the hover says the time. */
+.questions-earlier {
+  margin-inline-start: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+  white-space: nowrap;
+  cursor: help;
+}
+
+/* More may come while an account has not answered yet (#940). */
+.questions-more {
+  margin-block-start: var(--space-2);
+}
+
+/* Merges a repository setting refuses (#942). */
+.merge-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+}
+
+.merge-block + .merge-block {
+  border-block-start: 1px solid var(--color-hairline);
+}
+
+.merge-block p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.merge-block__place,
+.merge-block__hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* What was checked and found fine, and the forge's own answer (#1880). */
+.merge-block__fine-title {
+  font-size: var(--text-sm);
+}
+
+.merge-block__fine ul {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  list-style: disc;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.merge-block__message {
+  font-size: var(--text-sm);
+}
+
+.merge-block__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block-start: var(--space-1);
+}
+
+/*
+ * What only the user can move on (#919): stalled issues and machine waits. Place and title on
+ * one line, then why and the ways out; the actions wrap below the reason when space runs out.
+ */
+.need-line__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.need-line__head .merge-block__place {
+  flex: none;
+}
+
+/* The place with the resolver's marker and, while a run works on the issue, the turning mark of
+   the sidebar before it; then the head centres its line instead of aligning text baselines. */
+.need-line__place {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.need-line__head:has(.need-line__place > :is(.repo-status, .work-kind)) {
+  align-items: center;
+}
+
+/* The issue title wraps instead of ending in "…" (#1161): a narrow window cut it after a few
+   words, and the tooltip with the full title reaches neither keyboard nor touch. */
+.need-line__title {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.need-line__body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+}
+
+.need-line__body .need-line__why {
+  flex: 1 1 12rem;
+}
+
+.need-line__body .merge-block__actions {
+  margin-block-start: 0;
+  margin-inline-start: auto;
+}
+
+.need-lines__all {
+  margin-block: 0 var(--space-2);
+}
+
+.need-line__why {
+  color: var(--color-text-muted);
+}
+
+.need-line__command {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.need-line__command code {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--color-hover);
+  font-family: var(--font-mono);
+}
+
+/*
+ * The ways out of a stalled issue behind "Solve" (#919): one per line, the recommended one first
+ * and marked, what each does in a quiet line under its button.
+ */
+.need-ways {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--color-hover);
+  list-style: none;
+}
+
+.need-ways__way {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+  row-gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.need-ways__mark {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.need-ways .need-ways__why {
+  flex: 1 0 100%;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* "Zurückgestellt" (#1065): the snoozed questions, quiet like the repos without autopilot. */
+.questions-snoozed__list {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.questions-snoozed__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 34px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+}
+
+.questions-snoozed__row:hover {
+  background: var(--color-hover);
+}
+
+.questions-snoozed__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.questions-snoozed__title,
+.questions-snoozed__meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.questions-snoozed__meta {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.questions-snoozed__wake {
+  flex: none;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.questions-snoozed__wake:hover {
+  background: var(--color-hover);
+}
+
+/* Reminders to reply to an external reporter once the issue is done (#2066). */
+.reply-reminder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+}
+
+.reply-reminder + .reply-reminder {
+  border-block-start: 1px solid var(--color-hairline);
+}
+
+.reply-reminder p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.reply-reminder__title {
+  font-weight: var(--weight-medium);
+}
+
+.reply-reminder__place,
+.reply-reminder__hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.reply-reminder__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block-start: var(--space-1);
+}
+
+/* "Remember?" cards (#2236): a worker's proposal for the memory, one card per run, one decision
+   per entry. Slim: the text, one quiet line of kind, scope and tokens, three actions. */
+.memory-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+}
+
+.memory-card + .memory-card {
+  border-block-start: 1px solid var(--color-hairline);
+}
+
+.memory-card__title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.memory-card p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.memory-card__origin,
+.memory-card__meta,
+.memory-card__label {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.memory-card__entries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.memory-card__entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* The tick box beside the text while several entries wait (#2236). */
+.memory-card__line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.memory-card__line .memory-select {
+  align-self: center;
+}
+
+.memory-card__entry + .memory-card__entry {
+  padding-block-start: var(--space-3);
+  border-block-start: 1px dashed var(--color-hairline);
+}
+
+.memory-card__input {
+  inline-size: 100%;
+  resize: vertical;
+}
+
+.memory-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block-start: var(--space-1);
+}
+
+.memory-cards__done:empty {
+  margin: 0;
+}
+
+.memory-cards__done {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+}

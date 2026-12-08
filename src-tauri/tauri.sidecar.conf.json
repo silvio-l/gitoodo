@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "externalBin": ["binaries/gitoodo"],
+    "macOS": {
+      "files": {
+        "Library/LaunchAgents/de.gitoodo.app.daemon.plist": "macos/LaunchAgents/de.gitoodo.app.daemon.plist",
+        "Library/LaunchAgents/de.gitoodo.app.dispatcher.plist": "macos/LaunchAgents/de.gitoodo.app.dispatcher.plist"
+      }
+    }
+  }
+}

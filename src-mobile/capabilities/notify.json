@@ -1,0 +1,22 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "notify",
+  "description": "New questions as notifications: the page turns them on or off, asks for the permission, reports when it is in the front and how many items wait (the app icon's badge) and opens an item a tapped notification names; haptic feedback on pairing and answers; the chime and tap of a new question while the app is in the front.",
+  "windows": ["main"],
+  "platforms": ["iOS", "android"],
+  "permissions": [
+    "allow-watch-switch",
+    "allow-watch-visible",
+    "allow-app-badge",
+    "allow-take-open",
+    "allow-arrived",
+    "notification:allow-is-permission-granted",
+    "notification:allow-request-permission",
+    "notification:allow-permission-state",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "haptics:allow-impact-feedback",
+    "haptics:allow-notification-feedback",
+    "haptics:allow-selection-feedback"
+  ]
+}

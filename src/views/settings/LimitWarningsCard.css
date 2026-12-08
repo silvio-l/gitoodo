@@ -1,0 +1,50 @@
+/* Usage-limit warning thresholds (#759): label, then the values with their unit and remove
+   button, wrapping on narrow widths. */
+.limit-thresholds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+}
+
+.limit-thresholds__values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.limit-thresholds__value {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.limit-thresholds__input {
+  width: 3.5rem;
+}
+
+.limit-agent {
+  display: grid;
+  gap: var(--space-1);
+  padding-block-start: var(--space-2);
+}
+
+.limit-agent__name {
+  padding-inline: var(--space-3);
+}
+
+.limit-agent__name {
+  font-weight: var(--weight-semibold);
+}
+
+.limit-agent__rows {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

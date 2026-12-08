@@ -1,0 +1,77 @@
+/* The autopilot's release focus (#1442): a quiet select, inline in a release row or as a field. */
+.focus-select {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.focus-select--field {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  color: var(--color-text);
+}
+
+.focus-select__label {
+  flex: none;
+}
+
+.focus-select__input {
+  min-width: 0;
+  max-inline-size: 16rem;
+  min-height: 24px;
+  padding-block: 0;
+  padding-inline: var(--space-2) var(--space-5);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+/* In a release row: text with a caret, a frame only on hover and focus. */
+.focus-select--inline .focus-select__input {
+  border-color: transparent;
+  background-color: transparent;
+  padding-inline-start: var(--space-1);
+  /* As wide as the chosen text, not the longest option. */
+  field-sizing: content;
+}
+
+.focus-select--inline .focus-select__input:hover,
+.focus-select--inline .focus-select__input:focus-visible {
+  border-color: var(--color-field-border);
+  background-color: var(--color-bg);
+}
+
+.focus-select--field .focus-select__input {
+  min-height: 32px;
+  max-inline-size: 100%;
+}
+
+.focus-select__input:focus-visible {
+  outline-offset: 0;
+  border-color: var(--color-accent);
+}
+
+.focus-select__input[aria-busy="true"] {
+  opacity: 0.7;
+}
+
+/* What the choice means right now when that differs from it (closed release, no milestones). */
+.focus-select__note {
+  flex-basis: 100%;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.focus-select[data-attention="true"] .focus-select__note {
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+}

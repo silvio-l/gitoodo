@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The background watch's notification (WatchService.kt); same words as src/i18n/mobile.ts. -->
+<resources>
+    <string name="watch_channel">الاتصال بالحاسوب</string>
+    <string name="watch_channel_hint">يُبقي Gitoodo يعمل في الخلفية لتصلك الأسئلة الجديدة كإشعارات.</string>
+    <string name="watch_title">Gitoodo بانتظار أسئلة جديدة</string>
+    <string name="watch_text">تصلك الأسئلة الجديدة من حاسوبك كإشعارات.</string>
+</resources>

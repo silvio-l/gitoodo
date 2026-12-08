@@ -1,0 +1,340 @@
+/* Worker account (#764): the choice per forge host, the reasons, the guide and the check. */
+
+.worker-hosts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.worker-host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.worker-host__title {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+
+.worker-host__acting {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.worker-host__acting--personal {
+  color: var(--color-text);
+}
+
+.worker-host__note,
+.worker-reasons,
+.worker-guide {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+}
+
+.worker-host__note {
+  color: var(--color-text-muted);
+}
+
+.worker-reasons__title,
+.worker-guide__title {
+  margin: 0 0 var(--space-2);
+  font-weight: var(--weight-semibold);
+}
+
+.worker-reasons__list,
+.worker-guide__steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  color: var(--color-text-muted);
+}
+
+.worker-guide__steps {
+  counter-reset: worker-step;
+  list-style: none;
+  padding-inline-start: 0;
+}
+
+.worker-guide__step {
+  position: relative;
+  counter-increment: worker-step;
+  padding-inline-start: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.worker-guide__step::before {
+  content: counter(worker-step) ".";
+  position: absolute;
+  inset-inline-start: 0;
+  color: var(--color-text-muted);
+}
+
+.worker-guide__step > span {
+  color: var(--color-text);
+}
+
+.worker-guide__step .rights-block {
+  align-self: stretch;
+}
+
+.worker-check {
+  align-self: stretch;
+}
+
+.worker-check__repos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.worker-check__repo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.worker-check__repo-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.worker-check__repo-full {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.worker-check__repo-gap {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.worker-section__hint {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* One-time hint for existing installs (#764, #919): one calm line, its "Not now" at the end. */
+.worker-section__hint-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-2);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+.worker-section__hint-line > span {
+  flex: 0 1 auto;
+  max-width: 72ch;
+}
+
+/* "Not now" in the section's text-link style (`.worker-link`), so it reads as an action. */
+.worker-section__hint-line > .worker-section__hint-dismiss {
+  flex: none;
+  align-self: baseline;
+}
+
+.worker-section__warn {
+  margin: 0;
+  padding-inline-start: calc(var(--bar-column) + var(--space-3));
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+.worker-section__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.worker-section__panel {
+  padding: var(--space-2) var(--space-3) var(--space-3) calc(var(--bar-column) + var(--space-3));
+}
+
+/* Automatic worker account (#764): offer, form, summary and the steps with their state. */
+.worker-create {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+}
+
+.worker-create > .worker-guide__title {
+  margin: 0;
+}
+
+.worker-create__text {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.worker-create__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.worker-create__summary .worker-guide__title {
+  margin: 0 0 var(--space-2);
+}
+
+.worker-create__repos {
+  display: block;
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.worker-create__steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.worker-create__step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.worker-create__step-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.worker-create__step-state {
+  color: var(--color-text-muted);
+}
+
+.worker-create__step[data-state="done"] svg,
+.worker-create__step[data-state="attention"] svg {
+  color: var(--color-check);
+}
+
+.worker-create__step[data-state="failed"] .worker-create__step-state {
+  color: var(--color-danger);
+}
+
+.worker-create__left .worker-guide__title {
+  margin: 0 0 var(--space-2);
+}
+
+/* The step's redesign (#764): the automatic card first, everything else behind a link or a
+   disclosure. */
+.worker-create--card {
+  border: 1px solid var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.worker-create__title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.worker-elevate {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.worker-elevate > legend {
+  padding: 0 var(--space-1);
+  font-weight: var(--weight-semibold);
+}
+
+.worker-elevate__ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+.worker-link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.worker-host__why {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.worker-host__manual {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.worker-more {
+  font-size: var(--text-sm);
+}
+
+.worker-more__summary {
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.worker-more__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding-inline-start: var(--space-3);
+}
+
+.worker-more__text {
+  margin: 0;
+  color: var(--color-text-muted);
+}

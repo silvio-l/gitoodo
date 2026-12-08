@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  MSIX manifest of the direct download (docs/release.md, "Windows: MSIX and setup"); the Microsoft
+  Store build uses AppxManifest.template.xml. Same app and CLI binaries as the per-user setup,
+  installed per user without admin rights, removed cleanly by Windows, updated through the
+  release's .appinstaller file. package.ps1 fills the @PLACEHOLDERS@; the publisher must equal the
+  subject of the signing certificate.
+
+  Differences to the store manifest, all needed by the orchestrator:
+  - File system and registry write virtualization are off (unvirtualizedResources). The app, the
+    `gitoodo` command and the background services (scheduled tasks running the stable CLI copy in
+    %LOCALAPPDATA%\de.gitoodo.app\bin, outside the package) must see the same settings,
+    logs and CLI copy. Virtualized, the app would write them below the package's private folder,
+    where the services never look. Needs Windows 10 2004 (build 19041).
+  - The CLI is a second application with the execution alias `gitoodo.exe` (a console program):
+    Windows puts it on the PATH (%LOCALAPPDATA%\Microsoft\WindowsApps) and removes it on uninstall.
+  Credential Manager is never virtualized; app, command and services share the tokens.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+  xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap5 desktop4 desktop6 rescap">
+
+  <Identity Name="@IDENTITY_NAME@" Publisher="@PUBLISHER@" Version="@VERSION@.0" ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>Gitoodo</DisplayName>
+    <PublisherDisplayName>@PUBLISHER_DISPLAY_NAME@</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
+    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+    <Resource Language="de-de" />
+  </Resources>
+
+  <Applications>
+    <Application Id="Gitoodo" Executable="gitoodo-app.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Gitoodo"
+        Description="Orchestrator for AI coding agents, driven by issues and pull requests."
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <!-- Start at sign-in (Settings > Apps > Startup); the app calls
+             StartupTask.RequestEnableAsync when it runs packaged (src-tauri/src/autostart.rs). -->
+        <uap5:Extension Category="windows.startupTask">
+          <uap5:StartupTask TaskId="GitoodoStartup" Enabled="false" DisplayName="Gitoodo" />
+        </uap5:Extension>
+      </Extensions>
+    </Application>
+    <Application Id="Cli" Executable="gitoodo.exe" EntryPoint="Windows.FullTrustApplication"
+      desktop4:Subsystem="console" desktop4:SupportsMultipleInstances="true">
+      <uap:VisualElements
+        DisplayName="Gitoodo command line"
+        Description="The gitoodo command."
+        BackgroundColor="transparent"
+        AppListEntry="none"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <uap5:Extension Category="windows.appExecutionAlias" Executable="gitoodo.exe"
+          EntryPoint="Windows.FullTrustApplication">
+          <uap5:AppExecutionAlias desktop4:Subsystem="console">
+            <uap5:ExecutionAlias Alias="gitoodo.exe" />
+          </uap5:AppExecutionAlias>
+        </uap5:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <!-- Write virtualization off, see above. -->
+    <rescap:Capability Name="unvirtualizedResources" />
+    <Capability Name="internetClient" />
+    <Capability Name="privateNetworkClientServer" />
+  </Capabilities>
+</Package>

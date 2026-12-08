@@ -1,0 +1,120 @@
+/* The working-copies step (#755) and the background clones in the setup step. */
+.copies__section {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+.copies__section > p {
+  margin: 0;
+}
+
+.copies__folder {
+  gap: var(--space-2);
+}
+
+.copies__folder > svg {
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  color: var(--color-text-muted);
+}
+
+.copies__suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.copies__suggestions > legend {
+  margin-block-end: var(--space-1);
+  padding: 0;
+}
+
+/* What the home scan found or refused, and the offer to search the folders macOS guards (#1114). */
+.copies__home:empty {
+  display: none;
+}
+
+/* Focused by script after "Search these folders too" (no control of its own, no ring). */
+.copies__home:focus-visible {
+  outline: none;
+}
+
+.copies__home > p,
+.copies__guarded > p {
+  margin: 0;
+}
+
+.copies__guarded {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.copies__plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.copies__plan .wizard-label {
+  display: block;
+  margin-block-end: var(--space-1);
+}
+
+/* A found checkout's path shrinks before the repo name does. */
+.copies__path {
+  flex: 0 1 auto;
+  overflow: hidden;
+  min-inline-size: 0;
+  max-inline-size: 55%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: ltr;
+}
+
+.copies__warn {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+/* Background clones: overall meter, then one row per repo with its own bar. */
+.clones {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.clones__row {
+  flex-wrap: wrap;
+}
+
+.clones__row .onboarding__progress {
+  flex: 1 0 100%;
+  block-size: 4px;
+  margin-block-end: var(--space-1);
+}
+
+.clones__state {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.clones__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.clones__actions > p {
+  flex: 1 1 20ch;
+  margin: 0;
+}

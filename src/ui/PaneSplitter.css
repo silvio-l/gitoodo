@@ -1,0 +1,86 @@
+/* Vertical pane divider (#491): the visible hairline is drawn by ::before, centred in a 25px wide
+   transparent grab band. Negative inline margins keep the band at 1px in the layout, so the line
+   stays as calm as a plain border, while the element itself is wide enough as a pointer target
+   (WCAG 2.5.8, #1063): the band reaches 12px into both panes and lies above their rows, and the
+   accessibility frame of the native app is the element's box, not a pseudo-element. The band also
+   lies above an item sheet (z-index 2) that fills the column beside a wide sidebar (#1162), and
+   stays below popovers and menus (z-index 10 and up). */
+.pane-splitter {
+  --pane-splitter-line: var(--color-border);
+  position: relative;
+  z-index: 3;
+  flex: 0 0 auto;
+  align-self: stretch;
+  box-sizing: border-box;
+  width: 25px;
+  margin-inline: -12px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.pane-splitter::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 12px;
+  width: 1px;
+  background: var(--pane-splitter-line);
+  content: "";
+  transition: background-color 120ms ease-out 150ms;
+}
+
+.pane-splitter:hover,
+.pane-splitter[data-dragging],
+.pane-splitter:focus-visible {
+  --pane-splitter-line: var(--color-accent);
+}
+
+.pane-splitter[data-dragging]::before {
+  transition: none;
+}
+
+.pane-splitter:focus-visible {
+  outline: none;
+}
+
+.pane-splitter:focus-visible::before {
+  box-shadow: 0 0 0 1px var(--color-accent);
+  transition: none;
+}
+
+/* While dragging, the cursor and the selection must not change over the panes. */
+:root[data-pane-dragging],
+:root[data-pane-dragging] * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+/* Windows high contrast (#1162): forced colours turn the hairline's background into Canvas and drop
+   the focus shadow, so the divider and its keyboard focus vanish. The line keeps system colours:
+   CanvasText at rest, Highlight on hover, drag and focus, where it also grows to 3px. */
+@media (forced-colors: active) {
+  .pane-splitter {
+    --pane-splitter-line: CanvasText;
+  }
+
+  .pane-splitter:hover,
+  .pane-splitter[data-dragging],
+  .pane-splitter:focus-visible {
+    --pane-splitter-line: Highlight;
+  }
+
+  .pane-splitter::before {
+    forced-color-adjust: none;
+  }
+
+  .pane-splitter:focus-visible::before {
+    inset-inline-start: 11px;
+    width: 3px;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pane-splitter::before {
+    transition: none;
+  }
+}

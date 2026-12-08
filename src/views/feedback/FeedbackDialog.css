@@ -1,0 +1,429 @@
+/* Feedback dialog (#205): fills the narrow tray popover as its own view, a sheet in wider windows. */
+.feedback {
+  box-sizing: border-box;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.feedback::backdrop {
+  background: var(--color-scrim);
+}
+
+.feedback__form {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* Below 560px the sheet covers the whole window, title bar included (#337): on macOS the window buttons
+   sit in the reserved inset (tokens.css), as in the app header, and the bar drags the window. */
+.feedback__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-block-size: max(48px, var(--titlebar-height));
+  padding: var(--space-3) var(--space-4);
+  padding-left: max(var(--space-4), var(--titlebar-inset));
+  user-select: none;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.feedback__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.feedback__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: background var(--motion-fast);
+}
+
+.feedback__close:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.feedback__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  overflow-y: auto;
+}
+
+.feedback__private {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.feedback__private > svg {
+  flex: none;
+  margin-top: var(--space-0);
+  color: var(--color-accent);
+}
+
+/* What a kept text offers (Send again, Copy text), last in the form: scrolled to after a failed send. */
+.feedback__outcome {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.feedback__link {
+  /* As a flex item (Copy text) only as wide as its label, so the focus ring hugs the text. */
+  align-self: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.feedback__label {
+  display: block;
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.feedback__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.feedback__chip {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition:
+    background var(--motion-fast),
+    border-color var(--motion-fast);
+}
+
+.feedback__chip:hover {
+  background: var(--color-hover);
+}
+
+.feedback__chip[aria-pressed="true"] {
+  border-color: var(--color-primary-bg);
+  background: var(--color-primary-bg);
+  color: var(--color-on-primary);
+}
+
+.input.feedback__text {
+  min-height: 120px;
+}
+
+.feedback__hint {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+/* Screenshots (#207): the add button and drop hint in a dashed area, then the previews. */
+.feedback__shots-hint {
+  margin: 0;
+}
+
+.feedback__drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  border: 1px dashed var(--color-field-border);
+  border-radius: var(--radius-md);
+  transition:
+    background var(--motion-fast),
+    border-color var(--motion-fast);
+}
+
+.feedback__drop[data-dragging="true"] {
+  border-style: solid;
+  border-color: var(--color-accent);
+  background: var(--color-surface);
+}
+
+.feedback__drop > .feedback__hint {
+  flex: 1 1 160px;
+  min-width: 0;
+  margin: 0;
+}
+
+.feedback__shots-add {
+  flex: none;
+  gap: var(--space-1);
+}
+
+.feedback__shots-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feedback__shot {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.feedback__shot-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Mark up (#1857) sits beside remove, in the same round shape. */
+.feedback__shot-mark,
+.feedback__shot-remove {
+  position: absolute;
+  top: var(--space-1);
+  inset-inline-end: var(--space-1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-bg);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.feedback__shot-mark {
+  inset-inline-end: calc(2 * var(--space-1) + 24px);
+}
+
+.feedback__shot-mark:hover,
+.feedback__shot-remove:hover {
+  background: var(--color-hover);
+}
+
+.feedback__shot-mark:disabled,
+.feedback__shot-remove:disabled {
+  display: none;
+}
+
+/* Opt-in blocks (#213): technical details and reply contact below the text. */
+.feedback__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.feedback__group > .feedback__label {
+  margin-bottom: 0;
+  padding: 0;
+}
+
+.feedback__choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.feedback__choice input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: var(--space-0) 0 0;
+  accent-color: var(--color-accent);
+}
+
+.feedback__choice-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: var(--text-sm);
+  cursor: default;
+}
+
+.feedback__choice-text .feedback__hint {
+  margin-top: var(--space-0);
+}
+
+.feedback__preview {
+  margin-block: 0;
+  margin-inline: calc(16px + var(--space-2)) 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.feedback__preview[data-active="true"] {
+  border-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.feedback__preview--scroll {
+  max-height: calc(var(--text-xs) * 1.5 * 6 + 2 * var(--space-2));
+  overflow-y: auto;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.feedback__email {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-inline-start: calc(16px + var(--space-2));
+}
+
+.feedback__sublabel {
+  font-size: var(--text-sm);
+}
+
+.feedback__input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-md);
+}
+
+.feedback__input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.feedback__input:focus-visible {
+  border-color: var(--color-accent);
+  outline-offset: 0;
+}
+
+/* Invalid in ink, as everywhere in the app (no alarm red). */
+.feedback__input[aria-invalid="true"] {
+  border-color: var(--color-text);
+  box-shadow: inset 0 0 0 1px var(--color-text);
+}
+
+.feedback__invalid {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.feedback__footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.feedback__status {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.feedback__status:empty {
+  display: none;
+}
+
+.feedback__send {
+  width: 100%;
+  justify-content: center;
+}
+
+.feedback :focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (min-width: 560px) {
+  .feedback {
+    /* Centred by the inset and auto margins, not a transform: inside a translated card WebKit
+       reported the frame of the hidden switch input hundreds of points off (#1161, native pass). */
+    inset: 0;
+    margin: auto;
+    width: min(480px, calc(100% - 48px));
+    /* Clear of the title bar (#337): at 480 px a 24 px margin put the window buttons on the card. */
+    --feedback-max-height: calc(100vh - 2 * max(24px, var(--titlebar-height)));
+
+    height: fit-content;
+    max-height: var(--feedback-max-height);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-dialog);
+  }
+
+  /* As a centred card the sheet no longer reaches the window buttons. */
+  .feedback__header {
+    min-block-size: 0;
+    padding-left: var(--space-4);
+  }
+
+  /* The form is the card's only content and scrolls its body itself: as tall as the card at most
+     (less its two 1px borders), or the card scrolls too and hides the footer with "Send" (#206). */
+  .feedback__form {
+    max-height: calc(var(--feedback-max-height) - 2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feedback__chip,
+  .feedback__close,
+  .feedback__drop {
+    transition: none;
+  }
+}

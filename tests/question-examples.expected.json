@@ -1,0 +1,433 @@
+[
+  [
+    {
+      "version": 2,
+      "id": "db-choice",
+      "kind": "worker",
+      "origin": "strict",
+      "mention": "silvio",
+      "addressee": "Silvio",
+      "context": ["The sync job needs a store for seen notification ids."],
+      "deadline": "2026-11-20",
+      "questions": [
+        {
+          "number": 1,
+          "kind": "single",
+          "text": "Which store should hold the seen ids?",
+          "recommended": ["b"],
+          "options": [
+            {
+              "key": "a",
+              "label": "SQLite",
+              "consequence": "one more dependency, but queryable"
+            },
+            {
+              "key": "b",
+              "label": "JSON file",
+              "consequence": "simple, enough for a few thousand ids"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "version": 2,
+      "id": "release-1",
+      "kind": "worker",
+      "origin": "strict",
+      "mention": "silvio",
+      "addressee": "Silvio",
+      "context": ["Release 0.2.0 is ready on dev."],
+      "questions": [
+        {
+          "number": 1,
+          "kind": "yesno",
+          "text": "Release now?",
+          "recommended": ["yes"]
+        },
+        {
+          "number": 2,
+          "kind": "single",
+          "text": "Which channel?",
+          "recommended": ["a"],
+          "options": [
+            {
+              "key": "a",
+              "label": "Staging only",
+              "consequence": "safe"
+            },
+            {
+              "key": "b",
+              "label": "Staging and production",
+              "consequence": "needs your approval"
+            },
+            {
+              "key": "c",
+              "label": "Hold back"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "version": 2,
+      "id": "platforms",
+      "kind": "worker",
+      "origin": "strict",
+      "mention": "maik",
+      "addressee": "Maik",
+      "context": [],
+      "questions": [
+        {
+          "number": 1,
+          "kind": "multiple",
+          "text": "Which platforms should the first beta support?",
+          "recommended": ["a", "b"],
+          "options": [
+            {
+              "key": "a",
+              "label": "macOS"
+            },
+            {
+              "key": "b",
+              "label": "Windows"
+            },
+            {
+              "key": "c",
+              "label": "Linux",
+              "consequence": "not planned"
+            }
+          ]
+        },
+        {
+          "number": 2,
+          "kind": "text",
+          "text": "What should the beta be called?",
+          "recommended": []
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "version": 2,
+      "id": "naming",
+      "kind": "worker",
+      "origin": "tolerant",
+      "mention": "silvio",
+      "addressee": "Silvio",
+      "context": ["Which name do we ship?"],
+      "deadline": "2026-11-30",
+      "questions": [
+        {
+          "number": 1,
+          "kind": "single",
+          "text": "Name for the app?",
+          "recommended": ["a"],
+          "options": [
+            {
+              "key": "a",
+              "label": "Gitoodo",
+              "consequence": "short"
+            },
+            {
+              "key": "b",
+              "label": "Git-to-do"
+            }
+          ]
+        },
+        {
+          "number": 2,
+          "kind": "yesno",
+          "text": "Ship it?",
+          "recommended": []
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "version": 2,
+      "id": "u-a3386c0200083dba",
+      "kind": "worker",
+      "origin": "unmarked",
+      "context": [],
+      "questions": [
+        {
+          "number": 1,
+          "kind": "single",
+          "text": "Wie soll der Nachweis erbracht werden?",
+          "recommended": ["c"],
+          "options": [
+            {
+              "key": "a",
+              "label": "Ich teste selbst in der echten App"
+            },
+            {
+              "key": "b",
+              "label": "Ich lasse es per Skript pruefen"
+            },
+            {
+              "key": "c",
+              "label": "Der Punkt wird gestrichen"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "version": 2,
+      "id": "u-cde16f0747e65d80",
+      "kind": "worker",
+      "origin": "unmarked",
+      "context": [],
+      "questions": [
+        {
+          "number": 1,
+          "kind": "single",
+          "text": "Welche DB?",
+          "recommended": ["b"],
+          "options": [
+            {
+              "key": "a",
+              "label": "SQLite"
+            },
+            {
+              "key": "b",
+              "label": "JSON"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "version": 2,
+      "id": "u-cde16f0747e65d80",
+      "kind": "worker",
+      "origin": "unmarked",
+      "context": [],
+      "questions": [
+        {
+          "number": 1,
+          "kind": "single",
+          "text": "Welche DB?",
+          "recommended": ["b"],
+          "options": [
+            {
+              "key": "a",
+              "label": "SQLite"
+            },
+            {
+              "key": "b",
+              "label": "JSON"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "version": 2,
+      "id": "u-cde16f0747e65d80",
+      "kind": "worker",
+      "origin": "unmarked",
+      "context": [],
+      "questions": [
+        {
+          "number": 1,
+          "kind": "single",
+          "text": "Welche DB?",
+          "recommended": ["b"],
+          "options": [
+            {
+              "key": "a",
+              "label": "SQLite"
+            },
+            {
+              "key": "b",
+              "label": "JSON"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "version": 2,
+      "id": "u-17eaa0f7cb95ccf0",
+      "kind": "worker",
+      "origin": "unmarked",
+      "context": [],
+      "questions": [
+        {
+          "number": 1,
+          "kind": "yesno",
+          "text": "Release jetzt?",
+          "recommended": ["yes"]
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "version": 2,
+      "id": "u-af0fe0534bc45e5f",
+      "kind": "worker",
+      "origin": "unmarked",
+      "context": [],
+      "questions": [
+        {
+          "number": 1,
+          "kind": "yesno",
+          "text": "Release now?",
+          "recommended": ["yes"]
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "version": 2,
+      "id": "u-7cdeed6bd00f053a",
+      "kind": "worker",
+      "origin": "unmarked",
+      "context": [],
+      "questions": [
+        {
+          "number": 1,
+          "kind": "multiple",
+          "text": "Welche Plattformen?",
+          "recommended": ["a", "b"],
+          "options": [
+            {
+              "key": "a",
+              "label": "Mac"
+            },
+            {
+              "key": "b",
+              "label": "Win"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "version": 2,
+      "id": "u-afb6ecfff2681b5b",
+      "kind": "worker",
+      "origin": "unmarked",
+      "context": [],
+      "questions": [
+        {
+          "number": 1,
+          "kind": "text",
+          "text": "Name?",
+          "recommended": []
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "version": 2,
+      "id": "u-36e9c07111d77b03",
+      "kind": "worker",
+      "origin": "unmarked",
+      "context": [],
+      "questions": [
+        {
+          "number": 1,
+          "kind": "single",
+          "text": "Wohin soll der Build gehen?",
+          "recommended": ["c"],
+          "options": [
+            {
+              "key": "a",
+              "label": "Staging",
+              "consequence": "nur intern"
+            },
+            {
+              "key": "b",
+              "label": "Produktion",
+              "consequence": "braucht deine Freigabe und ein Zeitfenster"
+            },
+            {
+              "key": "c",
+              "label": "Nirgends"
+            }
+          ]
+        },
+        {
+          "number": 2,
+          "kind": "yesno",
+          "text": "Auch Windows bauen?",
+          "recommended": []
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "version": 2,
+      "id": "u-c12ccce97fc6026d",
+      "kind": "worker",
+      "origin": "unmarked",
+      "context": [],
+      "questions": [
+        {
+          "number": 1,
+          "kind": "single",
+          "text": "Which database should hold the cache?",
+          "recommended": ["b"],
+          "options": [
+            {
+              "key": "a",
+              "label": "SQLite",
+              "consequence": "queryable"
+            },
+            {
+              "key": "b",
+              "label": "JSON file",
+              "consequence": "simple"
+            }
+          ]
+        },
+        {
+          "number": 2,
+          "kind": "yesno",
+          "text": "Should the old endpoint stay?",
+          "recommended": ["no"]
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "version": 2,
+      "id": "u-39db660c42f0676d",
+      "kind": "worker",
+      "origin": "unmarked",
+      "context": [],
+      "questions": [
+        {
+          "number": 1,
+          "kind": "text",
+          "text": "Wie soll das Release heißen?",
+          "recommended": []
+        }
+      ]
+    }
+  ]
+]

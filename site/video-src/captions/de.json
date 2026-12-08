@@ -1,0 +1,42 @@
+{
+  "lang": "de",
+  "dir": "ltr",
+  "note": "Demo-Daten",
+  "poster": {
+    "headline": "Vom Vorhaben zum gemergten Pull Request.",
+    "sub": "So läuft ein Issue durch Gitoodo."
+  },
+  "scenes": {
+    "chat": {
+      "kicker": "1 · Vorhaben",
+      "headline": "Im Orchestrator-Chat besprichst du, was entstehen soll.",
+      "sub": "Gitoodo schlägt die Issues vor. Angelegt werden sie erst, wenn du auf „Übernehmen“ klickst."
+    },
+    "ready": {
+      "kicker": "2 · Bereit",
+      "headline": "Ist ein Issue geklärt, steht es auf „Bereit“.",
+      "sub": "„Alle Repos“ zeigt für jedes Issue den Stand und den Grund."
+    },
+    "work": {
+      "kicker": "3 · Umsetzung",
+      "headline": "Für jedes bereite Issue startet ein Agent.",
+      "sub": "Von „In Arbeit“ bis „Im Review“ siehst du jeden Schritt."
+    },
+    "question": {
+      "kicker": "4 · Rückfrage",
+      "headline": "Fehlt eine Entscheidung, fragt der Agent dich.",
+      "sub": "Die Empfehlung ist schon markiert."
+    },
+    "answer": {
+      "kicker": "4 · Rückfrage",
+      "headline": "Ein Klick, und der Agent arbeitet weiter.",
+      "sub": "Deine Antwort landet als Kommentar im Issue."
+    },
+    "overview": {
+      "kicker": "5 · Überblick",
+      "headline": "Der Überblick zeigt deine Woche in Zahlen.",
+      "sub": "Merges, Antworten, Auslastung. Was auf dich wartet, steht unter „Fragen an mich“."
+    }
+  },
+  "end": "Kostenlos · Open Source · macOS und Windows"
+}

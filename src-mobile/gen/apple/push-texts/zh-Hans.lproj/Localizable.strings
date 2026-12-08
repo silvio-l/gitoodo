@@ -1,0 +1,5 @@
+/* Generated from src/i18n/mobile.ts by src/i18n/mobilePermissions.test.ts. */
+GITOODO_PUSH_TITLE = "Gitoodo";
+GITOODO_PUSH_QUESTION = "新问题";
+GITOODO_PUSH_APPROVAL = "新审批";
+GITOODO_PUSH_MANY = "%ld 个新问题";

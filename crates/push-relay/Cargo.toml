@@ -1,0 +1,34 @@
+[package]
+name = "gitoodo-push-relay"
+description = "Push relay of Gitoodo (#1897): takes push requests of the desktop app and hands them to Apple's and Google's push services, so the distributed app holds no push keys. Sees push tokens and ciphertext only."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "gitoodo-push-relay"
+path = "src/main.rs"
+
+[dependencies]
+base64.workspace = true
+reqwest.workspace = true
+# HMAC of the grants, ES256 (APNs provider token) and RS256 (FCM service account) signatures.
+ring.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["net", "io-util", "signal"] }
+
+[dev-dependencies]
+# `examples/phone_trial.rs`: the desktop's phone access with a typed list.
+async-trait.workspace = true
+aws-lc-rs.workspace = true
+gitoodo-core.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util", "macros", "rt-multi-thread", "io-std"] }
+wiremock.workspace = true

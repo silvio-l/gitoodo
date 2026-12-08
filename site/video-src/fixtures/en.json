@@ -1,0 +1,9 @@
+{
+  "chat": {
+    "user": "The mobile app should work offline: show the last state without a network and send changes later.",
+    "reply": "Good plan. I would split it into three issues:\n\n1. Keep the last state on the device\n2. Queue changes made offline\n3. Send the queue once the network is back\n\n2 and 3 depend on 1. Here is the first one. It is only created when you click Apply.",
+    "issueTitle": "Keep the last state on the device",
+    "issueBody": "Store the last synced state locally so the app opens without a network.\n\nPart of the offline mode. Blocks the queue and the sync."
+  },
+  "strings": {}
+}

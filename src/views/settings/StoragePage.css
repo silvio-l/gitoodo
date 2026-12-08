@@ -1,0 +1,358 @@
+/* Settings › Storage (#971): an agent row holds its figures and, below, the last cleanup. */
+.storage-agent {
+  align-items: center;
+}
+
+.storage-agent:hover {
+  background: none;
+}
+
+.storage-agent__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.storage-agent__text > .list-row__text {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: var(--space-3);
+}
+
+.storage-agent__text > .list-row__text > .list-row__value {
+  text-align: end;
+}
+
+/* The disk (#970): the warning while it runs low, then one bar of what fills it and its parts. */
+.storage-warning {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border-inline-start: 3px solid var(--color-signal-stale);
+  background: var(--color-surface);
+}
+
+.storage-warning[data-level="critical"] {
+  border-inline-start-color: var(--color-danger);
+}
+
+.storage-warning__title {
+  font-weight: var(--weight-semibold);
+}
+
+.storage-warning__text {
+  color: var(--color-text-muted);
+}
+
+.storage-warning .wizard-actions {
+  margin-top: var(--space-1);
+}
+
+/* The marks of the bar (#1809): the hatching of the space kept free for the user, and the
+   colour of a build that does not fit. */
+.storage-bar,
+.storage-swatch {
+  --storage-hatch: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-text-muted) 55%, transparent) 0 1.5px,
+    transparent 1.5px 4.5px
+  );
+  --storage-need: var(--color-danger);
+}
+
+.storage-bar {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  margin-bottom: var(--space-3);
+  overflow: hidden;
+  border-radius: 7px;
+}
+
+.storage-bar__part {
+  flex-basis: 0;
+  min-width: 3px;
+}
+
+.storage-swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+/* Every part has one fill, the same in the bar and in its row's swatch. The free space is an
+   open track: only its outline, so it never reads as one more used part. */
+:is(.storage-bar__part, .storage-swatch)[data-part="free"],
+.storage-swatch[data-part="room"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
+}
+
+.storage-bar__part[data-part="free"] {
+  flex-shrink: 0;
+  border-start-end-radius: 7px;
+  border-end-end-radius: 7px;
+}
+
+/* What stays free for the user: hatched to the end of the disk, behind a firm line. */
+.storage-bar__reserve {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  border-inline-start: 2px solid var(--color-text);
+  background: var(--storage-hatch);
+}
+
+.storage-swatch[data-part="reserve"] {
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
+  background: var(--storage-hatch);
+}
+
+/* The build a waiting worker needs, laid from the end of the used space: where its frame
+   crosses the line into the hatching, the space is missing. */
+.storage-bar__need {
+  position: absolute;
+  inset-block: 0;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--storage-need);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--storage-need) 16%, transparent);
+}
+
+.storage-swatch[data-part="need"] {
+  box-sizing: border-box;
+  border: 1.5px dashed var(--storage-need);
+  background: color-mix(in srgb, var(--storage-need) 16%, transparent);
+}
+
+/* A row of the free space with its mark in front of the label. */
+.storage-sub__label--mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.storage-sub__note--short {
+  color: var(--color-text);
+  /* Under the label text, past its swatch. */
+  padding-inline-start: calc(10px + var(--space-2));
+}
+
+.storage-result {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+:is(.storage-bar__part, .storage-swatch)[data-part="worktrees"] {
+  background: var(--color-icon-repo);
+}
+
+:is(.storage-bar__part, .storage-swatch)[data-part="build"] {
+  background: var(--color-signal-stale);
+}
+
+:is(.storage-bar__part, .storage-swatch)[data-part="agents"] {
+  background: var(--color-icon-group);
+}
+
+:is(.storage-bar__part, .storage-swatch)[data-part="own"] {
+  background: var(--color-waiting);
+}
+
+:is(.storage-bar__part, .storage-swatch)[data-part="repos"] {
+  background: var(--color-kind-triage);
+}
+
+:is(.storage-bar__part, .storage-swatch)[data-part="other"] {
+  background: var(--color-text-muted);
+}
+
+/* The working copies holding build output (#970): who uses each, and its largest folders. */
+.storage-copies__title {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: inherit;
+  font-weight: var(--weight-semibold);
+}
+
+/* What "other programs" are made of: quiet rows below their row, label left, size right. */
+.storage-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--space-1);
+  padding-inline-start: var(--space-3);
+  border-inline-start: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.storage-sub__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One part: label and size on its first line, what the cleanup did there below the label. A grid
+   keeps each size on its own label's line, whatever the notes in between. */
+.storage-sub__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-3);
+  align-items: baseline;
+}
+
+/* What the cleanup did in a part: one quiet line below it. */
+.storage-sub__note {
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.storage-sub__item > .storage-sub__note {
+  grid-column: 1 / -1;
+}
+
+.storage-sub__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.storage-sub__value {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+/* The disk runs low but the automatic cleanup copes: a calm line, no warning. */
+.storage-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+  color: var(--color-text-muted);
+}
+
+.storage-note__title {
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+}
+
+/* The automatic cleanup: one line, then what it does. */
+.storage-auto {
+  margin-bottom: var(--space-1);
+}
+
+/* A suggestion: kind and size, the folder below (a long path ends in an ellipsis; the full one is in its tooltip). */
+/* The same for a working copy's largest folders. */
+.storage-copies__folders,
+.storage-suggestion__path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Keep the target of a suggested removal readable even in a narrow settings pane. */
+.storage-suggestion .storage-suggestion__path {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.storage-suggestion__actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+}
+
+/* The part with its named parts below: the swatch stays with the label. */
+.storage-agent:has(> .storage-agent__text > .storage-sub) {
+  align-items: flex-start;
+}
+
+.storage-agent:has(> .storage-agent__text > .storage-sub) > .storage-swatch {
+  margin-top: 0.35em;
+}
+
+.storage-confirm__text {
+  overflow-wrap: anywhere;
+}
+
+/* The recommendation beside a suggestion's name: a quiet word, coloured by what it means. */
+.storage-advice {
+  margin-inline-start: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.storage-advice--safe,
+.storage-advice--likely {
+  color: var(--color-success);
+}
+
+.storage-advice--build_only,
+.storage-advice--check {
+  color: var(--color-waiting);
+}
+
+/* A worktree's pull request in its facts line (#1543): a link that reads as part of the line. */
+.storage-pr-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.storage-pr-link:hover {
+  color: var(--color-text);
+}
+
+/* Age bands of agent history: one checkbox per band. */
+.storage-bands {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+.storage-band {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.storage-suggestion .wizard-actions {
+  margin-top: var(--space-2);
+}
+
+.storage-confirm__list {
+  margin: 0 0 var(--space-3);
+  padding-inline-start: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+/* "Für dich frei halten" (#1809): room for the word "Automatisch" in the empty field. */
+.input.leitstand-days__input--word {
+  width: 8.5rem;
+}
+
+/* Its status line under the field, across the row. */
+.storage-keep-free {
+  margin: var(--space-2) 0 0;
+}
+
+.storage-keep-free[data-state="held"] {
+  color: var(--color-text);
+}

@@ -1,0 +1,59 @@
+/* Who the agents' questions go to (#1511): one calm line, an input on demand. */
+.ask-to {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.ask-to__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.ask-to__label {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.ask-to__login {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: var(--weight-medium);
+}
+
+.ask-to__own {
+  color: var(--color-text-muted);
+}
+
+.ask-to__change {
+  margin-inline-start: auto;
+}
+
+.ask-to__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.ask-to__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ask-to__input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.ask-to__reset {
+  align-self: flex-start;
+}

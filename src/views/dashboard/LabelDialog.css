@@ -1,0 +1,106 @@
+/* Status and label dialog: a small sheet; the dialog itself is the confirmation. */
+.label-dialog {
+  box-sizing: border-box;
+  width: min(440px, calc(100% - 2 * var(--space-4)));
+  max-height: var(--dialog-max-height);
+  inset-block: var(--dialog-inset-block);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.label-dialog::backdrop {
+  background: var(--color-scrim);
+}
+
+.label-dialog__title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.label-dialog__text,
+.label-dialog__hint {
+  margin: 0 0 var(--space-3);
+  line-height: 1.45;
+}
+
+.label-dialog__hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.label-dialog__run {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.label-dialog__run select {
+  flex: 1;
+  min-width: 0;
+}
+
+.label-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+/* Label picker of the status and label dialog (#201). */
+.label-dialog__labels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 40vh;
+  overflow-y: auto;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+}
+
+.label-dialog__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.label-dialog__swatch {
+  flex: none;
+  width: 0.75em;
+  height: 0.75em;
+  border-radius: 50%;
+}
+
+/* New issue form (#569): stacked fields in the same sheet. */
+.label-dialog__field {
+  display: block;
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.label-dialog__field ~ .input {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: var(--space-3);
+}
+
+.label-dialog__body {
+  min-height: 6em;
+  resize: vertical;
+  font: inherit;
+}
+
+.label-dialog__check {
+  margin-bottom: var(--space-1);
+}
+
+.label-dialog__hint--error {
+  color: var(--color-danger);
+}

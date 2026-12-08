@@ -1,0 +1,144 @@
+/* The in-place load line (#1421): one line of text over a slim bar, in the list's own place. */
+.load-line {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  padding-block: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.load-line__text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.load-line__what {
+  color: var(--color-text);
+}
+
+.load-line__count {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.load-line__track {
+  position: relative;
+  block-size: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-border);
+}
+
+.load-line__fill {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--color-accent);
+  transition: inline-size 240ms ease-out;
+}
+
+/* The status bar: text and a short bar on one line. */
+.load-line--inline {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: 0;
+  font-size: inherit;
+}
+
+.load-line--inline .load-line__text {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.load-line--inline .load-line__what {
+  color: inherit;
+}
+
+.load-line--inline .load-line__track {
+  flex: none;
+  inline-size: 72px;
+  block-size: 3px;
+}
+
+/* A known count: a soft light runs over the filled part, so the bar visibly works. */
+.load-line__fill:not([data-indeterminate="true"]) {
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--color-on-accent) 40%, transparent) 50%,
+    transparent 100%
+  );
+  background-repeat: no-repeat;
+  background-size: 40% 100%;
+  animation: load-line-sheen 1.6s ease-in-out infinite;
+}
+
+@keyframes load-line-sheen {
+  from {
+    background-position: -60% 0;
+  }
+  to {
+    background-position: 160% 0;
+  }
+}
+
+/* Total not known yet: a calm band runs from start to end (mirrored in right-to-left). */
+.load-line__fill[data-indeterminate="true"] {
+  /* Fainter than a fill: a running band never reads as progress. */
+  opacity: 0.55;
+  inline-size: 30%;
+  animation: load-line-run 1.8s ease-in-out infinite;
+}
+
+@keyframes load-line-run {
+  from {
+    margin-inline-start: -30%;
+  }
+  to {
+    margin-inline-start: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .load-line__fill,
+  .load-line__fill:not([data-indeterminate="true"]) {
+    transition: none;
+    animation: none;
+    background-image: none;
+  }
+
+  /* No running band: a short block breathes calmly in the middle, without moving across. A
+   * full-width band would read as a full bar. */
+  .load-line__fill[data-indeterminate="true"] {
+    inline-size: 30%;
+    margin-inline-start: 35%;
+    animation: load-line-pulse 2.4s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes load-line-pulse {
+  from {
+    opacity: 0.2;
+  }
+  to {
+    opacity: 0.55;
+  }
+}
+
+/* The app setting "Reduce motion" (#1387, theme.ts): no sheen, the unknown total as a still
+   block in the middle. */
+:root[data-motion="reduce"] .load-line__fill {
+  background-image: none;
+}
+
+:root[data-motion="reduce"] .load-line__fill[data-indeterminate="true"] {
+  margin-inline-start: 35%;
+}

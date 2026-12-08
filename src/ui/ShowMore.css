@@ -1,0 +1,16 @@
+/* A text-weight toggle under a list: muted until hovered, never louder than the rows above. */
+.show-more {
+  align-self: flex-start;
+  justify-self: start;
+  min-height: 28px;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.show-more:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}

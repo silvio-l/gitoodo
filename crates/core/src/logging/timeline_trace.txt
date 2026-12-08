@@ -1,0 +1,33 @@
+trace r-7k2m9q4xzt  issue acc-1/o/r#42  runs r-7k2m9q4xzt  from 2026-11-16T10:00:00.000Z
+time                +  process           run           event / step            result        took  detail
+10:00:00.000    +0 ms  classifier        -             classifier.ready                            cid=c-ready01
+10:00:05.000   +5.0 s  dispatcher        r-7k2m9q4xzt  run.start                                   cid=c-ready01  host=mini
+10:00:05.000   +5.0 s  dispatcher        r-7k2m9q4xzt  queue.wait              ok           5.0 s  since=2026-11-16T10:00:00.000Z
+10:00:05.001   +5.0 s  dispatcher        r-7k2m9q4xzt  host.select             ok            3 ms  host=mini
+10:00:05.010   +5.0 s  dispatcher        r-7k2m9q4xzt  worker.spawn …                              host=mini
+10:00:05.100   +5.1 s  satellite@mini    r-7k2m9q4xzt  worktree.create         ok          900 ms
+10:00:05.150   +5.2 s  satellite@mini    r-7k2m9q4xzt  worker.spawn            ok           50 ms
+10:00:06.210   +6.2 s  dispatcher        r-7k2m9q4xzt  worker.spawn            ok           1.2 s  host=mini
+10:00:06.210   +6.2 s  dispatcher        r-7k2m9q4xzt  worker.run …                                host=mini
+10:04:50.000   +4m50s  dispatcher        r-7k2m9q4xzt  pr.open                 ok           3.2 s  host=mini
+10:05:06.210   +5m06s  dispatcher        r-7k2m9q4xzt  worker.run              ok           5m00s  host=mini  code=0
+10:05:06.210   +5m06s  satellite@mini    r-7k2m9q4xzt  satellite.worker_exit                       code=0
+10:05:07.000   +5m07s  dispatcher        r-7k2m9q4xzt  checks.wait …
+10:06:07.000   +6m07s  dispatcher        r-7k2m9q4xzt  checks.wait             ok           1m00s
+10:06:08.000   +6m08s  dispatcher        r-7k2m9q4xzt  merge                   ok          900 ms
+10:06:44.000   +6m44s  dispatcher        r-7k2m9q4xzt  cleanup                 ok          150 ms
+10:06:45.000   +6m45s  dispatcher        r-7k2m9q4xzt  run.end                 merged       6m40s
+
+run r-7k2m9q4xzt
+  queue.wait               5.0 s  ok
+  host.select               3 ms  ok
+  worktree.create @mini   900 ms  ok
+  worker.spawn             1.2 s  ok
+  worker.spawn @mini       50 ms  ok
+  worker.run               5m00s  ok
+  pr.open                  3.2 s  ok
+  checks.wait              1m00s  ok
+  merge                   900 ms  ok
+  cleanup                 150 ms  ok
+  total 6m40s  result merged
+  longest step: worker.run (5m00s)

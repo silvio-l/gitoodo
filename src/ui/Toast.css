@@ -1,0 +1,68 @@
+/* Short confirmation at the bottom of the popover; ink like every confirmation, never red. */
+.toast-region {
+  position: fixed;
+  inset: auto var(--space-4) 44px;
+  display: flex;
+  justify-content: center;
+  z-index: 30;
+  pointer-events: none;
+}
+
+/* Room below the content for a note with Undo, so it covers no last control (#2236). */
+.toast-spacer {
+  height: calc(44px + var(--space-8));
+}
+
+.toast {
+  padding: var(--space-2) var(--space-3);
+  /* A longer note wraps instead of running under the sidebar. */
+  max-width: var(--measure);
+  line-height: 1.4;
+  border-radius: var(--radius-md);
+  background: var(--color-primary-bg);
+  color: var(--color-on-primary);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  box-shadow: var(--shadow-menu);
+  /* The toast surface is the inverse ink, so the teal ring fell under 3:1 on it (#1319);
+     the ring takes the toast's text colour, which always contrasts with its background. */
+  --color-focus: var(--color-on-primary);
+  animation: toast-in var(--motion-fast) ease-out;
+}
+
+/* A note with an action (#1065): the region stays click-through, the note itself takes clicks. */
+.toast--action {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  pointer-events: auto;
+}
+
+.toast__action {
+  flex: none;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid currentcolor;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.toast__action:hover {
+  background: color-mix(in srgb, currentcolor 14%, transparent);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}

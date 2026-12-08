@@ -1,0 +1,28 @@
+/* The optional note of an answer, a task or an approval (NoteField.tsx). */
+.note-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.note-field__label {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.input.note-field__input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 52px;
+  max-height: 40vh;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.note-field__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}

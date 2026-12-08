@@ -1,0 +1,41 @@
+/* The coding agent of a worker (#966): the agent's own mark (AgentLogo.tsx), or a terminal glyph
+   for a program Gitoodo does not know. 16 or 20 px, aligned like a line icon. Claude and Gemini
+   keep their brand colours in every theme; Codex is monochrome in the text colour. */
+.agent-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 16px;
+  block-size: 16px;
+  vertical-align: middle;
+  color: var(--color-text);
+  line-height: 0;
+}
+
+.agent-icon--20 {
+  inline-size: 20px;
+  block-size: 20px;
+}
+
+.agent-icon[data-agent="other"] {
+  color: var(--color-text-muted);
+}
+
+.agent-icon svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+/* Forced colours (Windows high contrast): the marks take the system's text colour like every
+   other icon; the gradient washes go. */
+@media (forced-colors: active) {
+  .agent-logo__fill {
+    fill: CanvasText;
+  }
+
+  .agent-logo__wash {
+    display: none;
+  }
+}

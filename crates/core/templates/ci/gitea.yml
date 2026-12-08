@@ -1,0 +1,37 @@
+# Gate workflow created by Gitoodo. The job name is the status check that merging requires. The
+# "Checks" step runs .gitoodo/gate.sh when the repository has one, otherwise the usual install and
+# test commands of the projects it finds (Node.js, Rust, Go, Python, Maven, Gradle, .NET, Ruby,
+# PHP). A tool the runner lacks fails the check and the log says how to fix it. The job runs on a
+# runner this forge listed when the workflow was written, and fetches the commit with git alone
+# (no action downloads).
+name: {{check}}
+on:
+  pull_request:
+    branches: [{{branch}}]
+jobs:
+  {{check}}:
+    runs-on: {{runner}}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        env:
+          TOKEN: ${{ github.token }}
+          SERVER: ${{ github.server_url }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          git init -q src
+          cd src
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraHeader GIT_CONFIG_VALUE_0="Authorization: token $TOKEN"
+          git fetch -q --depth=1 "$SERVER/$REPO.git" "$HEAD_SHA"
+          git checkout -q FETCH_HEAD
+      - name: Checks
+        working-directory: src
+        env:
+          GATE_FILE: .forgejo/workflows/gate.yml
+          GATE_FIX: >-
+            Change runs-on in .forgejo/workflows/gate.yml to the label of a runner whose image has
+            it, or register such a runner (repository settings, Actions, Runners).
+        run: |
+          {{checks}}

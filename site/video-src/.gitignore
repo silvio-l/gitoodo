@@ -1,0 +1,8 @@
+# Copied from node_modules at render time (GreenSock license, not vendored).
+vendor/
+# HyperFrames caches and raw render output
+.hyperframes/
+renders/
+out/
+*.mp4
+*.webm

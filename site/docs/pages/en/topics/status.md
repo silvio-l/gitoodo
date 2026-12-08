@@ -1,0 +1,13 @@
+<!-- after: lead -->
+
+The status page answers one question: is everything running? When something only you can fix comes up, such as an expired sign-in, a keychain approval or a coding agent that is not signed in, Gitoodo also shows it as a hint with the same fixing step at the affected repository and under **All repos**, and posts a system notification once. **N need you** in the header then leads to **All repos**.
+
+On top, one sentence says how things stand, in the header's words: **All running**, **N need you**, **Stopped** while the orchestrator is stopped, or **Not running:** with the parts that are stopped. Below it there is one line per part: **App sync**, **Dispatcher**, **Workers**, **Background services** and **Keychain and tokens**, each with its state (**Running**, **Ready, waiting for work**, **Stopped**, **Error** or **Needs you**). A line that is fine says nothing more. A line with a problem says in one sentence what it means and offers the one step that fixes it as a button, such as **Open Login Items** or **Restart service**. A dispatcher that only waits for the background services says **Waits for the background services.**; the fix is on the **Background services** line. In direct mode the page shows only the lines that mode uses. **Refresh** reads everything again.
+
+Between the sentence and the lines there are up to four figures: **Workers** (slots in use out of all slots, with the queue), **Started, 24 h** (with refused starts), **Errors, 24 h** from the background services' records, and **Trouble-free, 24 h**: the share of observed hours in which no part had an error or was stopped. An hour in which a part only waits for you counts as trouble-free. Each line also shows a strip of 24 hour fields, the current hour last, and how many of the seen hours were fine; below it, short facts such as slots in use or the day's starts. The hours come from the background services' records, which also cover the time the app was closed, and from the states the app saw on this device itself. An hour without a source stays empty; nothing is estimated.
+
+**Details** at the end, collapsed, is for support: when each part was last active, its version, and the process state and number of each background service. Sessions, questions and the state of your repositories are not repeated here; they have their own views.
+
+<!-- after: activity -->
+
+**Activity** is the orchestrator's log of every write to the forge, newest first: which issue or pull request, what was written and why, marked **OK** or **Failed**. A click on the item opens it on the forge; **Filter by repository** narrows the log to one repository. It is collapsed and loads only when you open it; before 2026-11 it was a page of **All repos**.

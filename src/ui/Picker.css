@@ -1,0 +1,227 @@
+/* Identifier picker (#728): field with chips and an input, popup listbox below. Logical
+   properties only, so right-to-left layouts mirror on their own. */
+.picker {
+  position: relative;
+  min-width: 0;
+}
+
+.picker__field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: var(--space-0) var(--space-1);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  cursor: text;
+}
+
+.picker__field:focus-within {
+  border-color: var(--color-accent);
+}
+
+/* The ring sits on the whole field, chips included, not on the bare input inside. */
+.picker__field:has(.picker__input:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: 0;
+}
+
+.picker--invalid .picker__field {
+  border-color: var(--color-text);
+}
+
+.picker--disabled .picker__field {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.picker__chips {
+  display: contents;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.picker__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-height: 24px;
+  box-sizing: border-box;
+  padding-inline: var(--space-1) 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
+  font-size: var(--text-sm);
+}
+
+.picker__chip-text {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picker__chip-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.picker__chip-remove:hover:not([aria-disabled="true"]) {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.picker__chip-remove svg {
+  width: 12px;
+  height: 12px;
+}
+
+.picker__input {
+  flex: 1 1 8ch;
+  min-width: 8ch;
+  min-height: 26px;
+  padding: 0 var(--space-1);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.picker__input:focus-visible {
+  outline: none;
+}
+
+.picker__input::placeholder {
+  color: var(--color-text-muted);
+}
+
+/* In the flow, not floating: settings cards and dialogs clip overflow, and the narrow popover has
+   no room beside or below a field; the list pushes the following content down instead. */
+.picker__popup {
+  box-sizing: border-box;
+  margin-block-start: var(--space-1);
+  max-height: 240px;
+  overflow-y: auto;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-popover);
+  overscroll-behavior: contain;
+}
+
+.picker__popup[hidden] {
+  display: none;
+}
+
+.picker__group {
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.picker__option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.picker__option--active {
+  background: var(--color-accent-soft);
+  box-shadow: inset calc(2px * var(--dir-sign)) 0 0 var(--color-accent);
+}
+
+.picker__option--custom {
+  align-items: flex-start;
+}
+
+/* A rule only where the escape hatch follows offered options. */
+[role="group"] ~ .picker__option--custom {
+  border-block-start: 1px solid var(--color-border);
+}
+
+.picker__option--custom > span {
+  display: flex;
+  flex-direction: column;
+}
+
+.picker__value {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picker__name {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picker__avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.picker__swatch {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
+}
+
+.picker__state {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* The missing-scope note stays one line; the full reason is its tooltip. */
+.picker__state--notice {
+  overflow: hidden;
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: help;
+}
+
+/* A failed load reads in ink, never in red. */
+.picker__state--problem {
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+}

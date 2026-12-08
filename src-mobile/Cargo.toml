@@ -1,0 +1,63 @@
+[package]
+name = "gitoodo-mobile"
+description = "Native phone app of Gitoodo (iOS, Android): the phone page in an installed app that pairs by camera and calls the desktop through the Rust client."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+# Tauri's iOS and Android projects link this library (static on iOS, shared on Android); the
+# `_lib` suffix keeps it distinct from the bin name (cargo#8519 on Windows).
+name = "gitoodo_mobile_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build.workspace = true
+# Links the app's own iOS plugin (`ios/`, `build.rs`) as plugin crates link theirs.
+tauri-utils = { version = "2", features = ["build"] }
+
+[dependencies]
+# Not `tauri.workspace`: that one carries the desktop's `tray-icon`. The phone app has no tray,
+# server, sidecar, autostart or desktop plugins (docs/mobile.md, "Native app").
+tauri = { version = "2.12", features = [] }
+# The protocol and its client (#1894), not `gitoodo-core`. Its cryptography is the desktop's
+# (`ring`) everywhere but on iOS, which installs CryptoKit's (`gitoodo-mobile-cryptokit`, #2211).
+gitoodo-mobile-protocol = { workspace = true, features = ["client"] }
+serde.workspace = true
+serde_json.workspace = true
+zeroize.workspace = true
+# The background checks' pause (`notify.rs`).
+tokio = { workspace = true, features = ["time"] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+# The protocol's cryptography: CryptoKit (`ios/Sources/GitoodoCrypto`, #2211).
+gitoodo-mobile-cryptokit.workspace = true
+objc2.workspace = true
+objc2-ui-kit = { version = "0.3", default-features = false, features = ["UIApplication", "UIResponder"] }
+objc2-user-notifications.workspace = true
+apple-native-keyring-store = { version = "1", features = ["protected"] }
+
+[target.'cfg(not(target_os = "ios"))'.dependencies]
+gitoodo-mobile-protocol = { workspace = true, features = ["client", "ring"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+android-native-keyring-store = "1"
+
+[target.'cfg(any(target_os = "ios", target_os = "android"))'.dependencies]
+# The pairing in the system's secure store: iOS keychain, Android Keystore (`secure.rs`).
+keyring-core = "1"
+# Pairing by camera (#1894); mobile only, the desktop build of this crate exists for lints.
+tauri-plugin-barcode-scanner = "2.5"
+# New questions as notifications (`watch.rs`, `notify.rs`) and feedback on pairing and answers.
+tauri-plugin-notification.workspace = true
+tauri-plugin-haptics = "2.4"
+# Privacy policy and legal notice from the settings, in the browser (`capabilities/links.json`).
+tauri-plugin-opener.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,28 @@
+/* The clone folder's size, change note and move button below its field (#755). */
+.clone-folder-info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-block-start: var(--space-1);
+}
+
+.clone-folder-info:empty {
+  display: none;
+}
+
+.clone-folder-info .wizard-hint {
+  overflow-wrap: anywhere;
+}
+
+.clone-folder-info__move {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+/* In a settings card the field above has its own padding; the info lines up with it. */
+.card .settings-labels + .clone-folder-info {
+  margin-block-start: 0;
+  padding: 0 var(--space-3) var(--space-2);
+}

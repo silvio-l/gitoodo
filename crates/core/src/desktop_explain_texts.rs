@@ -1,0 +1,111 @@
+//! The texts of the explanation window on a worker Mac (#1487) in Gitoodo's six languages; the
+//! window itself is `crate::desktop_explain`. Kept apart so the English spell check skips them.
+use crate::forge_language::Locale;
+
+/// The parts of the window's text in one language.
+pub struct Words {
+    pub title: &'static str,
+    pub intro: &'static str,
+    pub missing: &'static str,
+    pub accessibility: &'static str,
+    pub accessibility_for: &'static str,
+    pub screen: &'static str,
+    pub screen_for: &'static str,
+    pub settings_path: &'static str,
+    /// `{path}` is [`Words::settings_path`], `{entry}` the name in the list.
+    pub switch_on: &'static str,
+    pub without: &'static str,
+    pub later: &'static str,
+    pub open: &'static str,
+}
+
+/// The window's text parts in `locale`.
+#[must_use]
+pub const fn words(locale: Locale) -> Words {
+    match locale {
+        Locale::De => Words {
+            title: "Gitoodo: Berechtigung für Desktop-Prüfungen",
+            intro: "Gitoodo lässt Agenten auf diesem Mac die Apps prüfen, die sie gerade ändern: klicken, tippen und den Bildschirm lesen (Agent Desktop).",
+            missing: "Dafür fehlt hier noch:",
+            accessibility: "Bedienungshilfen",
+            accessibility_for: "damit Agenten Fenster, Menüs und Tasten bedienen",
+            screen: "Bildschirmaufnahme",
+            screen_for: "damit Agenten sehen, was auf dem Bildschirm steht",
+            settings_path: "Systemeinstellungen › Datenschutz & Sicherheit",
+            switch_on: "Wenn du fortfährst, fragt macOS danach und öffnet {path}. Schalte dort unter jedem genannten Punkt den Eintrag „{entry}“ ein.",
+            without: "Ohne diese Berechtigungen prüfen die Agenten hier keine Apps; jede andere Arbeit läuft weiter. „Später“ fragt in einigen Stunden erneut.",
+            later: "Später",
+            open: "Systemeinstellungen öffnen",
+        },
+        Locale::Es => Words {
+            title: "Gitoodo: permiso para pruebas de escritorio",
+            intro: "Gitoodo deja que los agentes prueben en este Mac las apps que están cambiando: hacer clic, escribir y leer la pantalla (Agent Desktop).",
+            missing: "Para ello aquí aún falta:",
+            accessibility: "Accesibilidad",
+            accessibility_for: "para que los agentes manejen ventanas, menús y teclas",
+            screen: "Grabación de pantalla",
+            screen_for: "para que los agentes vean lo que hay en la pantalla",
+            settings_path: "Ajustes del Sistema › Privacidad y seguridad",
+            switch_on: "Si continúas, macOS lo pedirá y abrirá {path}. Activa allí, en cada punto indicado, la entrada «{entry}».",
+            without: "Sin estos permisos, los agentes no prueban apps aquí; todo lo demás sigue funcionando. «Más tarde» vuelve a preguntar dentro de unas horas.",
+            later: "Más tarde",
+            open: "Abrir Ajustes del Sistema",
+        },
+        Locale::Ar => Words {
+            title: "Gitoodo: إذن لاختبارات سطح المكتب",
+            intro: "يتيح Gitoodo للوكلاء على جهاز Mac هذا اختبار التطبيقات التي يغيّرونها: النقر والكتابة وقراءة الشاشة (Agent Desktop).",
+            missing: "ولهذا ما زال ينقص هنا:",
+            accessibility: "إمكانية الوصول",
+            accessibility_for: "ليتحكم الوكلاء في النوافذ والقوائم والمفاتيح",
+            screen: "تسجيل الشاشة",
+            screen_for: "ليرى الوكلاء ما يظهر على الشاشة",
+            settings_path: "إعدادات النظام › الخصوصية والأمن",
+            switch_on: "إذا تابعت، فسيطلبه macOS ويفتح {path}. فعّل هناك العنصر „{entry}“ تحت كل بند مذكور.",
+            without: "بدون هذه الأذونات لا يختبر الوكلاء التطبيقات هنا، وكل عمل آخر يستمر. „لاحقًا“ يسأل مجددًا بعد بضع ساعات.",
+            later: "لاحقًا",
+            open: "فتح إعدادات النظام",
+        },
+        Locale::Hi => Words {
+            title: "Gitoodo: डेस्कटॉप जाँच के लिए अनुमति",
+            intro: "Gitoodo इस Mac पर एजेंटों को उन ऐप्स की जाँच करने देता है जिन्हें वे बदल रहे हैं: क्लिक करना, टाइप करना और स्क्रीन पढ़ना (Agent Desktop)।",
+            missing: "इसके लिए यहाँ अभी यह बाकी है:",
+            accessibility: "ऐक्सेसिबिलिटी",
+            accessibility_for: "ताकि एजेंट विंडो, मेनू और कुंजियाँ चला सकें",
+            screen: "स्क्रीन रिकॉर्डिंग",
+            screen_for: "ताकि एजेंट देख सकें कि स्क्रीन पर क्या है",
+            settings_path: "सिस्टम सेटिंग्स › गोपनीयता और सुरक्षा",
+            switch_on: "आगे बढ़ने पर macOS इसके लिए पूछेगा और {path} खोलेगा। वहाँ हर बताए गए बिंदु में „{entry}“ प्रविष्टि चालू करें।",
+            without: "इन अनुमतियों के बिना एजेंट यहाँ ऐप्स की जाँच नहीं करते; बाकी सारा काम चलता रहता है। „बाद में“ कुछ घंटों में फिर पूछेगा।",
+            later: "बाद में",
+            open: "सिस्टम सेटिंग्स खोलें",
+        },
+        Locale::ZhHans => Words {
+            title: "Gitoodo：桌面检查所需的权限",
+            intro: "Gitoodo 让代理在这台 Mac 上检查它们正在修改的应用：点击、输入和读取屏幕（Agent Desktop）。",
+            missing: "为此这里还缺少：",
+            accessibility: "辅助功能",
+            accessibility_for: "让代理操作窗口、菜单和按键",
+            screen: "录屏",
+            screen_for: "让代理看到屏幕上的内容",
+            settings_path: "系统设置 › 隐私与安全性",
+            switch_on: "继续后，macOS 会请求授权并打开 {path}。请在上面列出的每一项下打开“{entry}”。",
+            without: "没有这些权限，代理不会在这里检查应用；其他工作照常进行。“以后”会在几个小时后再次询问。",
+            later: "以后",
+            open: "打开系统设置",
+        },
+        Locale::En => Words {
+            title: "Gitoodo: permission for desktop checks",
+            intro: "Gitoodo lets agents on this Mac check the apps they are changing: click, type and read the screen (Agent Desktop).",
+            missing: "For that, this is still missing here:",
+            accessibility: "Accessibility",
+            accessibility_for: "so agents can operate windows, menus and keys",
+            screen: "Screen Recording",
+            screen_for: "so agents can see what is on the screen",
+            settings_path: "System Settings › Privacy & Security",
+            switch_on: "If you continue, macOS asks for it and opens {path}. Switch on the entry “{entry}” there under each item above.",
+            without: "Without these permissions the agents check no apps here; all other work goes on. “Later” asks again in a few hours.",
+            later: "Later",
+            open: "Open System Settings",
+        },
+    }
+}

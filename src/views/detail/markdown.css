@@ -1,0 +1,118 @@
+/* Sanitized Markdown of forge text (`MarkdownView`): the desktop's views and the phone's detail
+   page (#2114) share it. */
+.markdown {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.markdown ul,
+.markdown ol,
+.markdown blockquote {
+  margin: 0;
+}
+
+.markdown ul,
+.markdown ol {
+  padding-inline-start: var(--space-5);
+}
+
+.markdown blockquote {
+  padding-inline-start: var(--space-3);
+  border-inline-start: 3px solid var(--color-border);
+  color: var(--color-text-muted);
+}
+
+.markdown__heading {
+  font-weight: var(--weight-semibold);
+}
+
+/* A collapsed block (`<details>`), as the forge shows it: the summary opens it. */
+.markdown__details > summary {
+  cursor: pointer;
+  color: var(--color-text-muted);
+}
+
+.markdown__details > summary:hover {
+  color: var(--color-text);
+}
+
+.markdown__details > summary:focus-visible {
+  border-radius: var(--radius-xs);
+  outline: var(--focus-ring);
+}
+
+.markdown__details[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Raised and lowered without opening the line: a whole footer in `sub` keeps its own spacing. */
+.markdown sub,
+.markdown sup {
+  position: relative;
+  font-size: 0.85em;
+  line-height: 0;
+  vertical-align: baseline;
+}
+
+.markdown sub {
+  bottom: -0.2em;
+}
+
+.markdown sup {
+  bottom: 0.4em;
+}
+
+.markdown code {
+  padding: 1px var(--space-1);
+  border-radius: var(--radius-xs);
+  background: var(--color-hover);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+.markdown kbd {
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+
+.markdown pre {
+  margin: 0;
+  padding: var(--space-2);
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  background: var(--color-hover);
+}
+
+.markdown pre code {
+  padding: 0;
+  background: none;
+}
+
+.markdown hr {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+/* A task-list item (`- [ ]`): its box stands where the bullet would. */
+.markdown li.markdown__task {
+  list-style: none;
+}
+
+.markdown__box {
+  margin-block: 0;
+  margin-inline: calc(-1 * var(--space-5)) var(--space-1);
+  width: var(--space-4);
+  vertical-align: -0.15em;
+  accent-color: var(--color-accent);
+}

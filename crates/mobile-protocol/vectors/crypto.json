@@ -1,0 +1,186 @@
+{
+  "about": "Shared vectors of the phone access cryptography (docs/mobile.md, \"Protocol\"). All bytes base64url without padding, aad and plain as UTF-8 text. Checked by crates/mobile-protocol/src/crypto/tests.rs (ring) and src-mobile/ios/Tests (CryptoKit). X25519 keys are the ones of RFC 7748, section 6.1.",
+  "device_key": {
+    "host_public": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+    "derived": "Qv-lIkydLnpdk-H4o4Y1zzE3t62-3hWvvBMp0l48ZiI",
+    "phone_public": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+    "proof": "lGzdXQ5BTsPR46wt6kWhIoRXtcVEjCcCwzGuki0tBTQ",
+    "shared": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+    "code": "CQkJCQkJCQkJCQkJCQkJCQ"
+  },
+  "hkdf": [
+    {
+      "ikm": "CwsLCwsLCwsLCwsLCwsLCwsLCwsLCw",
+      "info": "8PHy8_T19vf4-Q",
+      "name": "RFC 5869 test case 1",
+      "okm": "PLJfJfqs1XqQQ09k0DYvKi0tCpDPGlpMXbAtVuzExb80AHII1biHGFhl",
+      "salt": "AAECAwQFBgcICQoLDA"
+    }
+  ],
+  "hmac": [
+    {
+      "material": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "mac": "zO2TkBaG63chl6mXa4Scvb-Vbv2WnYHhpUEANNIH7qM",
+      "message": "Z2l0b29kby1tb2JpbGUtdjEgcmVsYXkgZ3JhbnQgISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0-PwABAgMEBQYHCAkKCwwNDg8",
+      "name": "relay grant"
+    }
+  ],
+  "messages": {
+    "derived": "y8TKGiO40uEpEWTTKbgbjzCuAq1sdKCzUpuis3Eeb0E",
+    "sealed": [
+      {
+        "aad": "gitoodo-mobile-v1 pair",
+        "name": "hello, phone to desktop",
+        "nonce": "ISEhISEhISEhISEh",
+        "plain": "{\"name\":\"iPhone · App\",\"ts\":1800000000000}",
+        "sealed": "ISEhISEhISEhISEhoqrEEiZCmqnEzkzjz-QMTiofqESCFmDNMfDt9JenQhK8pAR7diSUFEBGYTv4qcbY5mSVD_0lpU7Btkc"
+      },
+      {
+        "aad": "gitoodo-mobile-v1 paired",
+        "name": "welcome, desktop to phone",
+        "nonce": "IiIiIiIiIiIiIiIi",
+        "plain": "{\"device\":\"d1\",\"host\":\"Mac\"}",
+        "sealed": "IiIiIiIiIiIiIiIiVJdco_hpCkUQ52iT69qlEz7Cxuhh9PrUTq9pXCdG7WIduHJDfT1EIErt5P4"
+      },
+      {
+        "aad": "gitoodo-mobile-v1 call d1",
+        "name": "call, phone to desktop",
+        "nonce": "IyMjIyMjIyMjIyMj",
+        "plain": "{\"id\":\"AAAAAAAAAAAAAAAAAAAAAA\",\"ts\":1800000000000,\"op\":\"sync\",\"args\":{\"since\":null}}",
+        "sealed": "IyMjIyMjIyMjIyMjYfzFMBgxVGIi5VnKYHD5KbP9J1vahKPzdEvaib9VQntPsqG2mXYJsKb8XHWy3j6QN06gZLP9l2YQ67li4GANGs0t4N7YFmvydUxLg-DS2GUQ5hzna-q1HPAn6ONRbsDfNsh7Tw"
+      },
+      {
+        "aad": "gitoodo-mobile-v1 reply d1",
+        "name": "reply, desktop to phone",
+        "nonce": "JCQkJCQkJCQkJCQk",
+        "plain": "{\"re\":\"AAAAAAAAAAAAAAAAAAAAAA\",\"ok\":true,\"data\":{\"version\":\"v7\"}}",
+        "sealed": "JCQkJCQkJCQkJCQk4jB2y2L37WS7vDzHVtO1X0PFlptveh2nqrxZPRg4aUTrkLCBctEYv4-Sj1LEcXPXsOvhZrk4Q8m_zKtE3rYX-L9D5khcIj8NHH6DJBMnDZcc"
+      },
+      {
+        "aad": "gitoodo-mobile-v1 push d1",
+        "name": "push, desktop to phone",
+        "nonce": "JSUlJSUlJSUlJSUl",
+        "plain": "{\"v\":1,\"kind\":\"question\",\"title\":\"Ä ✓\"}",
+        "sealed": "JSUlJSUlJSUlJSUlddgMwIZGSllslsUIJIHCbFXDKxDl5brESefqKhD8IE7kTfVCxd_DlV6qqmlxbEcHeGbYmxaS895fZg"
+      },
+      {
+        "aad": "",
+        "name": "empty",
+        "nonce": "JiYmJiYmJiYmJiYm",
+        "plain": "",
+        "sealed": "JiYmJiYmJiYmJiYmgzhsyBzgVYe9Wgvo3Q3FKw"
+      }
+    ],
+    "tampered": [
+      {
+        "aad": "gitoodo-mobile-v1 reply d2",
+        "error": "rejected",
+        "name": "another call's associated data",
+        "sealed": "JCQkJCQkJCQkJCQk4jB2y2L37WS7vDzHVtO1X0PFlptveh2nqrxZPRg4aUTrkLCBctEYv4-Sj1LEcXPXsOvhZrk4Q8m_zKtE3rYX-L9D5khcIj8NHH6DJBMnDZcc"
+      },
+      {
+        "aad": "gitoodo-mobile-v1 call d1",
+        "error": "rejected",
+        "name": "reply opened as a call",
+        "sealed": "JCQkJCQkJCQkJCQk4jB2y2L37WS7vDzHVtO1X0PFlptveh2nqrxZPRg4aUTrkLCBctEYv4-Sj1LEcXPXsOvhZrk4Q8m_zKtE3rYX-L9D5khcIj8NHH6DJBMnDZcc"
+      },
+      {
+        "aad": "gitoodo-mobile-v1 reply d1",
+        "error": "rejected",
+        "name": "flipped tag",
+        "sealed": "JCQkJCQkJCQkJCQk4jB2y2L37WS7vDzHVtO1X0PFlptveh2nqrxZPRg4aUTrkLCBctEYv4-Sj1LEcXPXsOvhZrk4Q8m_zKtE3rYX-L9D5khcIj8NHH6DJBMnDZcd"
+      },
+      {
+        "aad": "gitoodo-mobile-v1 reply d1",
+        "error": "rejected",
+        "name": "flipped ciphertext",
+        "sealed": "JCQkJCQkJCQkJCQk4zB2y2L37WS7vDzHVtO1X0PFlptveh2nqrxZPRg4aUTrkLCBctEYv4-Sj1LEcXPXsOvhZrk4Q8m_zKtE3rYX-L9D5khcIj8NHH6DJBMnDZcc"
+      },
+      {
+        "aad": "gitoodo-mobile-v1 reply d1",
+        "error": "rejected",
+        "name": "flipped nonce",
+        "sealed": "JSQkJCQkJCQkJCQk4jB2y2L37WS7vDzHVtO1X0PFlptveh2nqrxZPRg4aUTrkLCBctEYv4-Sj1LEcXPXsOvhZrk4Q8m_zKtE3rYX-L9D5khcIj8NHH6DJBMnDZcc"
+      },
+      {
+        "aad": "gitoodo-mobile-v1 reply d1",
+        "error": "rejected",
+        "derived": "QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI",
+        "name": "another key",
+        "sealed": "JCQkJCQkJCQkJCQk4jB2y2L37WS7vDzHVtO1X0PFlptveh2nqrxZPRg4aUTrkLCBctEYv4-Sj1LEcXPXsOvhZrk4Q8m_zKtE3rYX-L9D5khcIj8NHH6DJBMnDZcc"
+      },
+      {
+        "aad": "",
+        "error": "malformed",
+        "name": "shorter than nonce and tag",
+        "sealed": "JCQkJCQkJCQkJCQk4jB2y2L37WS7vDzHVtO1"
+      },
+      {
+        "aad": "",
+        "error": "malformed",
+        "name": "not base64url",
+        "sealed": "not base64!"
+      },
+      {
+        "aad": "",
+        "error": "malformed",
+        "name": "padded base64",
+        "sealed": "JCQkJCQkJCQkJCQk4jB2y2L37WS7vDzHVtO1Xw="
+      }
+    ]
+  },
+  "pairing": {
+    "derived": "y8TKGiO40uEpEWTTKbgbjzCuAq1sdKCzUpuis3Eeb0E",
+    "host_private": "XasIfmJKikt54X-Lg4AO5m87sSkmGLb9HC-LJ_-I4Os",
+    "host_public": "3p7bfXt9wbTTW2HC7OQ1Nz-DQ8hbeGdNrfx-FG-IK08",
+    "phone_private": "dwdtCnMYpX08FsFyUbJmRd9ML4frwJkqsXf7pR25LCo",
+    "phone_public": "hSDwCYkwp1R0i33ctD73Wg2_Og0mOBr066SpjqqbTmo",
+    "proof": "I0OXOlFy3E63dpby1GJ2N3J4xkUtyc8BVa0DCYBLNyU",
+    "shared": "Sl2dW6TOLeFyjjv0gDUPJeB-IclH0Z4zdvCbPB4WF0I",
+    "code": "EBESExQVFhcYGRobHB0eHw"
+  },
+  "sha256": [
+    {
+      "data": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "digest": "Yw3NKWbEM2aRElRIu7JbT_QSpJxzLbLIq8G4WBvXEN0"
+    }
+  ],
+  "x25519": {
+    "agreements": [
+      {
+        "peer": "3p7bfXt9wbTTW2HC7OQ1Nz-DQ8hbeGdNrfx-FG-IK08",
+        "private": "dwdtCnMYpX08FsFyUbJmRd9ML4frwJkqsXf7pR25LCo",
+        "shared": "Sl2dW6TOLeFyjjv0gDUPJeB-IclH0Z4zdvCbPB4WF0I"
+      },
+      {
+        "peer": "hSDwCYkwp1R0i33ctD73Wg2_Og0mOBr066SpjqqbTmo",
+        "private": "XasIfmJKikt54X-Lg4AO5m87sSkmGLb9HC-LJ_-I4Os",
+        "shared": "Sl2dW6TOLeFyjjv0gDUPJeB-IclH0Z4zdvCbPB4WF0I"
+      }
+    ],
+    "keys": [
+      {
+        "private": "dwdtCnMYpX08FsFyUbJmRd9ML4frwJkqsXf7pR25LCo",
+        "public": "hSDwCYkwp1R0i33ctD73Wg2_Og0mOBr066SpjqqbTmo"
+      },
+      {
+        "private": "XasIfmJKikt54X-Lg4AO5m87sSkmGLb9HC-LJ_-I4Os",
+        "public": "3p7bfXt9wbTTW2HC7OQ1Nz-DQ8hbeGdNrfx-FG-IK08"
+      }
+    ],
+    "refused": [
+      {
+        "name": "all zeros, a point of low order",
+        "peer": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      {
+        "name": "31 bytes",
+        "peer": "3p7bfXt9wbTTW2HC7OQ1Nz-DQ8hbeGdNrfx-FG-IKw"
+      },
+      {
+        "name": "33 bytes",
+        "peer": "3p7bfXt9wbTTW2HC7OQ1Nz-DQ8hbeGdNrfx-FG-IK08A"
+      }
+    ]
+  }
+}

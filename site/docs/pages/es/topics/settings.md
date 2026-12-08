@@ -1,0 +1,11 @@
+<!-- after: group-accounts -->
+
+**Añadir cuenta** abre el asistente de tokens; **Reemplazar token …** en una cuenta (el icono de llave, o el botón mientras el token tiene un problema) abre en su lugar un diálogo pequeño: pega el token nuevo, **Guardar**, listo. Gitoodo comprueba que pertenece al mismo usuario y tiene los permisos que necesita la sincronización, conserva el token anterior hasta entonces y pregunta antes de guardar un token al que solo le faltan permisos para responder o trabajar. Los servicios en segundo plano lo usan desde su siguiente ciclo. El asistente pregunta primero **¿Qué debe hacer Gitoodo con tus repositorios?** con **Responder preguntas**, **Trabajar directamente** u **Orquestador**, preseleccionado según tu modo de funcionamiento. Después lista, en un solo bloque, todos los permisos que el token necesita para esa elección: una fila por permiso con su finalidad, **Todo lo demás** (déjalo sin marcar) y **Rol de la cuenta en el repositorio**, que se concede en los ajustes de colaboradores del repositorio, no en el token. En GitHub cubre tokens clásicos y de acceso detallado. El asistente solo continúa después de marcar **He configurado estos permisos en el token**; los permisos que la forja indica como ausentes se marcan con **falta**.
+
+<!-- after: leftovers -->
+
+**Restos** muestra los workers terminados que dejaron trabajo sin guardar, cada uno con **Subir como rama de respaldo y quitar** o **Descartar**. Solo aparece mientras haya alguno; hasta 2026-11 estaba en la página **Control** de **Todos los repos**.
+
+<!-- after: group-general -->
+
+**Almacenamiento** muestra qué llena el disco y qué limpia Gitoodo por sí mismo. Cuando falta espacio, Gitoodo elimina primero la salida de compilación de ejecuciones terminadas y en espera, cachés y archivos temporales antiguos; mientras eso basta, la página muestra una línea tranquila y los nuevos workers esperan un momento. La barra de estado avisa y llega una notificación solo cuando puedes o debes actuar: la limpieza hizo todo lo que puede sin ti, o falló. Pasa a crítico solo cuando los workers en ejecución están en pausa. Las cantidades liberadas cuentan las últimas 24 horas; Gitoodo elimina la salida de compilación de tus propios repositorios solo después de que lo confirmes.

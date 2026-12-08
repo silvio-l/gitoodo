@@ -1,0 +1,10 @@
+/* The milestone line and the note start under the switch's text, not under its track. */
+.release-switch > .milestone-line,
+.release-switch > .settings-switch__hint {
+  margin-inline-start: calc(36px + var(--space-3));
+}
+
+/* The overflow option keeps a step of air from the focus field above it. */
+.release-switch > * + .settings-switch {
+  margin-block-start: var(--space-3);
+}

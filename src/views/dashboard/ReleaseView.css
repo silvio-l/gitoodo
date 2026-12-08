@@ -1,0 +1,2266 @@
+/*
+ * Release planning (#310) as one calm tree (#337): a repo is one row with its milestone, the open
+ * work, a slim progress bar and done/total in aligned columns; its items hang below, one indent
+ * step further, so every title starts under the repo name. States are a dot plus text (never
+ * colour alone): open hollow, in progress teal ring, merged filled teal, closed filled muted. The
+ * reason is a quiet outlined tag at the row's end.
+ */
+.release {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.release__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 var(--space-1);
+}
+
+.release__polled {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Releases from earlier (#1694): the time says so; hovering explains it. */
+.release__earlier {
+  cursor: help;
+}
+
+.release__add,
+.release__refresh {
+  margin-inline-start: auto;
+}
+
+.release__add + .release__refresh {
+  margin-inline-start: 0;
+}
+
+/* "Zusammenfassung kopieren" (#712): button, checkbox and the live "Kopiert." in one line. */
+.release__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 var(--space-1);
+}
+
+.release__summary-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.release__summary-status {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Nothing planned anywhere: what a release is and the one action that starts one. */
+.release__none {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0 var(--space-2);
+}
+
+.release__none-title {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.release__none-text {
+  max-width: 60ch;
+  line-height: 1.45;
+}
+
+.release__none-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* What the last planning change did. */
+.release__note {
+  margin: 0 var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.release__note:empty {
+  display: none;
+}
+
+/* "Wieder öffnen" right after closing a release (#1499): a quiet link in the note. */
+.release__note-action {
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.release__note-action:hover {
+  color: var(--color-text);
+}
+
+/* ---- The tree ---- */
+.release-tree,
+.release-group {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.release-tree {
+  --release-indent: calc(12px + var(--space-3));
+
+  /* Fixed tracks after the title, the same in every release node: the open work or the one next
+     step, the bar, done/total and the node's three buttons (session, "▷", "…"). The repository
+     row's three buttons take the same last track. Whatever a node shows, its bar, count and
+     buttons stand where the other nodes' do. */
+  --release-open: 15em;
+  --release-actions: calc(3 * 28px + 2 * var(--space-2));
+
+  /* The rows switch to their narrow layout by the tree's own width: beside the sidebar the panel
+     is far narrower than the window, so a window media query left the name squeezed (#356). */
+  container: release-tree / inline-size;
+
+  border-block: 1px solid var(--color-border);
+}
+
+/* Hairlines only between top-level nodes; children read as part of their parent. */
+.release-tree > .release-node + .release-node {
+  border-block-start: 1px solid var(--color-border);
+}
+
+.release-group {
+  padding-block-end: var(--space-1);
+}
+
+.release-row {
+  display: grid;
+  align-items: center;
+  column-gap: var(--space-3);
+  min-height: 40px;
+  padding-block: var(--space-1);
+  padding-inline: calc(var(--space-2) + var(--release-level, 0) * var(--release-indent))
+    var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.release-row:hover {
+  background: var(--color-hover);
+}
+
+.release-row:focus-visible {
+  outline-offset: -2px;
+  background: var(--color-accent-soft);
+}
+
+/* A sidebar group: a quiet heading row. */
+/* Caret, icon, name, the owner's account (when it tells owners apart), count (#1484). */
+.release-row--section {
+  grid-template-columns: 12px auto minmax(0, 1fr) auto auto;
+  min-height: 36px;
+}
+
+/* The sidebar's icons and colours for each kind of row (#337, #1484). */
+.release-row__icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+}
+
+.release-row--favorites .release-row__icon {
+  color: var(--color-icon-favorite);
+}
+
+.release-row--favorites .release-row__icon path {
+  fill: currentcolor;
+}
+
+.release-row--group .release-row__icon {
+  color: var(--color-icon-group);
+}
+
+.release-row--repo .release-row__icon {
+  color: var(--color-icon-repo);
+}
+
+/* The count keeps the last column, with or without an account before it. */
+.release-row--section > .release-row__count {
+  grid-column: 5;
+}
+
+.release-row__account {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.release-row__section {
+  overflow: hidden;
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.release-row__count {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A repository: caret, name (and the milestone line while no release has a version), its summary,
+   its buttons. */
+.release-row--repo {
+  grid-template-areas: "caret head summary actions";
+  grid-template-columns: 12px minmax(0, 1fr) auto var(--release-actions);
+  min-height: 44px;
+}
+
+.release-row--repo > .board-caret,
+.release-row--release > .board-caret {
+  grid-area: caret;
+}
+
+.release-row__summary {
+  grid-area: summary;
+  justify-self: end;
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+/* An open release and "Ohne Release": title, open work, bar, done/total, buttons. */
+.release-row--release {
+  grid-template-areas: "caret head open bar fraction actions";
+  grid-template-columns: 12px minmax(0, 1fr) var(--release-open) 72px 3.5em var(--release-actions);
+  min-height: 40px;
+}
+
+/* The focus lets nothing start: one line under the node on why and how it goes on, wrapped
+   rather than cut, with the way to all issues at its end. */
+.release-row--release.release-row--focus {
+  grid-template-areas:
+    "caret head open bar fraction actions"
+    ". focus focus focus focus focus";
+  row-gap: var(--space-1);
+}
+
+.release-row--repo.release-row--focus {
+  grid-template-areas:
+    "caret head summary actions"
+    ". focus focus focus";
+  row-gap: var(--space-1);
+}
+
+/* Closed, a repo shows its next release at a glance: version, bar, share and done/total. */
+.release-row--repo.release-row--pulse {
+  grid-template-areas: "caret head summary pulse actions";
+  grid-template-columns: 12px minmax(0, 1fr) auto auto var(--release-actions);
+}
+
+.release-row--repo.release-row--pulse.release-row--focus {
+  grid-template-areas:
+    "caret head summary pulse actions"
+    ". focus focus focus focus";
+}
+
+.release-pulse {
+  display: inline-grid;
+  grid-area: pulse;
+  /* Fixed tracks: the bars of all closed repos line up under each other. */
+  grid-template-columns: 9em 160px 3.5em 3.5em;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.release-pulse__title {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.release-pulse__track {
+  display: flex;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-border);
+}
+
+.release-pulse__bar {
+  display: block;
+  flex: none;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-accent) 65%, transparent),
+    var(--color-accent)
+  );
+  transition: inline-size var(--motion-fast) ease-out;
+}
+
+.release-pulse__bar--working {
+  background: repeating-linear-gradient(-45deg, var(--color-accent) 0 2px, transparent 2px 4px);
+}
+
+.release-pulse__percent {
+  font-weight: var(--weight-semibold);
+  text-align: end;
+}
+
+.release-pulse__fraction {
+  color: var(--color-text-muted);
+  text-align: end;
+}
+
+/* The version, its date and "aktiv". */
+.release-row__release {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-1);
+  min-width: 0;
+}
+
+.release-row__version {
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.release-row__part {
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.release-row__part::before {
+  content: "· ";
+}
+
+/* Overdue: said calmly, in the text's own colour, not as an alarm. */
+.release-row__part--overdue {
+  color: var(--color-text);
+}
+
+/* Where the autopilot works: a small tag in the accent. */
+.release-row__active {
+  align-self: center;
+  margin-inline-start: var(--space-1);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+/* The place a node keeps for its running session. */
+.release-row__slot {
+  flex: none;
+  inline-size: 28px;
+}
+
+/* "Ohne Release": the same tracks, its title quieter than a version. */
+.release-row--loose .release-row__version {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-regular);
+}
+
+.release-row__focus {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: focus;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.release-row__focus > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.release-row__focus-all {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.release-row__focus-all:hover {
+  color: var(--color-text);
+}
+
+/* Paused after a completed release: the pause in the muted line, the way on as a small button
+   beside it (wrapping below it where the panel is narrow). */
+.release-row__paused {
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.release-row__paused-text {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.release-row__paused-text > svg {
+  flex: none;
+  inline-size: 14px;
+  block-size: 14px;
+}
+
+.release-row__start {
+  flex: none;
+  gap: var(--space-1);
+}
+
+.release-row__start > svg {
+  inline-size: 12px;
+  block-size: 12px;
+}
+
+/* The panel beside the sidebar is often far narrower than the window, so the head wraps at any
+   width: the milestone moves below the name instead of both being cut short (#356). */
+.release-row__head {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: head;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+
+.release-row__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.release-row__head .milestone-line {
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+
+.release-row__head .milestone-line > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A failed read names its cause in full and wraps instead of being cut short (#1104); its
+   "Erneut versuchen" follows on the same line when there is room, else below. */
+.release-row__head .milestone-line[data-state="failed"] {
+  flex: 1 1 14em;
+  overflow: visible;
+}
+
+.release-row__head .milestone-line[data-state="failed"] > span {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.release-row__open {
+  grid-area: open;
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* In the fixed column the open work and the button sit at its end, next to the bar; a longer text
+   wraps instead of pushing the bar aside. */
+.release-row--release > .release-row__open {
+  justify-self: end;
+  text-align: end;
+  white-space: normal;
+}
+
+.release-progress {
+  display: flex;
+  grid-area: bar;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-2xs);
+  background: var(--color-border);
+}
+
+/* Done fills solid, in progress follows hatched; the rest of the track is open. */
+.release-progress__bar {
+  display: block;
+  flex: none;
+  height: 100%;
+  background: var(--color-accent);
+  transition: inline-size var(--motion-fast) ease-out;
+}
+
+.release-progress__bar--working {
+  background: repeating-linear-gradient(-45deg, var(--color-accent) 0 2px, transparent 2px 4px);
+}
+
+/* The buttons at the row's end, in one fixed track (`--release-actions`). */
+.release-row__actions {
+  display: inline-flex;
+  grid-area: actions;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.release-row__cut {
+  max-inline-size: 100%;
+  white-space: normal;
+}
+
+.release-row__remove {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 28px;
+  block-size: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.release-row__remove:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.release-row__remove:disabled {
+  cursor: progress;
+  opacity: 0.5;
+}
+
+span.release-row__remove {
+  cursor: default;
+}
+
+.release-row__fraction {
+  grid-area: fraction;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+/* "N erledigt": a quiet disclosure row. */
+.release-row--more {
+  grid-template-columns: 12px minmax(0, 1fr);
+  min-height: 32px;
+}
+
+.release-row__more {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.release-row--more:hover .release-row__more {
+  color: var(--color-text);
+}
+
+/* An item: its box (#1707), state, title, number, priority and its steps, reason. */
+.release-row--item {
+  grid-template-columns: 18px 7.5em minmax(0, 1fr) auto 2.25em 58px auto auto 28px;
+  font-size: var(--text-md);
+}
+
+/* The box that selects an open issue for a batch edit (#1707). */
+.release-row__select {
+  inline-size: 16px;
+  block-size: 16px;
+  margin: 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+span.release-row__select {
+  cursor: inherit;
+}
+
+.release-row--selected,
+.release-row--selected:hover {
+  background: var(--color-accent-soft);
+}
+
+/* The priority the dispatcher reads, P0 and P1 marked like in "Issues hinzufügen". */
+.release-row__priority {
+  justify-self: center;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.release-row__priority--p0,
+.release-row__priority--p1 {
+  color: var(--color-danger);
+  font-weight: var(--weight-semibold);
+}
+
+.release-row__steps {
+  inline-size: 58px;
+}
+
+/* Title and, below it, what the item still waits for. */
+.release-row__main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.release-row__waits,
+.release-row__pulled {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A blocker planned after the release (#2046): the order cannot hold. A warning wraps, never cut. */
+.release-row__late {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+  white-space: normal;
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.release-row__late button {
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.release-row__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.release-row__number {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Finished items stay readable but step back. */
+.release-row--merged .release-row__title,
+.release-row--closed .release-row__title {
+  color: var(--color-text-muted);
+}
+
+.release-state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.release-state::before {
+  content: "";
+  flex: none;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--color-text-muted);
+  border-radius: 50%;
+}
+
+.release-state--open,
+.release-state--in-progress {
+  color: var(--color-text);
+}
+
+.release-state--in-progress::before {
+  border-color: var(--color-accent);
+}
+
+.release-state--merged::before {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+.release-state--closed::before {
+  background: var(--color-text-muted);
+}
+
+.release-reason {
+  flex: none;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.release-reason--label,
+.release-reason--priority {
+  color: var(--color-text);
+}
+
+.release-reason--priority {
+  border-color: var(--color-waiting);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .release-progress__bar,
+  .release-pulse__bar {
+    transition: none;
+  }
+}
+
+/* The fixed tracks leave the name too little room below this width: the repo rows go two-line. */
+@container release-tree (max-width: 47.5rem) {
+  /* A repository: name and buttons on the first line, its summary below. */
+  .release-row--repo {
+    grid-template-areas:
+      "caret head actions"
+      ". summary summary";
+    grid-template-columns: 12px minmax(0, 1fr) var(--release-actions);
+    row-gap: var(--space-1);
+    padding-block: var(--space-2);
+  }
+
+  .release-row--repo.release-row--focus {
+    grid-template-areas:
+      "caret head actions"
+      ". summary summary"
+      ". focus focus";
+  }
+
+  .release-row--repo > .release-row__summary {
+    justify-self: start;
+    text-align: start;
+  }
+
+  /* The next release's bar on a line of its own, below the name. */
+  .release-row--repo.release-row--pulse {
+    grid-template-areas:
+      "caret head actions"
+      ". pulse pulse"
+      ". summary summary";
+    grid-template-columns: 12px minmax(0, 1fr) var(--release-actions);
+  }
+
+  .release-row--repo.release-row--pulse.release-row--focus {
+    grid-template-areas:
+      "caret head actions"
+      ". pulse pulse"
+      ". summary summary"
+      ". focus focus";
+  }
+
+  .release-pulse {
+    grid-template-columns: 9em minmax(80px, 1fr) 3.5em 3.5em;
+    justify-self: stretch;
+  }
+
+  .release-pulse__title {
+    text-align: start;
+  }
+
+  /* A release: title and buttons on the first line, the open work and done/total below it, then
+     the bar; the title keeps the whole width beside the buttons. */
+  .release-row--release {
+    grid-template-areas:
+      "caret head head actions"
+      ". open fraction fraction"
+      ". bar bar bar";
+    grid-template-columns: 12px minmax(0, 1fr) auto var(--release-actions);
+    row-gap: var(--space-1);
+    padding-block: var(--space-2);
+  }
+
+  .release-row--release.release-row--focus {
+    grid-template-areas:
+      "caret head head actions"
+      ". open fraction fraction"
+      ". bar bar bar"
+      ". focus focus focus";
+  }
+
+  .release-row--release > .release-row__open {
+    justify-self: start;
+    text-align: start;
+  }
+
+  .release-row--loose {
+    grid-template-areas:
+      "caret head head actions"
+      ". open open open";
+  }
+}
+
+/* With the box and the priority (#1707) the item's tracks leave the title too little room below
+   this width. */
+@container release-tree (max-width: 47.5rem) {
+  /* Box, state, title, number and priority on the first line; "+" and "-" stay on the keys. */
+  .release-row--item {
+    grid-template-columns: 18px auto minmax(0, 1fr) auto auto;
+    row-gap: var(--space-1);
+    padding-block: var(--space-2);
+  }
+
+  .release-row--item .priority-actions,
+  .release-row--item .release-row__steps {
+    display: none;
+  }
+
+  .release-row--item .release-reason {
+    grid-column: 3;
+    justify-self: start;
+  }
+
+  .release-row--item .share-actions {
+    grid-column: 4;
+    justify-self: end;
+  }
+
+  .release-row--item .release-row__remove {
+    grid-column: 5;
+    justify-self: end;
+  }
+}
+
+/* Narrow tree (#1162): beside the number the hidden share and move buttons held a second line of
+   their own, left it empty under an item without a reason tag and cut the title to a dozen
+   letters. Here the title takes the whole first line and wraps to two; number, priority, reason
+   and the buttons share the second line, the buttons visible since that line is there anyway. */
+@container release-tree (max-width: 35rem) {
+  .release-row.release-row--item {
+    grid-template-columns: 18px auto minmax(0, 1fr) auto auto auto auto;
+  }
+
+  .release-row--item > .release-row__main {
+    grid-column: 3 / -1;
+  }
+
+  .release-row--item > .release-row__number {
+    grid-row: 2;
+    grid-column: 4;
+  }
+
+  .release-row--item > .release-row__priority {
+    grid-row: 2;
+    grid-column: 5;
+  }
+
+  /* Under state and title; a long tag ("Etiqueta de versión") wraps instead of running under
+     the number. */
+  .release-row--item .release-reason {
+    grid-row: 2;
+    grid-column: 2 / 4;
+    justify-self: start;
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .release-row--item .share-actions {
+    grid-row: 2;
+    grid-column: 6;
+  }
+
+  .release-row--item .release-row__remove {
+    grid-row: 2;
+    grid-column: 7;
+  }
+
+  .release-row.release-row--item .share-actions,
+  .release-row.release-row--item .release-row__move.release-row__remove {
+    opacity: 1;
+  }
+
+  .release-row--item .release-row__title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* The add dialog lists many issues: a wider sheet, one line per issue. */
+.label-dialog.release-dialog--wide {
+  width: min(560px, calc(100% - 2 * var(--space-4)));
+}
+
+/* In a short window the long release dialogs scroll; their title stays at the top edge, so a
+   confirmation brought into view at the bottom still says which dialog it belongs to. */
+.label-dialog.release-dialog--wide .label-dialog__title {
+  position: sticky;
+  top: calc(-1 * var(--space-4));
+  z-index: 1;
+  margin-inline: calc(-1 * var(--space-4));
+  margin-top: calc(-1 * var(--space-4));
+  margin-bottom: 0;
+  padding: var(--space-4) var(--space-4) var(--space-3);
+  background: var(--color-bg);
+}
+
+/* A field reached by Tab scrolls clear of the sticky title and buttons; without this it stays
+   hidden under the buttons in the smallest window (400 x 320, #1160). */
+.label-dialog.release-dialog--wide {
+  scroll-padding-block: 4.5rem;
+}
+
+/* Their buttons stay at the bottom edge. */
+.label-dialog.release-dialog--wide .label-dialog__actions {
+  position: sticky;
+  bottom: calc(-1 * var(--space-4));
+  margin-inline: calc(-1 * var(--space-4));
+  margin-bottom: calc(-1 * var(--space-4));
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.release-dialog__repo {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.input.release-dialog__select {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: var(--space-3);
+}
+
+.release-dialog__list {
+  max-height: min(40vh, 320px);
+  padding-inline-end: var(--space-1);
+}
+
+.release-dialog__issue {
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.release-dialog__issue-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.release-dialog__name {
+  margin-block-start: var(--space-2);
+}
+
+/* The reason of the version suggestion (#1142) under the field, or why there is none. */
+.release-dialog__why {
+  margin-block-start: calc(-1 * var(--space-2));
+  overflow-wrap: anywhere;
+}
+
+.release-dialog__why[data-state="failed"] {
+  color: var(--color-text);
+}
+
+/* The board's release toggle (spec 10): a flag, filled in accent while the issue is in. */
+.release-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.release-toggle:not([data-in="none"]) {
+  color: var(--color-accent-text);
+}
+
+.release-toggle:not([data-in="none"]) svg path {
+  fill: currentColor;
+}
+
+.release-toggle[aria-disabled="true"] {
+  cursor: default;
+}
+
+.release-toggle[aria-disabled="true"]:hover {
+  background: transparent;
+}
+
+/* "Release ändern" shows on hover and focus where a pointer can hover; touch keeps it visible. */
+@media (hover: hover) {
+  .release-row--item:not(:hover, :focus-within) .release-row__move {
+    opacity: 0;
+  }
+}
+
+/* A closed release's date beside its version. */
+.release-row__later-count {
+  margin-inline-start: var(--space-2);
+}
+
+/* The release choice: one radio row per release, the hint under the name. */
+.release-choice {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+}
+
+/* A legend keeps a default inline padding; line it up with the list and the options. */
+.release-choice > legend {
+  padding: 0;
+}
+
+.release-choice__option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 var(--space-2);
+  align-items: center;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.release-choice__option:has(input:checked) {
+  border-color: var(--color-border-strong);
+  background: var(--color-hover);
+}
+
+.release-choice__name {
+  overflow-wrap: anywhere;
+}
+
+.release-choice__hint {
+  grid-column: 2;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.release-reason--milestone:empty {
+  visibility: hidden;
+}
+
+/* A closed release under "N abgeschlossen" (#1419): its version, its date, "Wieder öffnen". */
+.release-row--closed-item {
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  min-height: 32px;
+  cursor: default;
+}
+
+.release-row--closed-item > .release-row__more:first-child {
+  grid-column: 2;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.release-row__reopen {
+  justify-self: end;
+}
+
+/* The release session that runs: stays visible, it is the person's own work. */
+.release-session-chip {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  cursor: pointer;
+}
+
+.release-session-chip__live {
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-end: 3px;
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: var(--color-success);
+}
+
+.release-session-chip:hover {
+  border-color: var(--color-border-strong);
+}
+
+/* A release run that is not done: version and where it is; a stuck one asks for the person. */
+.release-row--run {
+  grid-template-columns: 12px minmax(0, 1fr);
+}
+
+.release-row--run > .release-run__row {
+  grid-column: 2;
+}
+
+.release-run__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.release-run__row-state {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.release-run__dot {
+  flex: none;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+.release-row--run-failed .release-run__dot {
+  background: var(--color-waiting);
+}
+
+.release-row--run-failed .release-run__row {
+  color: var(--color-text);
+}
+
+.release-row--run-done .release-run__dot {
+  background: var(--color-text-muted);
+}
+
+/* The complete, run and settings sheets. */
+.release-dialog__after-input {
+  margin-block-start: calc(-1 * var(--space-2));
+}
+
+.release-run__open {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.release-run__open li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.release-run__plan {
+  margin-block-end: var(--space-2);
+}
+
+.release-run__steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.release-run__step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.release-run__step-name {
+  font-weight: var(--weight-medium);
+}
+
+.release-run__step-detail {
+  flex-basis: 100%;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.release-run__mark {
+  display: inline-flex;
+  flex: none;
+  inline-size: 16px;
+  color: var(--color-text-muted);
+}
+
+.release-run__step--done .release-run__mark {
+  color: var(--color-accent-text);
+}
+
+.release-run__step--failed .release-run__mark,
+.release-run__step--failed .release-run__state {
+  color: var(--color-danger);
+}
+
+.release-run__state {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.release-run__step--running .release-run__state {
+  color: var(--color-accent-text);
+}
+
+.release-run__step > .release-run__step-detail,
+.release-run__step > .release-run__output,
+.release-run__step > .release-run__actions,
+.release-run__step > .release-taken {
+  margin-inline-start: calc(16px + var(--space-2));
+}
+
+.release-run__badge {
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-waiting);
+  border-radius: var(--radius-2xs);
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.release-run__badge--quiet {
+  margin-inline-start: var(--space-2);
+  border-color: var(--color-border);
+  color: var(--color-text-muted);
+  font-weight: var(--weight-regular);
+}
+
+.release-run__notes,
+.release-run__output {
+  flex-basis: 100%;
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+
+.release-run__notes summary,
+.release-run__output summary {
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.release-run__notes pre,
+.release-run__output pre {
+  max-block-size: 30vh;
+  margin: var(--space-1) 0 0;
+  padding: var(--space-2);
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.release-run__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.release-run__actions {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.release-run__confirm {
+  margin-block-end: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-waiting);
+  border-radius: var(--radius-sm);
+}
+
+/* Brought into view in a sheet, it stops clear of the sticky title and the sticky buttons. */
+.label-dialog.release-dialog--wide .release-run__confirm {
+  scroll-margin-block: 4.5rem;
+}
+
+/* The buttons of a confirmation inside a sheet stay in their box, not at the sheet's edge. */
+.label-dialog.release-dialog--wide .release-run__confirm .label-dialog__actions {
+  position: static;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  border-top: 0;
+  background: none;
+}
+
+.release-run__reopen .release-choice__hint {
+  display: block;
+}
+
+/* A version's tag that exists already: the plain facts, the commits on hover. */
+.release-taken {
+  flex-basis: 100%;
+  margin: 0 0 var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 3px solid var(--color-waiting);
+  border-radius: var(--radius-sm);
+  background: var(--color-hover);
+}
+
+.release-taken__text,
+.release-taken__release {
+  margin: 0;
+}
+
+.release-taken__release {
+  margin-block-start: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* "Release verwerfen" stands apart at the start of the actions. */
+.release-run__discard {
+  margin-inline-end: auto;
+}
+
+.release-run__reopen {
+  margin-block-start: var(--space-2);
+}
+
+/* The steps editor of the release settings. */
+.release-steps {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+}
+
+.release-steps__legend {
+  display: flex;
+  align-items: center;
+  padding: 0;
+}
+
+.release-steps__list {
+  display: grid;
+  gap: var(--space-2);
+  max-block-size: min(45vh, 420px);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.release-steps__step {
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.release-steps__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.release-steps__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.release-steps__tools {
+  display: inline-flex;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+}
+
+.release-steps__tools button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.release-steps__field {
+  display: block;
+  margin-block-start: var(--space-2);
+}
+
+.release-steps__field .label-dialog__field ~ .input {
+  margin-bottom: 0;
+}
+
+.release-steps__field .input {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.release-steps__hint {
+  display: block;
+  margin: var(--space-1) 0 0;
+}
+
+.release-steps__code {
+  font-family: var(--font-mono);
+}
+
+.release-steps__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-block-start: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.release-steps__timeout {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.release-steps__timeout .input {
+  inline-size: 6em;
+}
+
+.release-steps__add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.release-steps__add select {
+  flex: 1 1 12em;
+  min-width: 0;
+}
+
+.release-steps__task {
+  box-sizing: border-box;
+  width: 100%;
+  margin-block-end: var(--space-2);
+}
+
+/* The default and the template tasks are four to six lines; show them whole (over the dialog
+   body's own minimum). */
+.label-dialog__body.release-steps__task {
+  min-height: 11em;
+}
+
+.release-steps__task-reset {
+  margin-block-end: var(--space-2);
+}
+
+/* Release settings (#1147): template picker, tabs, version scheme and assignment rules. */
+.release-setup__start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-end: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.release-setup__start .release-setup__hint,
+.release-setup__applied {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.release-setup__applied {
+  color: var(--color-accent-text);
+}
+
+.release-setup__body {
+  min-width: 0;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.release-setup__panel {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.release-setup__panel > .label-dialog__field,
+.release-setup__panel .release-steps__field .label-dialog__field {
+  margin: 0;
+}
+
+.release-setup__panel .release-steps__field {
+  margin: 0;
+}
+
+.release-setup__hint {
+  margin: 0;
+}
+
+/* The tag prefix (#2086) is its own setting after the scheme: a little more room above it. */
+.release-setup__tag-prefix {
+  margin-block-start: var(--space-2);
+}
+
+.release-setup__select {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  margin: 0;
+}
+
+.release-setup__inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.release-setup__grow {
+  flex: 1 1 10em;
+  min-width: 0;
+}
+
+.release-setup__short {
+  flex: 0 1 9em;
+  min-width: 6em;
+}
+
+.release-setup__number {
+  inline-size: 6em;
+}
+
+.release-setup__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.release-setup__line .input,
+.release-setup__row .input,
+.release-setup__inline .input,
+.release-setup__start .input {
+  margin: 0;
+  max-inline-size: 100%;
+}
+
+.release-setup__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.release-setup__chip {
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.release-setup__chip[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.release-setup__group {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.release-setup__group > legend {
+  padding: 0 var(--space-1);
+}
+
+.release-setup__group .label-dialog__check {
+  margin: 0;
+}
+
+.release-setup__raises {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.release-setup__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.release-setup__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  justify-self: start;
+  margin-block: var(--space-1);
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.release-setup__warnings {
+  margin-block-end: var(--space-2);
+}
+
+.release-rule {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.release-rule--off > :not(.release-steps__head) {
+  opacity: 0.55;
+}
+
+.release-rule__on {
+  flex: none;
+  margin: 0;
+}
+
+.release-rule__name {
+  flex: 1 1 10em;
+  min-width: 0;
+  margin: 0;
+  font-weight: var(--weight-medium);
+}
+
+.release-rule__sentence > span:first-child {
+  min-inline-size: 3em;
+  color: var(--color-text-muted);
+}
+
+.release-rule__conditions {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  list-style: none;
+}
+
+.release-rule__conditions:empty {
+  display: none;
+}
+
+.release-rule__condition .label-dialog__hint {
+  margin: var(--space-1) 0 0;
+}
+
+.release-run__dot--suggest {
+  background: var(--color-waiting);
+}
+
+/* The suggestions sheet. */
+.release-suggestions {
+  display: grid;
+  gap: var(--space-2);
+  max-block-size: min(50vh, 460px);
+  margin: var(--space-3) 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.release-suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.release-suggestion__text {
+  display: grid;
+  flex: 1 1 16em;
+  gap: 2px;
+  min-width: 0;
+}
+
+.release-suggestion__title {
+  overflow-wrap: anywhere;
+}
+
+.release-suggestion__number {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.release-suggestion__why {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.release-suggestion__actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+/* "2 Vorschläge" on the repository row: what waits for the person stays visible when closed. */
+.release-row__suggestions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 1px var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.release-row__suggestions:hover {
+  border-color: var(--color-waiting);
+}
+
+/* Four tabs with problem counts do not fit a narrow window in one line: they wrap, never clip. */
+.release-setup__start ~ .tabs {
+  flex-wrap: wrap;
+}
+
+/* A condition, a raise and the "Wenn …"/"Dann …" sentences read as one line where they fit and
+   wrap only in a narrow window: the controls take their own width, not the whole line. */
+.release-setup__line > .input,
+.release-setup__line > .release-setup__inline {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+.release-setup__line > .release-setup__grow,
+.release-setup__line > .input.release-setup__grow {
+  flex: 1 1 10em;
+}
+
+/* The rules grow with the dialog, which scrolls as a whole; no second scroll area inside it. */
+.release-setup__rules,
+.release-setup__body .release-steps__list {
+  max-block-size: none;
+  overflow: visible;
+}
+
+/* The template's name stays readable: in a narrow window "Übernehmen" moves under the choice. */
+.release-setup__start > .release-setup__grow {
+  flex-basis: 16em;
+}
+
+.release-setup__panel > .release-steps__task-reset {
+  justify-self: start;
+}
+
+/* The plan still loading (#1421): the shared load line. */
+.release__loading {
+  max-inline-size: 28rem;
+}
+
+/* A release being removed, closed or reopened (#1512): the row dims, the working mark and one
+   short line say that it runs and, after a moment, how far it is. */
+.release-row--working .release-row__release,
+.release-row--working .release-row__more > bdi,
+.release-row--working .release-row__later-count {
+  opacity: 0.55;
+}
+
+.release-row__work {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.release-row__work-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Search, filters and the batch bar above the tree (#1707). */
+.release-batch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0 var(--space-1);
+}
+
+/* The filter row stays one line at every width: the search takes the room the filters leave and,
+   where they do not fit beside its minimum, the least important ones move into "Filter (n)"
+   (releaseToolbar.ts). */
+.release-batch__search-row {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.release-batch__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.release-batch__search {
+  position: relative;
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  min-width: 10rem;
+  color: var(--color-text-muted);
+}
+
+.release-batch__search > svg {
+  position: absolute;
+  inset-inline-start: var(--space-2);
+  pointer-events: none;
+}
+
+.input.release-batch__query {
+  box-sizing: border-box;
+  width: 100%;
+  padding-inline-start: calc(var(--space-2) + 20px);
+  text-overflow: ellipsis;
+}
+
+/* The filters: compact controls as wide as their text, never squeezed below it. */
+.release-batch__filters {
+  display: inline-flex;
+  flex: none;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.input.release-batch__select--active,
+.input.release-batch__toggle--active {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent-soft);
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+}
+
+/* As wide as the chosen option where the engine can (`field-sizing`), else the widest one. */
+.input.release-batch__select {
+  flex: none;
+  width: auto;
+  min-width: 0;
+  field-sizing: content;
+}
+
+/* A select-like button with a popover: the repo filter (#1844) and "Filter (n)". */
+.release-batch__pop {
+  display: inline-flex;
+  flex: none;
+}
+
+.release-batch__pop--button {
+  position: relative;
+}
+
+.input.release-batch__toggle {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  max-width: 14rem;
+  padding-inline-end: calc(var(--space-2) + 16px);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--color-text-muted) 50%),
+    linear-gradient(135deg, var(--color-text-muted) 50%, transparent 50%);
+  background-position:
+    right calc(var(--space-2) + 5px) center,
+    right var(--space-2) center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.input.release-batch__toggle:dir(rtl) {
+  background-position:
+    left var(--space-2) center,
+    left calc(var(--space-2) + 5px) center;
+}
+
+.release-batch__toggle-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* "Filter (n)" while every filter fits: measured, not shown. */
+.release-batch__ghost {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Floating: in the flow the popover would push the row and the tree around. */
+.release-batch__popover {
+  position: absolute;
+  z-index: 5;
+  inset-block-start: calc(100% + var(--space-1));
+  inset-inline-start: 0;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 12rem;
+  max-width: calc(100vw - 2 * var(--space-4));
+  max-height: min(70vh, 28rem);
+  overflow: auto;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-popover);
+}
+
+.release-batch__popover--wide {
+  width: 20rem;
+}
+
+/* "Filter (n)" hangs at the row's end, where the button is. */
+.release-batch__pop--row > .release-batch__popover {
+  inset-inline: auto 0;
+  width: min(20rem, 100%);
+}
+
+/* The repo list inside a popover lies in its flow. */
+.release-batch__popover .picker__popup {
+  box-shadow: none;
+}
+
+.release-batch__more {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+}
+
+.release-batch__more-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.release-batch__more-field > label {
+  color: var(--color-text-muted);
+}
+
+.release-batch__more .input.release-batch__select {
+  width: 100%;
+}
+
+.release-batch__more > .release-batch__link {
+  align-self: flex-start;
+}
+
+.release-batch__link {
+  min-height: 28px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.release-batch__link:hover {
+  text-decoration: underline;
+}
+
+/* The count gives way last: it shortens before any control would. Empty, it takes no gap. */
+.release-batch__found {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.release-batch__found:empty {
+  margin-inline-start: calc(-1 * var(--space-2));
+}
+
+/* The bar of a selection: count first, then what it does to the selected issues. */
+.release-batch__bar {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+}
+
+.release-batch__count {
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.release__no-match {
+  margin: 0 var(--space-1);
+  color: var(--color-text-muted);
+}
+
+/* The batch label dialog: one box per label, a dash where only part of the selection has it. */
+.release-batch__labels {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-block-size: min(50vh, 22rem);
+  margin: var(--space-2) 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+}
+
+.release-batch__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.release-batch__label:hover {
+  background: var(--color-hover);
+}
+
+.release-batch__change {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* The suggestion's reason or failure (#1142) and, under it, the script's output or the details. */
+.release-dialog__why-block {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* Live autopilot and background-activity strip above the release tree (#2412). */
+.release-activity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0 var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+}
+
+.release-activity__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+
+.release-activity__headline {
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.release-activity__machines {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.release-activity__machine {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-bg);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.release-activity__links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.release-activity__link {
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.release-activity__link:hover {
+  color: var(--color-text);
+}
+
+.release-activity__items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.release-activity__item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.release-activity__item::before {
+  content: "";
+  flex: none;
+  align-self: center;
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: currentcolor;
+  opacity: 0.75;
+}
+
+.release-activity__tone--muted,
+.release-row__status--muted {
+  color: var(--color-text-muted);
+}
+
+.release-activity__tone--active,
+.release-row__status--active {
+  color: var(--color-accent-text);
+}
+
+.release-activity__tone--waiting,
+.release-row__status--waiting {
+  color: var(--color-waiting);
+}
+
+.release-activity__tone--danger,
+.release-row__status--danger {
+  color: var(--color-danger);
+}
+
+.release-activity__tone--triage,
+.release-row__status--triage {
+  color: var(--color-kind-triage);
+}
+
+.release-activity__tone--resolver,
+.release-row__status--resolver {
+  color: var(--color-kind-resolver);
+}
+
+/* Repository autopilot paused tag on the repo row (#2412). */
+.release-row__paused-tag {
+  align-self: center;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+/* Per-issue live autopilot / waiting status under its title (#2412). */
+.release-row__status {
+  font-size: var(--text-sm);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,69 @@
+/* "Release zuordnen …" next to an issue (#1439): a quiet 28px flag like the priority steps,
+   visible on hover or focus of its row (`.priority-host`), always where `--always` says so. */
+.release-assign {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 28px;
+  block-size: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.release-assign:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.release-assign[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.release-assign[aria-disabled="true"]:hover {
+  border-color: transparent;
+  background: none;
+  color: var(--color-text-muted);
+}
+
+@media (hover: hover) {
+  .priority-host:not(:hover, :focus-within) .release-assign:not(.release-assign--always) {
+    opacity: 0;
+  }
+}
+
+/* In a repo's issue list it keeps the row's end padding. */
+.repo-items__item > .release-assign {
+  margin-inline-end: var(--space-2);
+}
+
+/* On a worker tile it shares the head's grid cell at the end of its last line (below the state,
+   which stays readable), above the tile's click layer (`.wtile__open::after`, which spans the
+   whole tile, so the wrapper stays unpositioned). The lines below the head leave room for it. */
+.wtile__top {
+  display: grid;
+  min-width: 0;
+}
+
+.wtile__top > * {
+  grid-area: 1 / 1;
+}
+
+.wtile__release {
+  position: relative;
+  z-index: 2;
+  align-self: end;
+  justify-self: end;
+  margin-block-end: var(--space-1);
+  margin-inline-end: var(--space-2);
+}
+
+.wtile__top:has(> .wtile__release) :is(.wtile__meta, .wtile__wait) {
+  padding-inline-end: calc(28px + var(--space-2));
+}

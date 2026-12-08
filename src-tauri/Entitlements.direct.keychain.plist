@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!--
+    Direct download with the data protection keychain (#126). Used only together with
+    tauri.keychain.direct.conf.json, which embeds the Developer ID provisioning profile: these
+    are restricted entitlements, and macOS kills a signed app that claims them without a
+    matching profile. Same values as in the profile; the shared group is listed first, so it is
+    the default group of new items. See docs/permissions.md ("Keychain").
+    The second group is the one of the former identifier (0.1.x): only the app claims it, so it
+    can move the tokens stored there into the shared group once (crates/core/src/
+    identity_migration.rs). The profile allows it (keychain-access-groups <team>.*). Remove it
+    once no 0.1.x install is left; scripts/check-identifier.py allowlists exactly this line.
+  -->
+  <key>com.apple.application-identifier</key>
+  <string>Q7V3X27S2U.de.gitoodo.app</string>
+  <key>com.apple.developer.team-identifier</key>
+  <string>Q7V3X27S2U</string>
+  <key>keychain-access-groups</key>
+  <array>
+    <string>Q7V3X27S2U.de.gitoodo.app</string>
+    <string>Q7V3X27S2U.online.lindstedt.gitoodo</string>
+  </array>
+</dict>
+</plist>

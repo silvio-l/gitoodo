@@ -1,0 +1,1019 @@
+/*
+ * System graphic (#748) and the hero's background layer. Appended to assets/site.css by
+ * site/build.ts. Brand: teal for handled work, magenta only for "waiting on you", 1px lines, flat
+ * slabs, no glow (DESIGN.md). The aspect boxes are reserved here, so nothing shifts when the WebGL
+ * canvas replaces the SVG; model.test.ts checks them against the scene model.
+ */
+
+.sys {
+  padding-block: var(--section-gap) 0;
+}
+
+/* The role line and the proof points of the control claim, under the intro. */
+.sys .head p.sys__role {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.sys__proofs {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+  color: var(--ink-muted);
+}
+
+.sys__proofs li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  text-align: start;
+}
+
+/* A small teal check before each point (physical sides: a check is not mirrored in RTL). */
+.sys__proofs li::before {
+  content: "";
+  flex: none;
+  inline-size: 8px;
+  block-size: 4px;
+  border-bottom: 2px solid var(--accent);
+  border-left: 2px solid var(--accent);
+  transform: translateY(-3px) rotate(-45deg);
+}
+
+.sys__proofs code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+@media (max-width: 767.98px) {
+  .sys__proofs {
+    font-size: 14px;
+  }
+}
+
+.sys__figure {
+  margin-block-start: 48px;
+}
+
+.sys__stage {
+  position: relative;
+  /* frame(LAYOUTS.wide) */
+  aspect-ratio: 2.1107;
+  inline-size: 100%;
+  /* The box size is known from the aspect ratio, so the browser may skip laying out and painting
+     the SVG until it comes near the viewport: the hero's first paint (LCP) does not wait for it. */
+  content-visibility: auto;
+  /* The scene is a picture of a flow from left to right; it is not mirrored in RTL. */
+  direction: ltr;
+}
+
+.sys__svg,
+.sys__canvas {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.sys__svg--tall {
+  display: none;
+}
+
+.sys__canvas {
+  opacity: 0;
+  transition: opacity 600ms var(--ease);
+}
+
+.sys[data-mode="animated"] .sys__canvas.is-ready {
+  opacity: 1;
+}
+
+.sys[data-mode="animated"] .sys__svg {
+  opacity: 0;
+  transition: opacity 600ms var(--ease);
+}
+
+@media (max-width: 767.98px) {
+  .sys__stage {
+    /* frame(LAYOUTS.tall) */
+    aspect-ratio: 0.9646;
+  }
+
+  .sys__svg--wide {
+    display: none;
+  }
+
+  .sys__svg--tall {
+    display: block;
+  }
+}
+
+/* SVG frame: colours from the page tokens, so it follows light and dark. */
+.sys__svg .sys__top {
+  fill: var(--surface);
+  stroke: var(--line-strong);
+  stroke-width: 0.018;
+  stroke-linejoin: round;
+}
+
+.sys__svg .sys__side {
+  fill: var(--sys-side);
+  stroke: var(--line-strong);
+  stroke-width: 0.018;
+  stroke-linejoin: round;
+}
+
+/* Every tile in its group's hue: a light tint, the outline and the icon (see the role palette). */
+.sys__svg .sys__node .sys__top {
+  fill: var(--g-wash);
+  stroke: color-mix(in srgb, var(--g) 70%, var(--line-strong));
+}
+
+.sys__svg .sys__node--host .sys__top {
+  fill: var(--surface-2);
+}
+
+/* Active (the issue is here): the stronger fill and a full outline, distinct from the rest tint. */
+.sys__svg .is-active .sys__top {
+  fill: var(--g-strong);
+  stroke: var(--g);
+  stroke-width: 0.03;
+}
+
+.sys__svg .is-waiting .sys__top {
+  fill: var(--sys-waiting-wash);
+  stroke: var(--waiting);
+}
+
+.sys__svg .sys__glyph {
+  fill: none;
+  stroke: var(--g);
+  stroke-width: 0.026;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sys__svg .sys__glyph-dot {
+  fill: var(--g);
+}
+
+.sys__svg .is-waiting .sys__glyph {
+  stroke: var(--waiting);
+}
+
+.sys__svg .is-waiting .sys__glyph-dot {
+  fill: var(--waiting);
+}
+
+.sys__svg .sys__path {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 0.022;
+  stroke-linejoin: round;
+}
+
+.sys__svg .sys__path--return {
+  stroke-dasharray: 0.08 0.08;
+}
+
+/* The quieter way in: an issue opened directly in the forge. */
+.sys__svg .sys__path--faint,
+.sys__svg .sys__arrow--faint {
+  opacity: 0.45;
+}
+
+.sys__svg .sys__arrow {
+  fill: var(--line-strong);
+}
+
+.sys__svg .sys__token {
+  fill: var(--accent);
+}
+
+.sys__svg .sys__token-halo {
+  fill: var(--accent);
+  opacity: 0.16;
+}
+
+.sys__svg .sys__token--waiting {
+  fill: var(--waiting);
+}
+
+.sys__svg .sys__token--failed,
+.sys__svg .sys__token--failed-halo {
+  fill: var(--ink);
+}
+
+.sys__svg .sys__token--failed-halo {
+  opacity: 0.14;
+}
+
+/* An empty worker slot: a dashed outline on its machine (a worker exists only while it runs). */
+.sys__svg .sys__ghost {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 0.018;
+  stroke-dasharray: 0.07 0.06;
+}
+
+.sys__svg .sys__token--waiting-halo {
+  fill: var(--waiting);
+  opacity: 0.18;
+}
+
+.sys__svg .sys__label {
+  fill: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 0.26px;
+  font-weight: 600;
+}
+
+.sys__svg .sys__label--kind {
+  fill: var(--ink-muted);
+  font-size: 0.2px;
+  font-weight: 500;
+}
+
+/* Forge marks: one colour, black in light and white in dark (as GitHub's mark requires). */
+.sys__mark {
+  fill: var(--sys-brand);
+}
+
+.js .sys__svg .sys__mark,
+.js .sys__svg .sys__wordmark,
+.js .sys__svg .sys__you {
+  display: none;
+}
+
+/* The product owner's avatar (idea and app): a line person in a circle, like the tile glyphs. */
+.sys__you {
+  fill: none;
+  stroke: var(--ink-muted);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.sys__you-ring {
+  fill: var(--surface-2);
+}
+
+/*
+ * Role palette (DESIGN.md, "System graphic roles"): one hue per group of the graphic. `--sys-<g>`
+ * draws outlines, icons and chip borders (>= 3:1 on the surface, also as text >= 4.5:1), `-wash`
+ * tints a tile at rest, `-strong` fills it while the issue is there (the active state). Magenta
+ * stays reserved for "waiting on you"; system.ts reads the same tokens for the WebGL scene.
+ */
+:root {
+  --sys-owner: #b45309;
+  --sys-owner-wash: #fdf4e4;
+  --sys-owner-strong: #fbdfae;
+  --sys-forge: #1d4ed8;
+  --sys-forge-wash: #edf2fd;
+  --sys-forge-strong: #cddbfb;
+  --sys-brain: #6d28d9;
+  --sys-brain-wash: #f3eefc;
+  --sys-brain-strong: #dccdf8;
+  --sys-workers: #126b67;
+  --sys-workers-wash: #e9f4f3;
+  --sys-workers-strong: #c2e4e1;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --sys-owner: #f2a33a;
+    --sys-owner-wash: #2b241b;
+    --sys-owner-strong: #4d3816;
+    --sys-forge: #73a1f7;
+    --sys-forge-wash: #1e2330;
+    --sys-forge-strong: #213760;
+    --sys-brain: #ad92f5;
+    --sys-brain-wash: #252130;
+    --sys-brain-strong: #3c2f63;
+    --sys-workers: #33c2bc;
+    --sys-workers-wash: #1c2a2a;
+    --sys-workers-strong: #1b4a47;
+  }
+}
+
+:root[data-theme="dark"] {
+  --sys-owner: #f2a33a;
+  --sys-owner-wash: #2b241b;
+  --sys-owner-strong: #4d3816;
+  --sys-forge: #73a1f7;
+  --sys-forge-wash: #1e2330;
+  --sys-forge-strong: #213760;
+  --sys-brain: #ad92f5;
+  --sys-brain-wash: #252130;
+  --sys-brain-strong: #3c2f63;
+  --sys-workers: #33c2bc;
+  --sys-workers-wash: #1c2a2a;
+  --sys-workers-strong: #1b4a47;
+}
+
+.sys--owner {
+  --g: var(--sys-owner);
+  --g-wash: var(--sys-owner-wash);
+  --g-strong: var(--sys-owner-strong);
+}
+
+.sys--forge {
+  --g: var(--sys-forge);
+  --g-wash: var(--sys-forge-wash);
+  --g-strong: var(--sys-forge-strong);
+}
+
+.sys--brain {
+  --g: var(--sys-brain);
+  --g-wash: var(--sys-brain-wash);
+  --g-strong: var(--sys-brain-strong);
+}
+
+.sys--workers {
+  --g: var(--sys-workers);
+  --g-wash: var(--sys-workers-wash);
+  --g-strong: var(--sys-workers-strong);
+}
+
+:root {
+  --sys-brand: #000;
+  --sys-side: #ececf0;
+  --sys-teal-wash: #e7f3f2;
+  --sys-waiting-wash: #f6eaf6;
+}
+
+/* Dark: the system preference unless the page's theme switch chose light, or the switch chose dark. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --sys-brand: #fff;
+    --sys-side: #151518;
+    --sys-teal-wash: #1d3433;
+    --sys-waiting-wash: #3a2639;
+  }
+}
+
+:root[data-theme="dark"] {
+  --sys-brand: #fff;
+  --sys-side: #151518;
+  --sys-teal-wash: #1d3433;
+  --sys-waiting-wash: #3a2639;
+}
+
+/* Label chips: crisp HTML over the scene, positioned by client.ts. */
+.sys__chips {
+  display: none;
+}
+
+.js .sys__chips {
+  display: block;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.js .sys__label {
+  display: none;
+}
+
+.sys__chip {
+  position: absolute;
+  /* Physical on purpose: client.ts sets left/top in the LTR stage, also in RTL pages. */
+  left: 0;
+  top: 0;
+  transform: translate(-50%, calc(-100% - 6px));
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 13px/1.3 var(--font-ui);
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: help;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+  transition:
+    border-color 160ms var(--ease),
+    color 160ms var(--ease),
+    background-color 160ms var(--ease);
+  /* Chips carry their language's direction even though the stage itself is LTR. */
+  direction: inherit;
+}
+
+[dir="rtl"] .sys__chip {
+  direction: rtl;
+}
+
+.sys__chip[data-place-wide="below"] {
+  transform: translate(-50%, 8px);
+}
+
+@media (max-width: 767.98px) {
+  .sys__chip[data-place-tall="above"] {
+    transform: translate(-50%, calc(-100% - 6px));
+  }
+
+  .sys__chip[data-place-tall="below"] {
+    transform: translate(-50%, 8px);
+  }
+
+  .sys__chip[data-place-tall="left"] {
+    transform: translate(calc(-100% - 10px), -50%);
+  }
+
+  .sys__chip[data-place-tall="right"] {
+    transform: translate(10px, -50%);
+  }
+}
+
+/* Forge chip: the word and the marks of the supported forges; app chip: the product owner's avatar
+   and the full Gitoodo wordmark (DESIGN.md, Brand); idea chip: the avatar and the word. */
+.sys__chip--forge,
+.sys__chip--human,
+.sys__chip--idea {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.sys__marks {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sys__chip .sys__mark {
+  display: block;
+  inline-size: 14px;
+  block-size: 14px;
+}
+
+.sys__chip--human,
+.sys__chip--idea {
+  gap: 6px;
+  padding-inline-start: 5px;
+}
+
+.sys__chip .sys__wordmark {
+  display: block;
+  flex: none;
+  /* 16px high at the wordmark's aspect (767.3 x 182.9); a flex item would shrink an auto width. */
+  inline-size: 67.1px;
+  block-size: 16px;
+}
+
+.sys__chip .sys__you {
+  display: block;
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+.sys__chip-kind {
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.sys__chip.is-active .sys__chip-kind,
+.sys__chip.is-waiting .sys__chip-kind {
+  color: inherit;
+}
+
+/* Phones: the host chips stack what (Workers) over where, so they stay narrow. */
+@media (max-width: 767.98px) {
+  .sys__chip--local,
+  .sys__chip--remote {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-block: 3px 4px;
+    border-radius: 12px;
+    line-height: 1.2;
+  }
+
+  .sys__chip-kind {
+    font-size: 10.5px;
+    letter-spacing: 0.02em;
+  }
+
+  .sys__chip-sep {
+    display: none;
+  }
+
+  .sys__chip .sys__mark {
+    inline-size: 13px;
+    block-size: 13px;
+  }
+
+  .sys__marks {
+    gap: 4px;
+  }
+}
+
+.sys__chip-short {
+  display: none;
+}
+
+/* Narrow phones: the question card's chip says only who (its full name stays the label). */
+@media (max-width: 479.98px) {
+  .sys__chip-long {
+    display: none;
+  }
+
+  .sys__chip-short {
+    display: inline;
+  }
+}
+
+.sys__chip:not([data-placed]) {
+  visibility: hidden;
+}
+
+/* Chips carry their group's hue in the border; active: the group's fill and a full ring. */
+.sys__chip {
+  border-color: color-mix(in srgb, var(--g) 55%, var(--line));
+}
+
+.sys__chip.is-active,
+.sys__chip:hover,
+.sys__chip[aria-expanded="true"] {
+  border-color: var(--g);
+  box-shadow: 0 0 0 1px var(--g);
+}
+
+.sys__chip.is-active {
+  background: var(--g-strong);
+}
+
+.sys__chip.is-waiting {
+  border-color: var(--waiting);
+  box-shadow: 0 0 0 1px var(--waiting);
+  color: var(--waiting);
+}
+
+.sys__chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 767.98px) {
+  .sys__chip {
+    padding: 3px 8px;
+    font-size: 12px;
+  }
+}
+
+/* Narrow wide layout (768-1099px): smaller chips, the host chips stacked (what over where), so
+   neighbouring chips do not run into each other. */
+@media (min-width: 768px) and (max-width: 1099.98px) {
+  .sys__chip {
+    padding: 3px 8px;
+    font-size: 12px;
+  }
+
+  .sys__chip--human,
+  .sys__chip--idea {
+    padding-inline-start: 4px;
+  }
+
+  .sys__chip--local,
+  .sys__chip--remote {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-block: 3px 4px;
+    border-radius: 12px;
+    line-height: 1.2;
+  }
+
+  .sys__chip--local .sys__chip-sep,
+  .sys__chip--remote .sys__chip-sep {
+    display: none;
+  }
+
+  .sys__chip--local .sys__chip-kind,
+  .sys__chip--remote .sys__chip-kind {
+    font-size: 10.5px;
+  }
+
+  .sys__chip .sys__mark {
+    inline-size: 12px;
+    block-size: 12px;
+  }
+
+  .sys__marks {
+    gap: 4px;
+  }
+
+  .sys__chip .sys__wordmark {
+    inline-size: 58.7px;
+    block-size: 14px;
+  }
+
+  .sys__chip .sys__you {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 899.98px) {
+  .sys__chip {
+    padding-inline: 7px;
+    font-size: 11.5px;
+  }
+
+  .sys__marks {
+    gap: 3px;
+  }
+
+  .sys__chip .sys__mark {
+    inline-size: 11px;
+    block-size: 11px;
+  }
+
+  /* The classifier's chip floats a little higher, clear of the forge chip's corner. */
+  .sys__chip--classifier {
+    transform: translate(-50%, calc(-100% - 12px));
+  }
+}
+
+/*
+ * Dispatcher chip: one pip per worker slot (two per machine), filled while a worker runs there. All
+ * four filled is the limit: the next ready issue waits in the queue.
+ */
+.sys__chip--dispatcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sys__slots {
+  display: inline-grid;
+  grid-template-columns: repeat(4, 7px);
+  gap: 3px;
+}
+
+.sys__slots i {
+  display: block;
+  inline-size: 7px;
+  block-size: 7px;
+  border: 1px solid var(--sys-workers);
+  border-radius: 2px;
+  transition: background-color 200ms var(--ease);
+}
+
+.sys__slots i.is-on {
+  background: var(--sys-workers);
+}
+
+/*
+ * Label tags: the label an issue carries, riding with its token where a station decides it (model
+ * `tagAt`). Colour by label: `ready` in the classifier's violet, `in-progress` in the workers' teal,
+ * `needs-human` in magenta, the one colour for "waiting on you", `stalled` in ink.
+ */
+.sys__tag {
+  --tag: var(--sys-brain);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 2px 7px;
+  border: 1px solid var(--tag);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--tag);
+  font: 600 12px/1.3 var(--font-ui);
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 16px));
+  /* Labels are code; they read left to right on every page. */
+  direction: ltr;
+}
+
+.sys__tag[hidden],
+.sys__tag:not([data-placed]) {
+  display: none;
+}
+
+.sys__tag--in-progress {
+  --tag: var(--sys-workers);
+}
+
+.sys__tag--needs-human {
+  --tag: var(--waiting);
+}
+
+/* `stalled` in ink, as failing checks are on the board; magenta stays for "waiting on you". */
+.sys__tag--stalled {
+  --tag: var(--ink);
+}
+
+.sys__tag-issue {
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 11px;
+}
+
+.sys__tag .sys__tag-label {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.sys__tag.is-struck .sys__tag-label {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
+/* The classifier's decision: the label it sets, filled in its colour, as it pops in. */
+.sys__tag.is-decision:not(.is-struck) {
+  background: color-mix(in srgb, var(--tag) 14%, var(--surface));
+  animation: sys-tag-pop 360ms var(--ease);
+}
+
+@keyframes sys-tag-pop {
+  from {
+    scale: 0.7;
+  }
+}
+
+/* Narrow wide layout: the host chips stand close to the dispatcher; smaller tags lean left. */
+@media (min-width: 768px) and (max-width: 1099.98px) {
+  .sys__tag {
+    gap: 4px;
+    padding: 1px 5px;
+    transform: translate(-72%, calc(-100% - 12px));
+  }
+
+  .sys__tag .sys__tag-label {
+    font-size: 10.5px;
+  }
+
+  .sys__tag-issue {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .sys__tag {
+    padding: 1px 6px;
+    font-size: 11px;
+  }
+
+  .sys__tag .sys__tag-label {
+    font-size: 11px;
+  }
+
+  .sys__tag-issue {
+    font-size: 10px;
+  }
+
+  .sys__tag[data-place-tall="below"] {
+    transform: translate(-50%, 14px);
+  }
+
+  .sys__tag[data-place-tall="right"] {
+    transform: translate(12px, -50%);
+  }
+
+  .sys__tag[data-place-tall="left"] {
+    transform: translate(calc(-100% - 12px), -50%);
+  }
+}
+
+/* Status bar: the followed issue's state, a node's explanation on hover or focus, the toggle. */
+.sys__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-block-size: 44px;
+  margin-block-start: 16px;
+  padding-block: 10px;
+  padding-inline: 16px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  font-size: 15px;
+  color: var(--ink-muted);
+}
+
+.sys__line,
+.sys__explain {
+  flex: 1;
+  min-inline-size: 0;
+  max-inline-size: none;
+}
+
+.sys__line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sys__line[hidden],
+.sys__explain[hidden] {
+  display: none;
+}
+
+.sys__dot {
+  flex: none;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.sys__line.is-waiting .sys__dot {
+  background: var(--waiting);
+}
+
+.sys__line.is-waiting .sys__text {
+  color: var(--waiting);
+}
+
+.sys__line.is-failed .sys__dot {
+  background: var(--ink);
+}
+
+.sys__issue {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.sys__explain {
+  color: var(--ink);
+}
+
+.sys__explain code,
+.sys__explain :is(span) code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+.sys__toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 32px;
+  padding-inline: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink);
+  font: 500 14px/1 var(--font-ui);
+  cursor: pointer;
+}
+
+.sys__toggle[hidden] {
+  display: none;
+}
+
+.sys__toggle:hover {
+  background: var(--hover);
+}
+
+.sys__toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Pause bars while playing, a play triangle while paused. */
+.sys__icon {
+  inline-size: 10px;
+  block-size: 10px;
+  border-inline: 3px solid currentColor;
+  box-sizing: border-box;
+  border-block: 0;
+  inline-size: 10px;
+  background: transparent;
+}
+
+.sys__toggle[aria-pressed="true"] .sys__icon {
+  border: 0;
+  inline-size: 0;
+  block-size: 0;
+  border-block: 5px solid transparent;
+  border-inline-start: 9px solid currentColor;
+}
+
+[dir="rtl"] .sys__toggle[aria-pressed="true"] .sys__icon {
+  transform: scaleX(-1);
+}
+
+@media (max-width: 479.98px) {
+  .sys__bar {
+    flex-wrap: wrap;
+    font-size: 14px;
+  }
+
+  /* Room for two lines, so a longer state never moves the page while the graphic runs. */
+  .sys__line {
+    min-block-size: calc(2 * 1.55em);
+  }
+
+  .sys__toggle-label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .sys__toggle {
+    padding-inline: 10px;
+  }
+}
+
+/*
+ * Hero background layer: a depth field of the flow from ideas to the merge behind the hero text
+ * (hero.ts). The colours are the system graphic's role palette (`--sys-<group>`, light and dark
+ * above); hero.ts reads them from this element. The mask keeps the
+ * column under the copy quiet (text stays AA over the brightest frame) and fades out above the stack.
+ */
+.hero-3d {
+  --hero-gl-idea: var(--sys-owner, #b45309);
+  --hero-gl-forge: var(--sys-forge, #1d4ed8);
+  --hero-gl-brain: var(--sys-brain, #6d28d9);
+  --hero-gl-done: var(--sys-workers, var(--accent));
+  --hero-gl-field: var(--accent);
+  --hero-gl-blend: normal;
+  --hero-gl-alpha: 1;
+  --hero-gl-calm: rgb(0 0 0 / 15%);
+  /* Half width of the quiet column under the copy; capped on very wide windows. */
+  --hero-gl-rx: 37%;
+
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  block-size: min(760px, 100%);
+  z-index: -2; /* behind the hero's dot grid (.hero::before, z-index -1) */
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1200ms var(--ease);
+  /* The scene is a flow from left to right; it is not mirrored in RTL. */
+  direction: ltr;
+  mask-image:
+    linear-gradient(to bottom, #000 0%, #000 72%, transparent 96%),
+    radial-gradient(
+      ellipse var(--hero-gl-rx) 42% at 50% 50%,
+      var(--hero-gl-calm) 0%,
+      var(--hero-gl-calm) 72%,
+      #000 100%
+    );
+  mask-composite: intersect;
+}
+
+@media (min-width: 1460px) {
+  .hero-3d {
+    --hero-gl-rx: 540px;
+  }
+}
+
+/* Phones: the copy spans the width, so the whole field stays quiet and brightens above the copy. */
+@media (max-width: 767px) {
+  .hero-3d {
+    mask-image: linear-gradient(
+      to bottom,
+      #000 0%,
+      var(--hero-gl-calm) 26%,
+      var(--hero-gl-calm) 78%,
+      transparent 96%
+    );
+    mask-composite: add;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .hero-3d {
+    --hero-gl-blend: add;
+    --hero-gl-alpha: 0.85;
+    --hero-gl-calm: rgb(0 0 0 / 18%);
+  }
+}
+
+:root[data-theme="dark"] .hero-3d {
+  --hero-gl-blend: add;
+  --hero-gl-alpha: 0.85;
+  --hero-gl-calm: rgb(0 0 0 / 18%);
+}
+
+.hero-3d.is-ready {
+  opacity: 1;
+}
+
+.hero-3d canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}

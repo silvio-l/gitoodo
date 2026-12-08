@@ -1,0 +1,20 @@
+/* List and detail side by side (#491, #493). The list width comes from the divider between them
+   (src/ui/PaneSplitter.tsx), which also draws the line. */
+.list-detail {
+  display: grid;
+  grid-template-columns: 380px 1px minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+
+.list-detail__list,
+.list-detail__detail {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.list-detail__detail {
+  container: list-detail / inline-size;
+  background: var(--color-bg);
+}

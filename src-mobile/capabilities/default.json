@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "default",
+  "description": "The page pairs and calls the desktop only through the app's five commands; the device key stays in Rust and the system's secure store.",
+  "windows": ["main"],
+  "permissions": ["allow-paired", "allow-pair", "allow-call", "allow-route", "allow-forget"]
+}

@@ -1,0 +1,47 @@
+/* Repository findings (#477): an inline card at the repository, no dialog. */
+.orch-findings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0 var(--space-2) var(--space-3);
+}
+
+.orch-finding {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.orch-finding__title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.orch-finding__text {
+  flex: 1 1 16em;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.orch-finding__options,
+.orch-finding__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.orch-finding__status {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.orch-finding__status:empty {
+  display: none;
+}

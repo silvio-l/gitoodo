@@ -1,0 +1,333 @@
+/* Agent session per repository (#433): open button, workspace dialog and the "opened" notice. */
+.agent-session-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.agent-session-button--compact {
+  flex: none;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.agent-session-button--compact:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.agent-session-button--compact:active {
+  background: var(--color-accent-soft);
+}
+
+.agent-session-dialog__choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+}
+
+/* The agent and the place (#433): a label, a dropdown and one line about the chosen option. */
+.agent-session-dialog__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-3);
+}
+
+.agent-session-dialog__select {
+  width: 100%;
+}
+
+.agent-session-dialog__field-hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.agent-session-dialog__field .agent-session-dialog__legend {
+  margin-bottom: 0;
+}
+
+.agent-session-dialog__legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-weight: var(--weight-semibold);
+}
+
+.agent-session-dialog__choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.agent-session-dialog__choice:hover {
+  background: var(--color-hover);
+}
+
+.agent-session-dialog__choice:has(input:checked) {
+  border-color: var(--color-text);
+  background: var(--color-accent-soft);
+}
+
+.agent-session-dialog__choice:has(input:focus-visible),
+:root[data-modality="keyboard"] .agent-session-dialog__choice:has(input:focus) {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.agent-session-dialog__choice input {
+  margin: var(--space-0) 0 0;
+}
+
+.agent-session-dialog__choice-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.agent-session-dialog__choice-label {
+  font-weight: var(--weight-semibold);
+}
+
+.agent-session-dialog__choice-hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.agent-session-dialog fieldset:disabled .agent-session-dialog__choice {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.agent-session-notice {
+  position: fixed;
+  inset-inline: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 10;
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--space-4));
+  margin: 0 auto;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .agent-session-notice {
+    animation: agent-session-notice-in 160ms ease-out;
+  }
+}
+
+@keyframes agent-session-notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.agent-session-dialog__install {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.agent-session-dialog__install code {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  user-select: all;
+}
+
+.agent-session-dialog__limit {
+  color: var(--color-text);
+}
+
+/* The work area's own sessions (#991): set apart from the workers in the shared grid by a person
+   mark and a rule on the start side; the rest is the worker tile. */
+.wtile--own {
+  border-inline-start: 3px solid var(--color-accent);
+}
+
+.wtile__own-mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-accent);
+}
+
+.wtile__own-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wtile__state--own .wtile__state-mark {
+  background: var(--color-accent);
+}
+
+.wtile__state--ended .wtile__state-mark {
+  background: var(--color-text-muted);
+}
+
+/* Disconnected (#2582): the host runs on, out of reach; the note under it offers to reconnect.
+   Doubled class: the tile's base state rule loads later with the same weight. */
+.wtile__state.wtile__state--detached {
+  color: var(--color-text);
+}
+
+.wtile__state--detached .wtile__state-mark {
+  border-color: var(--color-waiting);
+  background: var(--color-waiting);
+}
+
+.own-sessions__notice {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.own-sessions__notice:empty {
+  display: none;
+}
+
+/* An update cut the session off from the local network: the notice and "Reconnect session". On a
+   tile it sits above the stretched open-button overlay, so its button takes the pointer. */
+.own-network {
+  margin: 0;
+  color: var(--color-waiting);
+  font-size: var(--text-sm);
+}
+
+/* The repository was renamed on the forge and its folder waits for this session (#2527): a quiet
+   note with "Close session", laid out like the network notice. */
+.own-rename {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.own-network--tile {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0 var(--space-2) var(--space-2);
+}
+
+.own-network__text {
+  flex: 1 1 12rem;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Gitoodo removed the build output of the session's idle worktree: one quiet line on the tile. */
+.own-build-cleared {
+  display: block;
+  margin: 0 var(--space-2) var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.own-kept .own-build-cleared {
+  margin: var(--space-1) 0 0;
+}
+
+/* A kept session worktree (#991): no terminal any more, its contents and "Clean up…" instead. */
+.own-kept {
+  cursor: default;
+}
+
+/* The tile is no link: without the stretched overlay its "Clean up…" button takes the pointer. */
+.wtile__open.own-kept::after {
+  content: none;
+}
+
+.own-kept__branch {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.own-kept__holds {
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+.own-kept__actions {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: var(--space-2);
+}
+
+.own-cleanup__holds {
+  margin: 0 0 var(--space-3);
+  font-weight: var(--weight-semibold);
+}
+
+.own-cleanup__choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.own-cleanup__choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.own-cleanup__switched {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+}
+
+.own-cleanup__status:empty {
+  display: none;
+}
+
+.own-cleanup__status {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+/* The choice that runs stays readable; the others grey out. */
+.button.own-cleanup__running:is(:disabled, [aria-disabled="true"]) {
+  opacity: 1;
+}
+
+.own-cleanup__hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}

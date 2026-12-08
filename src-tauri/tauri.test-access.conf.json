@@ -1,0 +1,5 @@
+{
+  "productName": "Gitoodo Test",
+  "identifier": "de.gitoodo.app.testaccess",
+  "bundle": { "macOS": { "entitlements": null } }
+}

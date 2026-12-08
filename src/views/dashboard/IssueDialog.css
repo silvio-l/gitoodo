@@ -1,0 +1,30 @@
+/* Issue dialog (#200): comment, answer link and close share the sheet of the label dialog. */
+.issue-dialog__subject {
+  overflow-wrap: anywhere;
+  color: var(--color-text-muted);
+}
+
+.issue-dialog__question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.issue-dialog__question .label-dialog__hint {
+  flex: 1 1 200px;
+  margin: 0;
+}
+
+.issue-dialog__field {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.issue-dialog__body {
+  margin-bottom: var(--space-3);
+}

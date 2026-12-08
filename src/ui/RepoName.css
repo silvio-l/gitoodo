@@ -1,0 +1,33 @@
+/* A cut repository name keeps its owner and last segment (#1165): the middle shrinks first. */
+.repo-name {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  unicode-bidi: isolate;
+  white-space: nowrap;
+}
+
+.repo-name__owner {
+  flex: 0 0 auto;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.repo-name__head {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.repo-name__tail {
+  flex: 0 0 auto;
+}
+
+/* In a heading (#1343) the name sizes itself: the owner keeps its full width, only the middle
+   is cut once the line is too narrow for the whole name. */
+.repo-name--heading .repo-name__owner {
+  max-width: none;
+}

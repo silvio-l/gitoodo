@@ -1,0 +1,45 @@
+/* Priority steps of an issue: two quiet 28px buttons, visible on hover or focus of their row
+   (`.priority-host`), always in the detail. */
+.priority-actions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.priority-actions__step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 28px;
+  block-size: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.priority-actions__step:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.priority-actions__step[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.priority-actions__step[aria-disabled="true"]:hover {
+  border-color: transparent;
+  background: none;
+  color: var(--color-text-muted);
+}
+
+@media (hover: hover) {
+  .priority-host:not(:hover, :focus-within) .priority-actions:not(.priority-actions--always) {
+    opacity: 0;
+  }
+}

@@ -1,0 +1,91 @@
+/* Doctor (#369): service token access per account; same rhythm as the clone list (.setup-clones). */
+
+.token-access {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.token-access__title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+}
+
+.token-access__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.token-access__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.token-access__rows > * + * {
+  border-top: 1px solid var(--color-border);
+}
+
+.token-access__row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
+
+.token-access__mark {
+  display: inline-flex;
+  color: var(--color-check);
+}
+
+.token-access__row--attention .token-access__mark {
+  color: var(--color-signal-stale);
+}
+
+.token-access__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+  min-width: 0;
+}
+
+.token-access__name {
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.token-access__state {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.token-access__row--attention .token-access__state {
+  color: var(--color-signal-stale);
+}
+
+/* In the orchestrator view: framed like the release entry above it. */
+.token-access__frame {
+  margin: 0 var(--space-2) var(--space-4);
+  padding: var(--space-1) var(--space-3) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.token-access__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 var(--space-2) var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}

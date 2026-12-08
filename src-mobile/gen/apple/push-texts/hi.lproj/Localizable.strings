@@ -1,0 +1,5 @@
+/* Generated from src/i18n/mobile.ts by src/i18n/mobilePermissions.test.ts. */
+GITOODO_PUSH_TITLE = "Gitoodo";
+GITOODO_PUSH_QUESTION = "नया सवाल";
+GITOODO_PUSH_APPROVAL = "नई मंज़ूरी";
+GITOODO_PUSH_MANY = "%ld नए सवाल";

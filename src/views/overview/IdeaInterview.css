@@ -1,0 +1,296 @@
+/* The interview of a new task (#2062): a wider sheet over the new-task dialog. */
+.label-dialog.idea-interview {
+  position: static;
+  width: min(680px, calc(100% - 2 * var(--space-4)));
+}
+
+.idea-interview__body {
+  max-height: min(60vh, 560px);
+  overflow-y: auto;
+  /* Room for the focus ring of the fields at the scroll edge. */
+  padding: 2px;
+  margin: -2px;
+}
+
+.idea-interview__group {
+  min-width: 0;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+}
+
+.idea-interview__scopes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-2);
+}
+
+.idea-interview__scope {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.idea-interview__scope:hover {
+  background: var(--color-hover);
+}
+
+.idea-interview__scope:has(input:checked) {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+}
+
+.idea-interview__scope:has(input:focus-visible),
+:root[data-modality="keyboard"] .idea-interview__scope:has(input:focus) {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.idea-interview__scope-name {
+  font-weight: var(--weight-semibold);
+}
+
+.idea-interview__scope-hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* The live status of a running round (#2062): the working mark, what the AI does now and the
+   time so far on one line, a calm band under it, then the last steps done. */
+.idea-interview__live {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+  min-width: 0;
+}
+
+.idea-interview__now {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.idea-interview__step {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.idea-interview__clock {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.idea-interview__band {
+  height: 3px;
+  border-radius: var(--radius-pill);
+}
+
+.idea-interview__done {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-muted);
+}
+
+.idea-interview__done li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.idea-interview__done li span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.idea-interview__done svg {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+  color: var(--color-accent);
+}
+
+.idea-interview__slow {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.idea-interview__question {
+  min-width: 0;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.idea-interview__legend {
+  display: contents;
+}
+
+.idea-interview__number {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.idea-interview__text {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-weight: var(--weight-semibold);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.idea-interview__why {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.idea-interview__options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
+.idea-interview__option {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.idea-interview__option-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.idea-interview__option-text--muted {
+  color: var(--color-text-muted);
+}
+
+.idea-interview__badge {
+  flex: none;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+  font-size: var(--text-xs);
+}
+
+.idea-interview__question .idea-interview__own {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  resize: vertical;
+  font: inherit;
+}
+
+.idea-interview__description {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+/* Why the description is there, and that the person may go deeper (#2062). */
+.idea-interview__stopped {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 3px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+  line-height: 1.4;
+}
+
+.idea-interview__addition {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  resize: vertical;
+  font: inherit;
+}
+
+.idea-interview__check {
+  margin: var(--space-2) 0 var(--space-3);
+}
+
+.idea-interview__check-text {
+  margin: 0 0 var(--space-2);
+  font-weight: var(--weight-semibold);
+  line-height: 1.4;
+}
+
+/* The files the AI reads along: chips, the attach button, the limits. */
+.idea-interview__files {
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.idea-interview__files--drop {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.idea-interview__files-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.idea-interview__attach .button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.idea-interview__files-hint {
+  margin: var(--space-2) 0 0;
+}
+
+.idea-interview__actions {
+  align-items: center;
+}
+
+.idea-interview__count {
+  margin-inline-end: auto;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Resuming a paused interview (#2062): where it goes on, and what a restart could not keep. */
+.idea-interview__resumed {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.idea-interview__lost {
+  margin: 0 0 var(--space-3);
+}
+
+/* "Cancel" asks once before the work goes. */
+.idea-interview__confirm-text {
+  flex: 1 1 100%;
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}

@@ -1,0 +1,247 @@
+/* Full user control (#568, #933): the merge gates (Issues, "Held merges") and the activity log
+   (status page). */
+
+/* Merge control */
+.control-merge {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.control-merge__list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.control-merge__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+}
+
+.control-merge__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.control-merge__number {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.control-merge__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2) var(--space-3);
+}
+
+.control-field {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.control-field__label {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+
+.control-field select {
+  min-width: 12rem;
+}
+
+.control-field--pull .input {
+  width: 7rem;
+}
+
+.control-field__error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+}
+
+.control-merge__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.control-merge__veto {
+  color: var(--color-text);
+}
+
+/* Activity log. A container: on the narrow status page the log stacks by its own width. */
+.control-activity {
+  display: grid;
+  gap: var(--space-3);
+  container-type: inline-size;
+}
+
+.control-activity__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.control-activity__refresh {
+  margin-inline-start: auto;
+}
+
+.control-activity__list {
+  display: grid;
+  grid-template-columns: 9rem minmax(8rem, 1fr) minmax(8rem, 1.2fr) minmax(8rem, 1.4fr) auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.control-write {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-1);
+  border-block-start: 1px solid var(--color-hairline);
+  font-size: var(--text-sm);
+}
+
+.control-write:first-child {
+  border-block-start: 0;
+}
+
+.control-write__time {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.control-write__where,
+.control-write__what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.control-write__repo {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.control-write__item {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+button.control-write__item {
+  color: var(--color-accent-text);
+}
+
+.control-write__action {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.control-write__detail,
+.control-write__reason {
+  min-width: 0;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* The chip's default 45% cap clips inside its own auto-sized grid cell. */
+.control-write__ok {
+  justify-self: end;
+  max-width: none;
+}
+
+.control-write--failed .control-write__action {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+/* Medium width (the status page): two lines per write, when and where on the left, what and why
+   on the right. */
+@container (30rem <= width < 45rem) {
+  .control-activity__list {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto;
+  }
+
+  .control-write__time {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .control-write__where {
+    grid-row: 2;
+    grid-column: 1;
+  }
+
+  .control-write__what {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .control-write__reason {
+    grid-row: 2;
+    grid-column: 2;
+  }
+
+  .control-write__ok {
+    grid-row: 1;
+    grid-column: 3;
+  }
+}
+
+@container (width < 30rem) {
+  .control-activity__list {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .control-write__where,
+  .control-write__what,
+  .control-write__reason {
+    grid-column: 1 / -1;
+  }
+
+  .control-write__ok {
+    grid-row: 1;
+    grid-column: 2;
+  }
+}
+
+/* Intake reason on an issue row (#566). */
+.board-item__reason {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+/* A host only the user can set up: magenta, the colour of "waits on you" (#735). */
+.board-item__reason--you {
+  color: var(--color-waiting);
+  font-style: normal;
+}
+
+.board-item__reason-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-style: normal;
+  text-decoration: underline;
+  cursor: pointer;
+}

@@ -1,0 +1,163 @@
+name: gitoodo-mobile
+options:
+  bundleIdPrefix: de.gitoodo.app.mobile
+  deploymentTarget:
+    iOS: 15.0
+fileGroups: [../../src]
+configs:
+  debug: debug
+  release: release
+settingGroups:
+  app:
+    base:
+      PRODUCT_NAME: Gitoodo
+      PRODUCT_BUNDLE_IDENTIFIER: de.gitoodo.app.mobile
+targetTemplates:
+  app:
+    type: application
+    sources:
+      - path: Sources
+    scheme:
+      environmentVariables:
+        RUST_BACKTRACE: full
+        RUST_LOG: info
+    settings:
+      groups: [app]
+targets:
+  gitoodo-mobile_iOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Assets.xcassets
+      # Exclude built static libs: regenerating with xcodegen after a build
+      # otherwise turns the per-configuration libapp.a copies into colliding
+      # resources ("Multiple commands produce …/libapp.a"). They are linked
+      # via LIBRARY_SEARCH_PATHS, never bundled as resources.
+      - path: Externals
+        excludes: ["**/*.a"]
+      - path: gitoodo-mobile_iOS
+      - path: assets
+        buildPhase: resources
+        type: folder
+      - path: LaunchScreen.storyboard
+      # The push words the relay's alert names (`loc-key`), shared with gitoodo-push.
+      - path: push-texts
+    info:
+      path: gitoodo-mobile_iOS/Info.plist
+      properties:
+        LSRequiresIPhoneOS: true
+        UILaunchStoryboardName: LaunchScreen
+        UIRequiredDeviceCapabilities: [arm64, metal]
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        CFBundleShortVersionString: 0.1.0
+        CFBundleVersion: "0.1.0"
+        # Pairing by camera and the calls to the desktop in the Wi-Fi (#1894); the texts in every
+        # language are in gitoodo-mobile_iOS/<lang>.lproj/InfoPlist.strings
+        # (src/i18n/mobilePermissions.test.ts keeps them equal to src/i18n/mobile.ts).
+        CFBundleDevelopmentRegion: en
+        CFBundleAllowMixedLocalizations: true
+        CFBundleLocalizations: [de, en, zh-Hans, hi, es, ar]
+        NSCameraUsageDescription: Gitoodo uses the camera to scan the QR code that pairs this phone with Gitoodo on your computer.
+        NSLocalNetworkUsageDescription: Gitoodo connects to Gitoodo on your computer over Wi-Fi to load and answer your questions.
+    entitlements:
+      path: gitoodo-mobile_iOS/gitoodo-mobile_iOS.entitlements
+      properties:
+        aps-environment: development
+        keychain-access-groups: ["$(AppIdentifierPrefix)de.gitoodo.app.mobile"]
+    scheme:
+      environmentVariables:
+        RUST_BACKTRACE: full
+        RUST_LOG: info
+    settings:
+      base:
+        ENABLE_BITCODE: false
+        ARCHS: [arm64]
+        VALID_ARCHS: arm64
+        LIBRARY_SEARCH_PATHS[arch=x86_64]: $(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)
+        LIBRARY_SEARCH_PATHS[arch=arm64]: $(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)
+        ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES: true
+        EXCLUDED_ARCHS[sdk=iphoneos*]: x86_64
+        # The simulator build is unsigned (scripts/mobile.ts), so the keychain would refuse the
+        # app without an application identifier; carry it in the binary as Xcode's own simulator
+        # builds do. Device builds take theirs from the signature.
+        OTHER_LDFLAGS[sdk=iphonesimulator*]: $(inherited) -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker $(PROJECT_DIR)/gitoodo-mobile_iOS/simulator.entitlements -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __ents_der -Xlinker $(DERIVED_FILE_DIR)/simulator-entitlements.der
+      groups: [app]
+    dependencies:
+      # The notification extension that opens a push's sealed content (docs/mobile.md, "Push").
+      - target: gitoodo-push
+        embed: true
+        codeSign: false
+      - framework: libapp.a
+        embed: false
+      - sdk: CoreGraphics.framework
+      - sdk: Metal.framework
+      - sdk: MetalKit.framework
+      - sdk: QuartzCore.framework
+      - sdk: Security.framework
+      - sdk: UIKit.framework
+      - sdk: WebKit.framework
+    preBuildScripts:
+      - script: |
+          derq query -f xml -i "${PROJECT_DIR:?}/gitoodo-mobile_iOS/simulator.entitlements" -o "${DERIVED_FILE_DIR:?}/simulator-entitlements.der" --raw
+        name: Simulator Entitlements
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - $(DERIVED_FILE_DIR)/simulator-entitlements.der
+      - script: |
+          npm run -- tauri:mobile ios xcode-script -v --platform "${PLATFORM_DISPLAY_NAME:?}" --sdk-root "${SDKROOT:?}" --framework-search-paths "${FRAMEWORK_SEARCH_PATHS:?}" --header-search-paths "${HEADER_SEARCH_PATHS:?}" --gcc-preprocessor-definitions "${GCC_PREPROCESSOR_DEFINITIONS:-}" --configuration "${CONFIGURATION:?}" ${FORCE_COLOR} ${ARCHS:?}
+        name: Build Rust Code
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - $(SRCROOT)/Externals/x86_64/${CONFIGURATION}/libapp.a
+          - $(SRCROOT)/Externals/arm64/${CONFIGURATION}/libapp.a
+  # The notification extension (docs/mobile.md, "Push"): opens a push's sealed content with the
+  # key copy the app's plugin keeps in their shared keychain group (src-mobile/ios).
+  gitoodo-push:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: gitoodo-push
+        excludes: ["*.entitlements"]
+      - path: push-texts
+    info:
+      path: gitoodo-push/Info.plist
+      properties:
+        CFBundleDisplayName: Gitoodo
+        CFBundleShortVersionString: 0.1.0
+        CFBundleVersion: "0.1.0"
+        CFBundleDevelopmentRegion: en
+        CFBundleAllowMixedLocalizations: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
+    entitlements:
+      path: gitoodo-push/gitoodo-push.entitlements
+      properties:
+        keychain-access-groups: ["$(AppIdentifierPrefix)de.gitoodo.app.mobile"]
+    settings:
+      base:
+        PRODUCT_NAME: gitoodo-push
+        PRODUCT_BUNDLE_IDENTIFIER: de.gitoodo.app.mobile.push
+        # The Tauri CLI signs only the app; scripts/mobile.ts passes its team on.
+        DEVELOPMENT_TEAM: $(TAURI_APPLE_DEVELOPMENT_TEAM)
+        ARCHS: [arm64]
+        VALID_ARCHS: arm64
+        SWIFT_VERSION: "5.0"
+        # As the app: an unsigned simulator build carries its keychain group in the binary.
+        OTHER_LDFLAGS[sdk=iphonesimulator*]: $(inherited) -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker $(PROJECT_DIR)/gitoodo-push/simulator.entitlements -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __ents_der -Xlinker $(DERIVED_FILE_DIR)/simulator-entitlements.der
+    preBuildScripts:
+      - script: |
+          derq query -f xml -i "${PROJECT_DIR:?}/gitoodo-push/simulator.entitlements" -o "${DERIVED_FILE_DIR:?}/simulator-entitlements.der" --raw
+        name: Simulator Entitlements
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - $(DERIVED_FILE_DIR)/simulator-entitlements.der

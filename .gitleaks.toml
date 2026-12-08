@@ -1,0 +1,11 @@
+# Gitleaks configuration.
+title = "gitleaks config"
+
+# Without this block a repo-level config REPLACES gitleaks' defaults and the scan finds nothing.
+[extend]
+useDefault = true
+
+# Build output is not source: compiled crates embed random-looking strings (false positives).
+[[allowlists]]
+description = "Build output"
+paths = ['''(^|/)target/''', '''(^|/)dist/''', '''(^|/)node_modules/''']

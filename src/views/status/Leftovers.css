@@ -1,0 +1,184 @@
+/* Leftovers of the cleanup (#771), in Settings › Storage. */
+.leftovers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.leftover {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+}
+
+.leftover + .leftover {
+  border-top: 1px solid var(--color-border);
+}
+
+.leftover__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.leftover__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.leftover__since,
+.leftover__meta {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.leftover__since {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.leftover__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+}
+
+.leftover__branch {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Why it cannot be saved, with what to do: the line the user acts on. */
+.leftover__why {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+.leftover__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-start: var(--space-1);
+}
+
+/* What Gitoodo saves by itself (#1812): compact rows, the buttons beside name and size. */
+.leftover--compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-0) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
+
+.leftover--compact > * {
+  grid-column: 1;
+}
+
+.leftover--compact > .leftover__actions {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  justify-content: flex-end;
+  max-inline-size: 18rem;
+  margin: 0;
+}
+
+.leftover--compact > .leftover__confirm {
+  grid-column: 1 / -1;
+}
+
+/* Opened below its folded line. */
+.status__details > .leftovers {
+  margin-block-start: var(--space-2);
+}
+
+.leftover__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-block-start: var(--space-1);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.leftover__confirm .leftover__actions {
+  justify-content: flex-end;
+  margin: 0;
+}
+
+.leftover__note {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.leftover__note--failed {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+/* The cleanup line of the status window: state chip, last check and the disk guard. */
+.hygiene__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.hygiene__disk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-2);
+  border-inline-start: 2px solid var(--color-waiting);
+}
+
+.hygiene__disk p {
+  margin: 0;
+}
+
+.hygiene__errors,
+.hygiene__saved {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* What Gitoodo saves by itself (#1812): one folded line, its compact rows inside. */
+.leftovers__auto-summary {
+  width: fit-content;
+  padding: var(--space-0) var(--space-1);
+  margin-inline-start: calc(-1 * var(--space-1));
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.leftovers__auto-summary:hover {
+  color: var(--color-text);
+}
+
+.leftovers__auto-summary:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.leftovers__auto[open] > .leftovers {
+  margin-block-start: var(--space-2);
+}

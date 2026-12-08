@@ -1,0 +1,61 @@
+{
+  "user_id": "user-redacted",
+  "account_id": "00000000-0000-0000-0000-000000000000",
+  "email": "user@mail.test",
+  "plan_type": "pro",
+  "rate_limit": {
+    "allowed": false,
+    "limit_reached": true,
+    "primary_window": {
+      "used_percent": 100,
+      "limit_window_seconds": 604800,
+      "reset_after_seconds": 356769,
+      "reset_at": 1795527560
+    },
+    "secondary_window": null
+  },
+  "code_review_rate_limit": null,
+  "additional_rate_limits": null,
+  "model_usage": {
+    "gpt-6-astra": {
+      "available": false,
+      "available_at": "2026-11-24T13:39:20.792759Z",
+      "credits_would_enable": true
+    }
+  },
+  "credits": {
+    "has_credits": false,
+    "unlimited": false,
+    "overage_limit_reached": false,
+    "balance": "0",
+    "approx_local_messages": [0, 0],
+    "approx_cloud_messages": [0, 0]
+  },
+  "spend_control": {
+    "reached": false,
+    "individual_limit": null
+  },
+  "rate_limit_reached_type": {
+    "type": "rate_limit_reached",
+    "details": "default"
+  },
+  "rate_limit_upsell": {
+    "banner_type": "pro_rate_limit_reached",
+    "title": "You're out of Codex messages",
+    "description": "Your rate limit resets on {time}. Add credits to continue using Codex now.",
+    "ctas": [
+      {
+        "action": "add_credits",
+        "label": "Add Credits"
+      }
+    ],
+    "reset_at": 1795527560,
+    "referral": null,
+    "request_url": null
+  },
+  "promo": null,
+  "rate_limit_reset_credits": {
+    "available_count": 0,
+    "applicable_available_count": 0
+  }
+}

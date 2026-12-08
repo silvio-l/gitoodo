@@ -1,0 +1,101 @@
+.tabs {
+  display: flex;
+  gap: var(--space-1);
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tabs__tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+
+.tabs__tab:hover {
+  color: var(--color-text);
+}
+
+.tabs__tab:focus-visible {
+  outline-offset: -2px;
+}
+
+.tabs__tab--selected {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+/* Teal tray underline under the selected tab (the "group" sign of the logo). */
+.tabs__tab--selected::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: var(--space-2);
+  inset-inline-end: var(--space-2);
+  bottom: -1px;
+  height: 3px;
+  border-radius: 2px 2px 3px 3px;
+  background: var(--color-accent);
+}
+
+/* Icons only show where the tabs become a nav rail or sidebar (#491); the bar keeps text only. */
+.tabs__icon {
+  display: none;
+}
+
+.tabs--vertical {
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-2);
+  border-bottom: 0;
+}
+
+.tabs--vertical .tabs__icon {
+  display: inline-flex;
+  color: currentColor;
+}
+
+.tabs--vertical .tabs__tab {
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+}
+
+.tabs--vertical .tabs__tab:hover {
+  background: var(--color-hover);
+}
+
+.tabs--vertical .tabs__tab--selected {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+/* The selected sign moves from below to the inline start, still the teal tray stroke. The block
+   insets come after nothing that resets them: a later `bottom: auto` collapsed the stroke to no
+   height, so the vertical nav showed no stroke at all (#1397). */
+.tabs--vertical .tabs__tab--selected::after {
+  inset-block: var(--space-2);
+  inset-inline-start: 0;
+  inset-inline-end: auto;
+  width: 3px;
+  height: auto;
+  border-radius: 0 3px 3px 0;
+}
+
+.tabs--vertical .tabs__tab:focus-visible {
+  outline-offset: 0;
+}
+
+/* Forced colours (#1097) drop the stroke's background and the vertical tab's soft ground, so the
+   selected tab differed only by weight: the stroke keeps the selection colour. */
+@media (forced-colors: active) {
+  .tabs__tab--selected::after {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}

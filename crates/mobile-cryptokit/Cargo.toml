@@ -1,0 +1,38 @@
+[package]
+name = "gitoodo-mobile-cryptokit"
+description = "The phone access protocol's cryptography on iOS: CryptoKit through the C functions of the phone app's Swift package (src-mobile/ios, GitoodoCrypto), installed as the protocol's backend (#2211)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+# Its C functions come from the iOS app's Swift package: nothing here links on its own.
+test = false
+doctest = false
+
+[dependencies]
+# Without `ring`: the backend is this crate's.
+gitoodo-mobile-protocol.workspace = true
+zeroize.workspace = true
+
+# Deliberately not `[lints] workspace = true`: the workspace forbids `unsafe`, but calling the
+# Swift functions is a foreign call. `deny` keeps every other use out; each call carries a
+# reasoned `#[expect]`.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+allow_attributes_without_reason = "deny"
+allow_attributes = "deny"
+undocumented_unsafe_blocks = "deny"

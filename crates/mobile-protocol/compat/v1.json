@@ -1,0 +1,258 @@
+{
+  "version": 1,
+  "about": "What a phone of protocol version 1 sends and reads (docs/mobile.md, \"Compatibility\"). Recorded from that version; never edit it to make a change pass. The desktop accepts every call and sends replies that still carry every field here; the phone reads every reply.",
+  "calls": [
+    {
+      "op": "questions"
+    },
+    {
+      "op": "sync",
+      "args": {
+        "since": null
+      }
+    },
+    {
+      "op": "sync",
+      "args": {
+        "since": "715c0d14572c9c20"
+      }
+    },
+    {
+      "op": "answer",
+      "args": {
+        "account": "acc",
+        "repo": "o/r",
+        "number": 7,
+        "kind": "issue",
+        "block": "q1",
+        "answers": [
+          {
+            "kind": "choice",
+            "number": 1,
+            "keys": ["b"]
+          },
+          {
+            "kind": "yesno",
+            "number": 2,
+            "yes": true
+          }
+        ],
+        "note": null
+      }
+    },
+    {
+      "op": "answer",
+      "args": {
+        "account": "acc",
+        "repo": "o/r",
+        "number": 7,
+        "kind": "issue",
+        "block": "q1",
+        "answers": [
+          {
+            "kind": "other",
+            "number": 1,
+            "text": "DuckDB"
+          },
+          {
+            "kind": "explain",
+            "number": 2,
+            "note": "Why now?"
+          }
+        ],
+        "note": "Thanks"
+      }
+    },
+    {
+      "op": "answer",
+      "args": {
+        "account": "acc",
+        "repo": "o/r",
+        "number": 7,
+        "kind": "issue",
+        "block": "q1",
+        "answers": [
+          {
+            "kind": "text",
+            "number": 1,
+            "text": "Later"
+          }
+        ],
+        "note": null
+      }
+    },
+    {
+      "op": "comment",
+      "args": {
+        "account": "acc",
+        "repo": "o/r",
+        "number": 7,
+        "kind": "issue",
+        "body": "Looks good"
+      }
+    }
+  ],
+  "replies": {
+    "questions": [
+      {
+        "account": "acc",
+        "author": "alice",
+        "blocks": [
+          {
+            "addressee": "Alice",
+            "context": [],
+            "id": "q1",
+            "kind": "worker",
+            "mention": "alice",
+            "origin": "strict",
+            "questions": [
+              {
+                "kind": "single",
+                "number": 1,
+                "options": [
+                  {
+                    "consequence": "more to run",
+                    "key": "a",
+                    "label": "Postgres"
+                  },
+                  {
+                    "consequence": "one file",
+                    "key": "b",
+                    "label": "SQLite"
+                  }
+                ],
+                "recommended": ["b"],
+                "text": "Which database?"
+              },
+              {
+                "kind": "yesno",
+                "number": 2,
+                "recommended": [],
+                "text": "Ship it?"
+              }
+            ],
+            "version": 2
+          }
+        ],
+        "body": "Body",
+        "comments": [
+          {
+            "author": "bot",
+            "body": "A comment",
+            "created_at": "2027-01-15T08:00:00Z",
+            "html_url": "https://forge.example/o/r/issues/7#issuecomment-11",
+            "id": 11
+          }
+        ],
+        "kind": "issue",
+        "last_commenter": "bot",
+        "number": 7,
+        "place": "question",
+        "repo": "o/r",
+        "title": "Pick a database",
+        "url": "https://forge.example/o/r/issues/7",
+        "waiting_since": "2027-01-15T08:00:00Z"
+      }
+    ],
+    "sync": {
+      "version": "715c0d14572c9c20",
+      "items": [
+        {
+          "account": "acc",
+          "author": "alice",
+          "blocks": [
+            {
+              "addressee": "Alice",
+              "context": [],
+              "id": "q1",
+              "kind": "worker",
+              "mention": "alice",
+              "origin": "strict",
+              "questions": [
+                {
+                  "kind": "single",
+                  "number": 1,
+                  "options": [
+                    {
+                      "consequence": "more to run",
+                      "key": "a",
+                      "label": "Postgres"
+                    },
+                    {
+                      "consequence": "one file",
+                      "key": "b",
+                      "label": "SQLite"
+                    }
+                  ],
+                  "recommended": ["b"],
+                  "text": "Which database?"
+                },
+                {
+                  "kind": "yesno",
+                  "number": 2,
+                  "recommended": [],
+                  "text": "Ship it?"
+                }
+              ],
+              "version": 2
+            }
+          ],
+          "body": "Body",
+          "comments": [
+            {
+              "author": "bot",
+              "body": "A comment",
+              "created_at": "2027-01-15T08:00:00Z",
+              "html_url": "https://forge.example/o/r/issues/7#issuecomment-11",
+              "id": 11
+            }
+          ],
+          "kind": "issue",
+          "last_commenter": "bot",
+          "number": 7,
+          "place": "question",
+          "repo": "o/r",
+          "title": "Pick a database",
+          "url": "https://forge.example/o/r/issues/7",
+          "waiting_since": "2027-01-15T08:00:00Z"
+        }
+      ]
+    },
+    "sync_unchanged": {
+      "version": "715c0d14572c9c20"
+    },
+    "answer": {
+      "comment": 101
+    },
+    "comment": {
+      "comment": 102
+    }
+  },
+  "refusals": [
+    {
+      "error": "already_answered",
+      "data": {
+        "by": {
+          "via": "phone",
+          "name": "iPhone · App"
+        }
+      }
+    },
+    {
+      "error": "already_answered",
+      "data": {
+        "by": {
+          "via": "computer"
+        }
+      }
+    },
+    {
+      "error": "already_answered",
+      "data": {
+        "by": {
+          "via": "forge"
+        }
+      }
+    }
+  ]
+}

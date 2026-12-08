@@ -1,0 +1,671 @@
+/*
+ * Design tokens (#489). One type scale, one spacing scale, one
+ * radius set and one set of colour roles; views use only these.
+ *
+ * Roles: surface/text/muted for ground and copy, waiting (magenta) = waiting on me, accent =
+ * selected and focus (brand teal unless the user picks another), danger (red) = failing checks
+ * only, success = confirmed, ink = primary action and error bar.
+ *
+ * Switches on <html> (src/ui/theme.ts):
+ *   data-theme="light|dark"  pinned appearance; without it the system appearance applies, which
+ *                            the shell already set from the setting.
+ *   data-accent="<name>"     accent palette; absent = teal.
+ *   data-contrast="more"     high contrast: body and muted text >= 7:1, stronger borders.
+ * Contrast: text >= 4.5:1, bars and focus >= 3:1 in light, dark and every accent; guarded by
+ * src/ui/contrast.test.ts, which reads this file.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Brand */
+  --brand-ink: #17171a;
+  --brand-magenta: #b235b6; /* brand mark only; UI magenta below */
+  --brand-teal: #29aea9; /* logo fill only; the UI accent below meets the contrast rules */
+
+  /* Surfaces and text (light) */
+  --color-bg: #ffffff;
+  --color-surface: #f6f6f8;
+  --color-text: #17171a;
+  --color-text-muted: #52525b;
+  --color-border: #e3e3e8;
+  --color-border-strong: #c4c4cc;
+  /* Edge of text fields, selects and text areas: >= 3:1 on bg and surface (WCAG 1.4.11). */
+  --color-field-border: #8a8a94;
+  --color-skeleton: #e3e3e8;
+  /* The light band that runs over a loading placeholder (#940). */
+  --color-skeleton-shine: #f6f6f9;
+
+  /* Terminal surfaces stay dark for agent output, including explicit RGB colours. */
+  --color-terminal-bg: #080808;
+  --color-terminal-text: #f0f0f0;
+  --color-terminal-muted: #a0a0a0;
+
+  /* Meaning colours */
+  --color-waiting: #9a2a9e;
+  --color-on-waiting: #ffffff;
+  /* The orchestrator's own work, one hue per kind (WorkKindMark.css): the resolver in the violet
+     of the landing page's orchestrator stations (`--sys-brain`), triage in blue. `-soft` tints a
+     whole tile or row of that kind and the marker's pill; text keeps AA on it. Workers stay
+     neutral. */
+  --color-kind-resolver: #6d28d9;
+  --color-kind-resolver-soft: rgb(109 40 217 / 8%);
+  --color-kind-triage: #1d4ed8;
+  --color-kind-triage-soft: rgb(29 78 216 / 8%);
+  /* Failing checks only; never used for anything else. */
+  --color-danger: #c42b2b;
+  --color-signal-stale: #874e00;
+  --color-success: #1d6b38;
+  --color-accent: var(--accent-l);
+  --color-accent-text: var(--accent-text-l);
+  --color-accent-soft: var(--accent-soft-l);
+  --color-on-accent: #ffffff;
+  --color-focus: var(--color-accent);
+  --color-check: var(--brand-ink);
+  /* Error ink: the error bar's fill, and error text/outlines on bg and surface. Not the CI red. */
+  --color-error-bg: rgb(23 23 26 / 90%);
+  --color-on-error: #ffffff;
+  --color-primary-bg: var(--brand-ink);
+  --color-on-primary: #ffffff;
+  --color-hover: rgb(23 23 26 / 5%);
+  /* Pressed toggles and chosen segments (#1096): the tint alone is about 1.1:1, so the state is
+     drawn by an ink edge (>= 3:1 on bg and surface in every theme and contrast) over the tint.
+     Chips with a border recolour it; segments without one take the inset ring. */
+  --color-pressed-edge: var(--color-text);
+  --color-pressed-bg: var(--color-accent-soft);
+  --pressed-ring: inset 0 0 0 1px var(--color-pressed-edge);
+  --color-heart: #c41f68; /* only the voluntary-support heart */
+  /* Sidebar icons (#337): favourite amber, group violet-blue, repo teal; >= 3:1 on bg and surface. */
+  --color-icon-favorite: #a85a00;
+  --color-icon-group: #4f46c8;
+  --color-icon-repo: #0f766e;
+  /* Claude's mark (#966): its brand orange, the deeper shade of its palette in light so the
+     mark keeps >= 3:1 on bg and surface (WCAG 1.4.11); dark uses the bright one. */
+  --color-agent-claude: #c15f3c;
+  /* Hairline on fixed-colour tiles and the vibrancy window edge; only drawn in dark mode. */
+  --color-hairline: transparent;
+
+  /* Elevation: knob = switch thumb, popover = small floating panel, menu = menus and toasts,
+     dialog = centred modal. Dark mode uses deeper shadows so the lift stays visible on dark ground.
+     scrim = veil behind modal dialogs (::backdrop). */
+  --color-scrim: rgb(0 0 0 / 35%);
+  /* On the camera picture of the phone app's QR scan (#1894): the same in every theme, since the
+     ground is the camera, not the page. */
+  --color-on-camera: #ffffff;
+  --color-camera-mask: rgb(0 0 0 / 45%);
+  --shadow-on-camera: 0 1px 3px rgb(0 0 0 / 70%);
+  --shadow-knob: 0 1px 2px rgb(0 0 0 / 25%);
+  --shadow-popover: 0 4px 16px rgb(0 0 0 / 12%);
+  --shadow-menu: 0 6px 20px rgb(0 0 0 / 18%);
+  --shadow-dialog: 0 16px 48px rgb(0 0 0 / 25%);
+  /* Lifted art tile in the onboarding illustration; the same in both appearances. */
+  --shadow-art-tile: 0 12px 24px rgb(0 0 0 / 18%);
+  /* Floating tab bar of the phone app (#2201): a wide soft lift plus a close contact shadow. */
+  --shadow-tabbar: 0 10px 30px rgb(0 0 0 / 14%), 0 1px 3px rgb(0 0 0 / 8%);
+
+  /* Type: system font only, one scale. --text-xs (11px) is the smallest size: no font-size below
+     it and no pixel literal outside this scale; inline code may scale relative to its text (em). */
+  --font-ui: system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Paths, tokens, commands and code. */
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-lg: 15px;
+  --text-xl: 18px;
+  --text-2xl: 22px;
+  /* Large page titles of the phone app only. */
+  --text-3xl: 30px;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* Spacing scale (4-point; space-0 only for hairline gaps inside dense marks) */
+  --space-0: 2px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+  --space-9: 56px;
+
+  /* Page layout (#757): every view and full-window sheet uses the same gutter and rhythm and
+     fills the width it gets; no view caps its own width. The gutter grows from 16 px in the tray
+     to 32 px on large screens. Reading text (bodies, articles, chat) keeps `--measure`; lists,
+     grids and panels grow with the window instead. */
+  --page-gutter: clamp(var(--space-4), 1.25vw + 8px, var(--space-7));
+  --page-block: var(--space-4);
+  --page-gap: var(--space-5);
+  --measure: 72ch;
+
+  /* Radius set */
+  --radius-2xs: 2px; /* hairline marks: bars, tracks, thin fills */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+  --radius-window: 12px; /* = frame::CORNER_RADIUS in the shell */
+
+  /* Window ground: solid unless the shell put the popover material behind the page. */
+  --color-window: var(--color-bg);
+  --color-window-edge: transparent;
+
+  /* Waiting bar: column max 28 pt, three lengths, soft logo shape */
+  --bar-column: 28px;
+  --bar-height: 8px;
+  --bar-step-1: 12px;
+  --bar-step-2: 20px;
+  --bar-step-3: 28px;
+
+  --focus-ring: 2px solid var(--color-focus);
+  --motion-fast: 250ms;
+  /* 1 in left-to-right text, -1 in right-to-left: flips horizontal motion. */
+  --dir-sign: 1;
+}
+
+:root[dir="rtl"] {
+  --dir-sign: -1;
+}
+
+/* Accent palettes: light (-l) and dark (-d) value of the fill/mark, the text and the soft
+   selected ground. The theme blocks pick one side; data-accent swaps the palette, data-swatch
+   gives a preview element its own palette. Magenta and red are not offered: they mean
+   "waiting" and "failing". */
+:root,
+[data-swatch="teal"] {
+  --accent-l: #126b67;
+  --accent-text-l: #116461;
+  --accent-soft-l: rgb(18 107 103 / 9%);
+  --accent-d: #33c2bc;
+  --accent-text-d: #33c2bc;
+  --accent-soft-d: rgb(51 194 188 / 14%);
+}
+
+:root[data-accent="blue"],
+[data-swatch="blue"] {
+  --accent-l: #1f5fbf;
+  --accent-text-l: #1d58b0;
+  --accent-soft-l: rgb(31 95 191 / 9%);
+  --accent-d: #6aa8ff;
+  --accent-text-d: #6aa8ff;
+  --accent-soft-d: rgb(106 168 255 / 14%);
+}
+
+:root[data-accent="violet"],
+[data-swatch="violet"] {
+  --accent-l: #5b45c4;
+  --accent-text-l: #5440b6;
+  --accent-soft-l: rgb(91 69 196 / 9%);
+  --accent-d: #a99bff;
+  --accent-text-d: #a99bff;
+  --accent-soft-d: rgb(169 155 255 / 14%);
+}
+
+:root[data-accent="green"],
+[data-swatch="green"] {
+  --accent-l: #2a6e2f;
+  --accent-text-l: #26652b;
+  --accent-soft-l: rgb(42 110 47 / 9%);
+  --accent-d: #5cc46a;
+  --accent-text-d: #5cc46a;
+  --accent-soft-d: rgb(92 196 106 / 14%);
+}
+
+:root[data-accent="orange"],
+[data-swatch="orange"] {
+  --accent-l: #a44a00;
+  --accent-text-l: #9a4500;
+  --accent-soft-l: rgb(164 74 0 / 9%);
+  --accent-d: #f0954a;
+  --accent-text-d: #f0954a;
+  --accent-soft-d: rgb(240 149 74 / 14%);
+}
+
+:root[data-accent="graphite"],
+[data-swatch="graphite"] {
+  --accent-l: #4a4a55;
+  --accent-text-l: #44444e;
+  --accent-soft-l: rgb(74 74 85 / 9%);
+  --accent-d: #b4b4c0;
+  --accent-text-d: #b4b4c0;
+  --accent-soft-d: rgb(180 180 192 / 14%);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+/* Dark tokens twice: pinned by the setting, or by the system while nothing is pinned yet. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-bg: #1c1c20;
+  --color-surface: #26262b;
+  --color-text: #f2f2f4;
+  --color-text-muted: #aaaab4;
+  --color-border: #3a3a41;
+  --color-border-strong: #5a5a63;
+  --color-field-border: #74747e;
+  --color-skeleton: #3a3a41;
+  --color-skeleton-shine: #4b4b54;
+
+  --color-waiting: #e68ae7;
+  --color-on-waiting: #1c1c20;
+  --color-kind-resolver: #ad92f5;
+  --color-kind-resolver-soft: rgb(173 146 245 / 14%);
+  --color-kind-triage: #7fa8f8;
+  --color-kind-triage-soft: rgb(115 161 247 / 14%);
+  --color-danger: #f2706b;
+  --color-signal-stale: #e0a33a;
+  --color-success: #5cc98a;
+  --color-accent: var(--accent-d);
+  --color-accent-text: var(--accent-text-d);
+  --color-accent-soft: var(--accent-soft-d);
+  --color-on-accent: #1c1c20;
+  --color-check: #f2f2f4;
+  --color-error-bg: rgb(242 242 244 / 92%);
+  --color-on-error: #17171a;
+  --color-primary-bg: #f2f2f4;
+  --color-on-primary: #17171a;
+  --color-hover: rgb(255 255 255 / 6%);
+  --color-heart: #f472b6;
+  --color-icon-favorite: #f0b44c;
+  --color-icon-group: #a5a0f5;
+  --color-icon-repo: #4fc4b8;
+  --color-agent-claude: #d97757;
+  --color-hairline: rgb(255 255 255 / 12%);
+  --color-scrim: rgb(0 0 0 / 55%);
+  --shadow-knob: 0 1px 3px rgb(0 0 0 / 60%);
+  --shadow-popover: 0 4px 16px rgb(0 0 0 / 45%);
+  --shadow-menu: 0 6px 20px rgb(0 0 0 / 50%);
+  --shadow-dialog: 0 16px 48px rgb(0 0 0 / 60%);
+  --shadow-tabbar: 0 10px 30px rgb(0 0 0 / 45%), 0 1px 3px rgb(0 0 0 / 30%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --color-bg: #1c1c20;
+    --color-surface: #26262b;
+    --color-text: #f2f2f4;
+    --color-text-muted: #aaaab4;
+    --color-border: #3a3a41;
+    --color-border-strong: #5a5a63;
+    --color-field-border: #74747e;
+    --color-skeleton: #3a3a41;
+    --color-skeleton-shine: #4b4b54;
+
+    --color-waiting: #e68ae7;
+    --color-on-waiting: #1c1c20;
+    --color-kind-resolver: #ad92f5;
+    --color-kind-resolver-soft: rgb(173 146 245 / 14%);
+    --color-kind-triage: #7fa8f8;
+    --color-kind-triage-soft: rgb(115 161 247 / 14%);
+    --color-danger: #f2706b;
+    --color-signal-stale: #e0a33a;
+    --color-success: #5cc98a;
+    --color-accent: var(--accent-d);
+    --color-accent-text: var(--accent-text-d);
+    --color-accent-soft: var(--accent-soft-d);
+    --color-on-accent: #1c1c20;
+    --color-check: #f2f2f4;
+    --color-error-bg: rgb(242 242 244 / 92%);
+    --color-on-error: #17171a;
+    --color-primary-bg: #f2f2f4;
+    --color-on-primary: #17171a;
+    --color-hover: rgb(255 255 255 / 6%);
+    --color-heart: #f472b6;
+    --color-icon-favorite: #f0b44c;
+    --color-icon-group: #a5a0f5;
+    --color-icon-repo: #4fc4b8;
+    --color-agent-claude: #d97757;
+    --color-hairline: rgb(255 255 255 / 12%);
+    --color-scrim: rgb(0 0 0 / 55%);
+    --shadow-knob: 0 1px 3px rgb(0 0 0 / 60%);
+    --shadow-popover: 0 4px 16px rgb(0 0 0 / 45%);
+    --shadow-menu: 0 6px 20px rgb(0 0 0 / 50%);
+    --shadow-dialog: 0 16px 48px rgb(0 0 0 / 60%);
+    --shadow-tabbar: 0 10px 30px rgb(0 0 0 / 45%), 0 1px 3px rgb(0 0 0 / 30%);
+  }
+}
+
+/* High contrast (light): darker copy and marks, visible borders, solid veil. */
+:root[data-contrast="more"] {
+  --color-text: #000000;
+  --color-text-muted: #3a3a42;
+  --color-border: #8a8a94;
+  --color-border-strong: #5c5c66;
+  --color-field-border: #5c5c66;
+  --color-waiting: #7c1f80;
+  --color-kind-resolver: #5b21b6;
+  --color-kind-triage: #1e3a8a;
+  --color-danger: #a11b1b;
+  --color-signal-stale: #6a3c00;
+  --color-success: #135a2b;
+  --color-accent: var(--accent-text-l);
+  --color-hover: rgb(0 0 0 / 8%);
+  --color-icon-favorite: #7a4000;
+  --color-icon-group: #3a2fb0;
+  --color-icon-repo: #0b5a53;
+}
+
+/* High contrast (dark), pinned or following the system. */
+:root[data-theme="dark"][data-contrast="more"] {
+  --color-bg: #121214;
+  --color-surface: #1c1c20;
+  --color-text: #ffffff;
+  --color-text-muted: #d2d2da;
+  --color-border: #7a7a84;
+  --color-border-strong: #a0a0aa;
+  --color-field-border: #a0a0aa;
+  --color-waiting: #f2a6f3;
+  --color-kind-resolver: #cbbcff;
+  --color-kind-triage: #b9d1ff;
+  --color-danger: #ff8f8a;
+  --color-signal-stale: #f0bb5e;
+  --color-success: #7fdca5;
+  --color-accent: var(--accent-d);
+  --color-hover: rgb(255 255 255 / 10%);
+  --color-icon-favorite: #ffcc6b;
+  --color-icon-group: #c4c0ff;
+  --color-icon-repo: #7fe0d6;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme])[data-contrast="more"] {
+    --color-bg: #121214;
+    --color-surface: #1c1c20;
+    --color-text: #ffffff;
+    --color-text-muted: #d2d2da;
+    --color-border: #7a7a84;
+    --color-border-strong: #a0a0aa;
+    --color-field-border: #a0a0aa;
+    --color-waiting: #f2a6f3;
+    --color-kind-resolver: #cbbcff;
+    --color-kind-triage: #b9d1ff;
+    --color-danger: #ff8f8a;
+    --color-signal-stale: #f0bb5e;
+    --color-success: #7fdca5;
+    --color-accent: var(--accent-d);
+    --color-hover: rgb(255 255 255 / 10%);
+    --color-icon-favorite: #ffcc6b;
+    --color-icon-group: #c4c0ff;
+    --color-icon-repo: #7fe0d6;
+  }
+}
+
+/*
+ * Window frame (docs/window-frame.md). The shell sets `data-frame` on <html>: `vibrancy` only in
+ * the direct macOS build, where Liquid Glass (macOS 26+) or the popover material with rounded
+ * corners sits behind a transparent page. A light veil over the material keeps text at the solid contrast values; with
+ * "Reduce transparency" macOS draws the material solid and the page drops the veil for --color-bg.
+ * Without the attribute (store build, Windows, Linux, plain browser) everything stays solid.
+ */
+:root[data-frame="vibrancy"] {
+  --color-window: rgb(255 255 255 / 55%);
+}
+
+:root[data-frame="vibrancy"][data-theme="dark"] {
+  --color-window: rgb(28 28 32 / 55%);
+  --color-window-edge: var(--color-hairline);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-frame="vibrancy"]:not([data-theme]) {
+    --color-window: rgb(28 28 32 / 55%);
+    --color-window-edge: var(--color-hairline);
+  }
+}
+
+/* High contrast drops the translucent veil for the solid ground. */
+:root[data-frame="vibrancy"][data-contrast="more"] {
+  --color-window: var(--color-bg);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-frame="vibrancy"] {
+    --color-window: var(--color-bg);
+  }
+}
+
+/* The veil sits on #root, not on body: a body background would propagate to the square canvas
+   and fill the corners outside the rounded material. */
+:root[data-frame="vibrancy"],
+:root[data-frame="vibrancy"] body {
+  background: transparent;
+}
+
+:root[data-frame="vibrancy"] #root {
+  overflow: hidden;
+  border-radius: var(--radius-window);
+  background: var(--color-window);
+  box-shadow: inset 0 0 0 1px var(--color-window-edge);
+}
+
+/* macOS draws the framed window's title bar transparent over the page (`frame.rs`, #617): the
+   top bar of the page is as tall as the title bar (an empty unified toolbar, `frame_macos.rs`),
+   leaves room on the left for the window buttons and drags the window. Physical left, because
+   the buttons stay there in right-to-left languages too. The shell measures where the buttons end
+   (`--titlebar-buttons-end`, 0 in full screen where they are hidden); the fallback is macOS 26/27
+   with the unified toolbar (zoom button ends at 80 pt). The page keeps 14 pt clear after them
+   (#741). */
+:root {
+  --titlebar-inset: 0px;
+  --titlebar-height: 0px;
+}
+
+:root[data-titlebar="overlay"] {
+  --titlebar-inset: calc(var(--titlebar-buttons-end, 80px) + 14px);
+  --titlebar-height: 52px;
+}
+
+/* A centred dialog keeps clear of the title bar above and as much room below: as tall as the
+   window allowed, it reached under the macOS window buttons, which covered its corner (#1598).
+   The modal's own area is inset too (`inset-block`), because WebKit placed a capped dialog 16 px
+   from the top instead of centring it. */
+:root {
+  --dialog-inset-block: max(var(--space-4), var(--titlebar-height));
+  --dialog-max-height: calc(100dvh - 2 * var(--dialog-inset-block));
+}
+
+/* The detached window (and the test build in both modes, `data-decorated`) has the system title
+   bar and frame: square page, no drawn edge. */
+:root[data-frame="vibrancy"][data-window="detached"] #root,
+:root[data-frame="vibrancy"][data-decorated] #root {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--color-window);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+  cursor: default;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+button:disabled,
+button[aria-disabled="true"] {
+  cursor: default;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* WebKit drops :focus-visible when an arrow key moves through a radio group (#337); the last input
+   kind (src/ui/modality.ts) keeps the ring for keyboard use. */
+:root[data-modality="keyboard"] input[type="radio"]:focus {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Headings only receive focus programmatically (tabIndex=-1) to move the
+   screen-reader position after navigation; they are not interactive, so
+   they show no focus ring. */
+:is(h1, h2, h3, h4, h5, h6)[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
+/* Forced colours (#1097) drop the tint and the ink ring (box-shadow) of a pressed toggle, so a
+   pressed chip, segment or chosen answer looked like the others. Every pressed toggle draws a
+   selection-coloured outline inside its edge instead; while it has the keyboard focus the focus
+   ring takes the outline. */
+@media (forced-colors: active) {
+  [aria-pressed="true"]:not(:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  /* The current row of a list or page nav (settings groups, board pages, help topics) showed
+     only by its tint, which forced colours drop too (#1397). */
+  [aria-current]:not([aria-current="false"]):not(:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+/* A placeholder for data that is still on its way (#940): a calm light band runs across it; with
+   reduced motion it only fades slowly. Grey, never a meaning colour. */
+.shimmer {
+  background-color: var(--color-skeleton);
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--color-skeleton-shine) 50%,
+    transparent 100%
+  );
+  background-repeat: no-repeat;
+  background-size: 200% 100%;
+  animation: shimmer-run 1.8s ease-in-out infinite;
+}
+
+@keyframes shimmer-run {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+
+@keyframes shimmer-fade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer {
+    background-image: none;
+    animation: shimmer-fade 2.4s ease-in-out infinite alternate;
+  }
+}
+
+/* Reduced motion (#1387, WCAG 2.2.2): theme.ts sets `data-motion="reduce"` on <html> while the
+   app setting "Reduce motion" or the system asks for it. Nothing turns, slides, fades or
+   shimmers then; marks with a moving form show their still form (.shimmer below, WorkingMark.css,
+   LoadLine.css). The `prefers-reduced-motion` blocks next to each animation stay as the fallback
+   for the first paint, before the settings arrive. */
+:root[data-motion="reduce"] *,
+:root[data-motion="reduce"] *::before,
+:root[data-motion="reduce"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+:root[data-motion="reduce"] .shimmer {
+  background-image: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Buttons: primary = ink, secondary = outlined neutral (binding decision 2). One size for every
+   text action (#1107): 28px, --text-md, medium; views add layout, never their own height or type. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  /* Its own size, not the surrounding text's: a Button in a 12px row stays 13px (#1107). */
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+
+.button--primary {
+  background: var(--color-primary-bg);
+  color: var(--color-on-primary);
+}
+
+.button--secondary {
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.button--secondary:hover:not([aria-disabled="true"]) {
+  background: var(--color-hover);
+}
+
+/* `aria-disabled` keeps a busy button focusable (#337, #1323, #1336) and looks like `disabled`. */
+.button:is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.45;
+}
+
+.button[aria-disabled="true"] {
+  cursor: default;
+}

@@ -1,0 +1,229 @@
+/* Reply to an external reporter (#1853): the label dialog's sheet, wide enough for a reply. */
+.reply-dialog {
+  width: min(640px, calc(100% - 2 * var(--space-4)));
+  max-height: var(--dialog-max-height);
+  inset-block: var(--dialog-inset-block);
+  overflow-y: auto;
+}
+
+.reply-dialog__label {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.reply-dialog__origin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.reply-dialog__ref {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.reply-dialog__origin .reply-dialog__small {
+  margin-inline-start: auto;
+}
+
+.reply-dialog__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-3);
+}
+
+.reply-dialog__facts .label-dialog__run {
+  margin-bottom: 0;
+}
+
+.reply-dialog__release {
+  font-size: var(--text-sm);
+}
+
+.reply-dialog__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.reply-dialog__draft {
+  min-height: 10em;
+}
+
+.reply-dialog__refine {
+  flex: 1;
+  min-width: 12em;
+}
+
+.reply-dialog__consent {
+  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.reply-dialog__done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.reply-dialog__done .label-dialog__hint {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.reply-confirm {
+  width: min(520px, calc(100% - 2 * var(--space-4)));
+}
+
+.reply-confirm__facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-3);
+}
+
+.reply-confirm__facts dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.reply-confirm__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: var(--weight-medium);
+}
+
+/* The e-mail reply's subject (#2066), above the hint and the actions. */
+.reply-dialog__subject {
+  margin-top: var(--space-3);
+}
+
+.reply-dialog__subject .input {
+  width: 100%;
+}
+
+/* What the reply answers (#1853, #2368): the reporter's report or the inquiry's newest comment,
+   in its own words, with who wrote it on a line of its own. Read-only, set apart by a rule at
+   its start, scrolling on its own when long. */
+.reply-dialog__quote {
+  max-height: 12em;
+  margin: 0 0 var(--space-3);
+  overflow-y: auto;
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 3px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.reply-dialog__quote:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.reply-dialog__quote-by {
+  display: block;
+  margin-bottom: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.reply-dialog__quote-text {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The inquiry and the reply in the app language (#2368): a read-only panel, quieter than the
+   editable reply, so it never reads as the text that is sent. */
+.reply-dialog__translated {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+}
+
+.reply-dialog__translated-title {
+  margin: 0;
+}
+
+.reply-dialog__translated-text {
+  max-height: 16em;
+  overflow-y: auto;
+  padding: var(--space-2) var(--space-3);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.reply-dialog__translated-text:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* The reply's translation stands below the original and keeps a few lines while it is made. */
+.reply-dialog__draft-head ~ .reply-dialog__translated .reply-dialog__translated-text {
+  min-height: 4em;
+}
+
+.reply-dialog__translated-state {
+  margin: 0;
+}
+
+.reply-dialog__translated-state:empty {
+  display: contents;
+}
+
+.reply-dialog__translated .label-dialog__hint {
+  margin: 0;
+}
+
+.reply-dialog__stale {
+  color: var(--color-signal-stale);
+  font-weight: var(--weight-medium);
+}
+
+.reply-dialog__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* "Reply", or "Reply – original (Russian)" when its translation stands below it. */
+.reply-dialog__draft-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  margin-bottom: var(--space-1);
+}
+
+.reply-dialog__draft-head .label-dialog__field {
+  margin: 0;
+}
+
+.reply-dialog__draft-head ~ .input {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: var(--space-3);
+}

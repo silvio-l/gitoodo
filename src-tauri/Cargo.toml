@@ -1,0 +1,92 @@
+[package]
+name = "gitoodo-app"
+description = "Desktop app of the Gitoodo orchestrator: Tauri commands, windows, tray, notifications."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+# The `_lib` suffix keeps the lib name distinct from the bin name (cargo#8519 on Windows).
+name = "gitoodo_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[example]]
+name = "store-smoke"
+required-features = ["store"]
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+gitoodo-core.workspace = true
+base64.workspace = true
+sha2.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tauri.workspace = true
+tauri-plugin-opener.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+jiff.workspace = true
+tracing.workspace = true
+time = { workspace = true, features = ["local-offset"] }
+url.workspace = true
+reqwest.workspace = true
+kuchikiki = "=0.8.8-speedreader"
+async-trait.workspace = true
+
+tauri-plugin-autostart.workspace = true
+tauri-plugin-dialog.workspace = true
+tauri-plugin-global-shortcut.workspace = true
+tauri-plugin-positioner.workspace = true
+tauri-plugin-single-instance.workspace = true
+tokio.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+gitoodo-scoped-folder.workspace = true
+nix.workspace = true
+block2.workspace = true
+dispatch2.workspace = true
+objc2.workspace = true
+objc2-app-kit.workspace = true
+objc2-foundation.workspace = true
+objc2-quartz-core.workspace = true
+objc2-user-notifications.workspace = true
+smappservice-rs.workspace = true
+
+# macOS posts through UNUserNotificationCenter itself (`notify_macos`); the plugin's macOS backend
+# (NSUserNotificationCenter with a bundle id swizzle) never registers Gitoodo, see issue #131.
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+tauri-plugin-notification.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# The launcher count on the app icon (`app_badge.rs`, #2092); the notification plugin's
+# notify-rust uses the same zbus with the same runtime.
+zbus = { version = "6", default-features = false, features = ["default-rt"] }
+
+[target.'cfg(windows)'.dependencies]
+gitoodo-pipe-security.workspace = true
+gitoodo-scoped-folder.workspace = true
+windows.workspace = true
+windows-registry.workspace = true
+
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
+rfd.workspace = true
+
+[features]
+# Store builds (Mac App Store, Microsoft Store): sandboxed, ~/.claude only via a picked folder.
+store = []
+# Test access build (#188): regular window, fixture forge and in-memory tokens, so a worker can
+# drive the app without a human. Never part of a release; see docs/test-access.md.
+test-access = []
+
+[dev-dependencies]
+png.workspace = true
+keyring.workspace = true
+async-trait.workspace = true
+tokio.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,1220 @@
+/* The start page, the overview as a statistics dashboard (#736, #933): the throughput strip, the
+   utilisation strip, the activity block and calm achievements; no list of single items. On a
+   large window (#757) the achievements sit beside the activity. Tokens only, no cards, no gradients. Magenta marks only
+   what waits for the user, the accent (teal) only what is fine. The repo page (RepoView) shares
+   the section and row styles below. */
+
+.overview {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 100%;
+  padding: var(--page-block) var(--page-gutter) var(--page-gutter);
+  container: overview / inline-size;
+}
+
+.overview > * + * {
+  margin-block-start: var(--space-4);
+}
+
+.overview > .overview__head + * {
+  margin-block-start: var(--space-3);
+}
+
+/* The notices of what only the user can fix sit right under the title; their own bottom margin
+   would double the strip's gap. */
+.overview > .attention {
+  margin-block-end: 0;
+}
+
+/* The activity and the achievements (#933). One column up to 1080 px; beyond it the
+   achievements sit beside the activity as a narrow column. */
+.overview__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4) var(--page-gap);
+  align-items: start;
+}
+
+@container overview (min-width: 67.5rem) {
+  .overview__body:has(> .achievements) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+.overview__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.overview__head-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.overview__title {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+}
+
+.overview__meta {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.overview__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.overview__section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  min-height: 28px;
+}
+
+.overview__section-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.overview__section-title > .needs-you-mark,
+.overview__section-title > .help-tip {
+  align-self: center;
+}
+
+.overview__count {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  font-variant-numeric: tabular-nums;
+}
+
+.overview__section-head .button svg,
+.overview__head-end .button svg {
+  width: 12px;
+  height: 12px;
+}
+
+[dir="rtl"] .overview svg {
+  scale: -1 1;
+}
+
+/* --- Key numbers ------------------------------------------------------------------------------ */
+
+/* One hairline-framed strip divided into cells, not a grid of cards. */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* The top margin is the page's stack gap (`.overview > * + *`): a plain `margin: 0` here
+     glued the strip to a problem notice above it (#1491). */
+  margin-inline: 0;
+  margin-block-end: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  list-style: none;
+  overflow: hidden;
+}
+
+/* The hairlines between the cells: each cell draws its inline-start and block-start edge, the
+   frame covers the outer ones. */
+/* Each cell spans three rows of the strip and shares them (subgrid): the labels, the figures and
+   the second lines of one row line up, whichever cell has the longest label or second line, and
+   the spare height stays below the second line instead of between label and figure. */
+.kpi {
+  position: relative;
+  display: grid;
+  grid-row: span 3;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: subgrid;
+  min-width: 0;
+  margin-block-start: -1px;
+  margin-inline-start: -1px;
+  border-block-start: 1px solid var(--color-border);
+  border-inline-start: 1px solid var(--color-border);
+}
+
+.kpi__body {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  gap: 0;
+  align-items: start;
+  min-width: 0;
+  padding: calc(var(--space-1) + var(--space-0)) var(--space-3);
+  text-align: start;
+}
+
+/* A tile that leads somewhere (#1847): one button over the whole cell, behind the question mark,
+   so the mark is no control inside a control. The cell lights up as the button did. */
+.kpi__open {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.kpi:has(> .kpi__open:hover) {
+  background: var(--color-hover);
+}
+
+.kpi__open:focus-visible {
+  outline-offset: -2px;
+}
+
+/* A label longer than its cell (Spanish "Límite del agente, semana" in six columns) wraps onto a
+   second line instead of ending in an ellipsis; the bar stays beside the first line. The shared
+   rows keep the figures of one row in line (#337). */
+.kpi__label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* The logo's bar: magenta = waiting for you, accent = fine. Neutral tiles carry none. */
+.kpi[data-tone="waiting"] .kpi__label::before,
+.kpi[data-tone="ok"] .kpi__label::before {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 4px;
+  margin-block-start: calc((1lh - 4px) / 2);
+  border-radius: var(--radius-2xs);
+  content: "";
+}
+
+.kpi__label-text {
+  min-width: 0;
+}
+
+/* The chevron of a tile that leads to a list: quiet, at the cell's inline end. */
+.kpi__go {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 1lh;
+  margin-inline-start: auto;
+  color: var(--color-text-muted);
+}
+
+.kpi__go svg {
+  width: 12px;
+  height: 12px;
+}
+
+.kpi:has(> .kpi__open:hover) .kpi__go {
+  color: var(--color-text);
+}
+
+.kpi[data-tone="waiting"] .kpi__label::before {
+  background: var(--color-waiting);
+}
+
+.kpi[data-tone="ok"] .kpi__label::before {
+  background: var(--color-accent);
+}
+
+.kpi__value {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  min-width: 0;
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.kpi[data-tone="waiting"] .kpi__value {
+  color: var(--color-waiting);
+}
+
+/* The agent a figure is of (#1874): its icon before the figure, and the small words that say
+   what the figure is around it. Words before the figure ("aufgebraucht in") stand on a line of
+   their own above it, words after it ("后用完") follow on its line and wrap below in a narrow
+   cell; nothing is cut. The utilisation strip sets its figures on the bottom of their shared
+   row, so a figure under such words stays level with its neighbours. */
+.kpi__value:has(> .kpi__lead, > .kpi__words) {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.kpis--five .kpi__value {
+  align-self: end;
+}
+
+.kpi__words--before {
+  flex-basis: 100%;
+}
+
+.kpi__lead {
+  display: inline-flex;
+  flex: none;
+  align-self: center;
+  margin-inline-end: var(--space-0);
+}
+
+/* An agent's mark keeps its own direction in right-to-left text. */
+[dir="rtl"] .overview .kpi__lead svg {
+  scale: none;
+}
+
+.kpi__words {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+}
+
+.kpi__unit {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The second line wraps rather than ending in an ellipsis ("start once a slot is free" in a
+   narrow cell); the shared rows keep the next figures in line. */
+.kpi__hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+/* Four tiles per strip (#933): two by two in a narrow window, one row from 760 px. */
+@container overview (min-width: 47.5rem) {
+  .kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* The utilisation strip has five tiles (the quota forecast, #1713): the last one spans the free
+   cell in two and three columns, one row from 1024 px. */
+.kpis--five > .kpi:last-child {
+  grid-column: span 2;
+}
+
+@container overview (min-width: 47.5rem) {
+  .kpis--five {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container overview (min-width: 64rem) {
+  .kpis--five {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .kpis--five > .kpi:last-child {
+    grid-column: auto;
+  }
+}
+
+/* The today strip (#1612, #1811): four figures (merged, closed, answered, lead time), laid out
+   like the week strip below it (two by two, one row of four from 760 px), so "Merged today" sits
+   right above "Merged this week". */
+
+.overview > .kpis--day + .kpis {
+  margin-block-start: var(--space-2);
+}
+
+/* Today against the average: a quiet arrow beside the figure, muted in both directions, since a
+   day still running is no alarm. */
+.kpi__trend {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+}
+
+/* The slots tile's second line (#933): the agents' icons with a count, then where else work runs
+   ("+4 on other machines"). Each part keeps its words whole and wraps to a line of its own when
+   the cell is narrow, so nothing is cut or runs into the next part. */
+.kpi__hint--lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0) var(--space-3);
+}
+
+.kpi__agents {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0) var(--space-2);
+  max-width: 100%;
+}
+
+.kpi__rest {
+  min-width: 0;
+}
+
+/* One part ("2 on mac-mini") stays whole; only a part longer than the cell breaks inside. */
+.kpi__part {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.kpi__agent {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi__agent svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* An agent's mark keeps its own direction in right-to-left text. */
+[dir="rtl"] .overview .kpi__agent svg {
+  scale: none;
+}
+
+/* --- Achievements (#933) --------------------------------------------------------------------- */
+
+/* Calm facts in the strip's hairline frame: no badges, no colour, no motion. */
+.achievements__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.achievements__list > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-0) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
+
+.achievements__list > div + div {
+  border-block-start: 1px solid var(--color-border);
+}
+
+.achievements__list dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.achievements__list dd {
+  margin: 0;
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Activity -------------------------------------------------------------------------------- */
+
+.activity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  container: activity / inline-size;
+}
+
+.activity__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  min-height: 28px;
+}
+
+.activity__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  margin-inline-end: auto;
+  font-size: var(--text-sm);
+}
+
+.activity__facts > div {
+  display: flex;
+  gap: var(--space-1);
+}
+
+/* A term with its question mark (#1847) keeps the two together. */
+.activity__facts dt,
+.achievements__list dt {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.activity__facts dt {
+  color: var(--color-text-muted);
+}
+
+.activity__facts dd {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.activity__status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.activity__switch {
+  display: inline-flex;
+  padding: var(--space-0);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.activity__switch button {
+  min-height: 24px;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-xs);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.activity__switch button[aria-pressed="true"] {
+  box-shadow: var(--pressed-ring);
+  background: var(--color-pressed-bg);
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+}
+
+.activity__note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 112px;
+  color: var(--color-text-muted);
+}
+
+.activity__retry {
+  min-height: 28px;
+  padding-inline: var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+}
+
+.activity__charts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* Narrow: one chart at a time, picked by the switch. */
+.activity__charts[data-view="weeks"] .activity__heat-wrap,
+.activity__charts[data-view="days"] .activity__weeks {
+  display: none;
+}
+
+/* Wide: the weeks above the year (#485), the switch is not needed. */
+@container activity (min-width: 30rem) {
+  .activity__charts[data-view] .activity__heat-wrap,
+  .activity__charts[data-view] .activity__weeks {
+    display: flex;
+  }
+
+  .activity__switch {
+    display: none;
+  }
+}
+
+.activity__weeks {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: flex-end;
+  gap: var(--space-1);
+  min-width: 0;
+  height: 100px;
+  padding-block-end: var(--space-0);
+  border-block-end: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-2xs);
+}
+
+.activity__weeks:focus-visible,
+.activity__heat:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 3px;
+}
+
+.activity__week {
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-end;
+  justify-content: center;
+  height: 100%;
+  min-width: 6px;
+  border-radius: var(--radius-2xs);
+}
+
+.activity__week[data-selected] {
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
+}
+
+.activity__stack {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 22px);
+  gap: 1px;
+  overflow: hidden;
+  border-radius: var(--radius-2xs) var(--radius-2xs) 0 0;
+}
+
+.activity__stack > span {
+  flex-basis: 0;
+  min-height: 2px;
+}
+
+[data-series="answered"] {
+  --series: color-mix(in srgb, var(--color-accent) 55%, var(--color-bg));
+}
+
+[data-series="merged"] {
+  --series: var(--color-accent);
+}
+
+[data-series="closed"] {
+  --series: var(--color-text-muted);
+}
+
+.activity__stack > span[data-series] {
+  background: var(--series);
+}
+
+/* The running week is still filling up: lighter, as on the board's throughput line. */
+.activity__week[data-running] .activity__stack {
+  opacity: 0.6;
+}
+
+/* Forced colours (#1397) drop the segments' and legend swatches' backgrounds, so the week chart
+   was blank. The series keep three system-colour steps, the chosen week the selection colour. */
+@media (forced-colors: active) {
+  [data-series="answered"] {
+    --series: color-mix(in srgb, CanvasText 35%, Canvas);
+  }
+
+  [data-series="merged"] {
+    --series: CanvasText;
+  }
+
+  [data-series="closed"] {
+    --series: GrayText;
+  }
+
+  .activity__stack > span[data-series],
+  .activity__legend > [data-series]::before,
+  .activity__week[data-selected] {
+    forced-color-adjust: none;
+  }
+
+  .activity__week[data-selected] {
+    box-shadow: inset 0 0 0 2px Highlight;
+  }
+}
+
+.activity__heat-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  /* No wider than the year at its largest cells, so the scale ends where the map does. */
+  max-inline-size: calc(var(--weeks) * 16px - 2px);
+}
+
+.activity__heat-title {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+/* The year scrolls sideways where its weeks do not fit at the smallest cell size. The padding
+   keeps the focus ring inside the scroll box. */
+.activity__heat-scroll {
+  min-width: 0;
+  overflow-x: auto;
+  padding: 4px;
+  margin: -4px;
+}
+
+/* Cells grow with the width up to 14 px and never shrink below 8 px. */
+.activity__heat-year {
+  --heat-columns: repeat(var(--weeks), minmax(8px, 14px));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  inline-size: max-content;
+  max-inline-size: 100%;
+  min-inline-size: calc(var(--weeks) * 10px);
+}
+
+.activity__months {
+  display: grid;
+  grid-template-columns: var(--heat-columns);
+  gap: 2px;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.2;
+}
+
+.activity__months > span {
+  grid-row: 1;
+  white-space: nowrap;
+}
+
+.activity__heat {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: var(--heat-columns);
+  grid-template-rows: repeat(7, auto);
+  gap: 2px;
+  border-radius: var(--radius-2xs);
+}
+
+.activity__heat > .activity__cell {
+  width: auto;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.activity__cell {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-2xs);
+  background: var(--color-accent);
+}
+
+/* Empty days are a filled tint of the text colour, not a hairline in the border colour: the
+   border colour almost vanishes on the light background. Levels mix the accent with the empty
+   tint, so the steps stay apart in both themes and in "more contrast". */
+.activity__cell[data-level="0"] {
+  background: color-mix(in srgb, var(--color-text) 11%, transparent);
+}
+
+.activity__cell[data-level="1"] {
+  background: color-mix(
+    in srgb,
+    var(--color-accent) 40%,
+    color-mix(in srgb, var(--color-text) 11%, var(--color-bg))
+  );
+}
+
+.activity__cell[data-level="2"] {
+  background: color-mix(in srgb, var(--color-accent) 65%, var(--color-bg));
+}
+
+.activity__cell[data-level="3"] {
+  background: color-mix(in srgb, var(--color-accent) 85%, var(--color-bg));
+}
+
+.activity__cell[data-future] {
+  background: transparent;
+}
+
+.activity__cell[data-selected] {
+  box-shadow: inset 0 0 0 2px var(--color-text);
+}
+
+/* Forced colours (#1397) drop the cells' backgrounds, so the heatmap was blank. The levels keep
+   their steps as mixes of the text colour into the page colour, an empty day is outlined. */
+@media (forced-colors: active) {
+  .activity__cell {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .activity__cell[data-level="0"] {
+    background: Canvas;
+    box-shadow: inset 0 0 0 1px CanvasText;
+  }
+
+  .activity__cell[data-level="1"] {
+    background: color-mix(in srgb, CanvasText 35%, Canvas);
+  }
+
+  .activity__cell[data-level="2"] {
+    background: color-mix(in srgb, CanvasText 60%, Canvas);
+  }
+
+  .activity__cell[data-level="3"] {
+    background: color-mix(in srgb, CanvasText 80%, Canvas);
+  }
+
+  .activity__cell[data-future] {
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .activity__cell[data-selected] {
+    box-shadow: inset 0 0 0 2px Highlight;
+  }
+}
+
+.activity__scale {
+  display: flex;
+  align-self: flex-end;
+  align-items: center;
+  gap: 2px;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.activity__scale > span:first-child {
+  margin-inline-end: var(--space-1);
+}
+
+.activity__scale > span:last-child {
+  margin-inline-start: var(--space-1);
+}
+
+.activity__readout {
+  font-size: var(--text-sm);
+}
+
+.activity__legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+  color: var(--color-text-muted);
+}
+
+.activity__when {
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+}
+
+.activity__legend > [data-series],
+.activity__legend > .activity__time {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.activity__legend > [data-series]::before {
+  align-self: center;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-2xs);
+  background: var(--series);
+  content: "";
+}
+
+.activity__legend b {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Shared with the repo page --------------------------------------------------------------- */
+
+.overview__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  list-style: none;
+  overflow: hidden;
+}
+
+.overview__list > li + li {
+  border-block-start: 1px solid var(--color-border);
+}
+
+.overview-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-3) var(--space-4);
+  text-align: start;
+}
+
+.overview-row:hover {
+  background: var(--color-hover);
+}
+
+.overview-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.overview-row__mark {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-border-strong);
+}
+
+.overview-row--overdue .overview-row__mark,
+.overview-row--question .overview-row__mark {
+  background: var(--color-waiting);
+}
+
+.overview-row--question .overview-row__mark {
+  opacity: 0.55;
+}
+
+/* Failing checks read in full ink, as in the board's pull request list: no red (reference decision 3). */
+.overview-row--checks .overview-row__mark {
+  background: var(--color-text);
+}
+
+.overview-row__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-0);
+  min-width: 0;
+}
+
+/* Up to two lines, so a question reads whole in the narrow window too; a longer title ends in an
+   ellipsis and keeps its full text in the tooltip. */
+.overview-row__title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.overview-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-0) var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.overview-row--overdue .overview-row__kind {
+  color: var(--color-waiting);
+  font-weight: var(--weight-semibold);
+}
+
+.overview-row__go {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+}
+
+.overview-row__go svg {
+  width: 14px;
+  height: 14px;
+}
+
+.overview__nomatch {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-7) var(--space-6);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.overview__nomatch-title {
+  color: var(--color-text-muted);
+  font-size: var(--text-lg);
+}
+
+/* Failing checks (#337): what failed and what to do, below the row and aligned with its text. */
+.overview-item--checks .overview-row {
+  padding-block-end: var(--space-1);
+}
+
+.overview-row__help {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding-block: 0 var(--space-3);
+  padding-inline: calc(var(--space-4) + 8px + var(--space-3)) var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.overview-row__failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-0) var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.overview-row__check {
+  font-family: var(--font-mono);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.overview-row__check-text,
+.overview-row__failed > span,
+.overview-row__hint {
+  color: var(--color-text-muted);
+}
+
+.overview-row__check-text {
+  overflow-wrap: anywhere;
+}
+
+.overview-row__run {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 28px;
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+}
+
+.overview-row__run:hover {
+  background: var(--color-hover);
+}
+
+.overview-row__run svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* --- Tray panel ------------------------------------------------------------------------------- */
+
+/* Narrow: title and view switch share a row, the facts follow; smaller numbers and bars keep the
+   scroll short. */
+@container activity (max-width: 29.9375rem) {
+  .activity__switch {
+    margin-inline-start: auto;
+  }
+
+  .activity__facts {
+    flex-basis: 100%;
+    order: 3;
+  }
+
+  .activity__status {
+    flex-basis: 100%;
+    order: 4;
+  }
+
+  .activity__weeks {
+    height: 72px;
+  }
+
+  /* With the year alone the readout reads the picked day under the map, not between its title
+     and the bars that are hidden here (#2338). */
+  .activity__charts[data-view="days"] .activity__readout {
+    order: 1;
+  }
+}
+
+@container overview (max-width: 27.4375rem) {
+  .kpi__value {
+    font-size: var(--text-xl);
+  }
+}
+
+/* Nothing known yet (#1421): the shared load line in the page's place. */
+.overview__loading {
+  max-inline-size: 28rem;
+}
+
+/* Agent usage per week (#484, #1679, #2411): one compact table across every agent with a weekly
+   window (rows) and the last eight calendar weeks (columns, oldest to running). Matches the
+   hairline frame of the KPI strip and achievements; scrolls sideways on narrow windows with the
+   agent column pinned to the inline start. */
+.usage-weeks__note {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.usage-weeks__scroll {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow-x: auto;
+}
+
+.usage-weeks {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-weeks__corner,
+.usage-weeks__col {
+  padding: calc(var(--space-1) + var(--space-0)) var(--space-2);
+  border-block-end: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.usage-weeks__corner,
+.usage-weeks__agent {
+  padding-inline: var(--space-3);
+}
+
+.usage-weeks__col {
+  min-width: 4.5rem;
+}
+
+.usage-weeks__col[data-current] {
+  min-width: 5.5rem;
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.usage-weeks__col-head {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+}
+
+.usage-weeks__now {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-regular);
+}
+
+.usage-weeks__col[data-current],
+.usage-weeks__cell[data-current] {
+  padding-inline: var(--space-3);
+  border-inline-start: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.usage-weeks__row + .usage-weeks__row > * {
+  border-block-start: 1px solid var(--color-border);
+}
+
+.usage-weeks__agent {
+  padding-block: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  text-align: start;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.usage-weeks__agent-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* An agent's mark keeps its own direction in right-to-left text. */
+[dir="rtl"] .overview .usage-weeks__agent svg {
+  scale: none;
+}
+
+/* The running subscription window's reset (#1679, #2411), muted under the agent name. */
+.usage-weeks__window {
+  display: block;
+  margin-top: var(--space-0);
+  padding-inline-start: calc(16px + var(--space-2));
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+}
+
+.usage-weeks__cell {
+  padding: var(--space-2);
+  vertical-align: middle;
+}
+
+.usage-weeks__dash {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.usage-weeks__meter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.usage-weeks__value {
+  font-size: var(--text-sm);
+  line-height: 1.2;
+}
+
+.usage-weeks__cell[data-current] .usage-weeks__value {
+  font-weight: var(--weight-semibold);
+}
+
+.usage-weeks__track {
+  display: block;
+  block-size: 5px;
+  border-radius: var(--radius-2xs);
+  background: color-mix(in srgb, var(--color-text) 11%, transparent);
+  overflow: hidden;
+}
+
+.usage-weeks__fill {
+  display: block;
+  block-size: 100%;
+  border-radius: var(--radius-2xs);
+  background: var(--color-accent);
+}
+
+/* Narrow windows scroll the week columns; pin the agent column on an opaque ground so scrolled
+   cells never show through it, without losing translucency when all eight weeks fit. */
+@container overview (max-width: 47.4375rem) {
+  .usage-weeks__corner,
+  .usage-weeks__agent {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    border-inline-end: 1px solid var(--color-border);
+    background: var(--color-bg);
+  }
+}
+
+@media (forced-colors: active) {
+  .usage-weeks__track {
+    forced-color-adjust: none;
+    background: Canvas;
+    box-shadow: inset 0 0 0 1px CanvasText;
+  }
+
+  .usage-weeks__fill {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}

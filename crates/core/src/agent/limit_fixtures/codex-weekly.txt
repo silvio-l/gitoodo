@@ -1,0 +1,16 @@
+• Ran npm test -- --reporter=dot > "$env:TEMP/gitoodo-1058-tests.log" 2>&1; Get-Content "$env:TEMP/gitoodo-1058-tests.log" -Tail 12
+  └              ~8.74s faster with isolate: false — shared modules are evaluated once per worker instead of once per file
+                 learn more: https://vitest.dev/guide/improving-performance#test-isolation
+    + 9 lines (ctrl+t to expand)
+
+• Hook failed
+  └ hook exited with code 1
+
+■ You’ve hit your usage limit. Visit https://chatgpt.com/settings/usage to purchase more credits or try again at Nov 24th, 2026 2:39 PM.
+
+  1 background terminal running · /ps to view · /stop to close
+
+› Ask Codex to do anything
+
+  GPT-6-Astra medium · ~\gitoodo\worktrees\gitoodo\1058 · Behebe Issue #1058
+  ? for shortcuts                                                                                          ⚠ 1 warning · f2 to view

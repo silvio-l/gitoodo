@@ -1,0 +1,60 @@
+# cargo-mutants configuration for critical Rust modules (#2348).
+#
+# Run locally with `bash scripts/mutants.sh` (or `bash scripts/mutants.sh --in-diff`).
+# Weekly CI runs this in `.forgejo/workflows/lab.yml`.
+#
+# Every surviving mutant must either get a test that catches it or a commented entry in
+# `exclude_re` below explaining why the mutation is equivalent, logging-only, or out of scope.
+
+examine_globs = [
+  "crates/core/src/orchestration/dispatch/lease.rs",
+  "crates/core/src/orchestration/dispatch/merge.rs",
+  "crates/core/src/forge/http.rs",
+  "crates/core/src/question.rs",
+  "crates/core/src/orchestration/split.rs",
+  "crates/core/src/orchestration/dependencies.rs",
+  "crates/core/src/logging/redact.rs",
+]
+
+# Cap rustc lints so denied warnings (e.g. unused variables created by a mutation) do not turn
+# real surviving mutants into unviable builds.
+cap_lints = true
+
+# Cargo runs test binaries from crates/core. Use Bash explicitly for Git Bash on Windows.
+additional_cargo_args = ["--lib", "--test", "question", "--test", "dispatch_merge", "--test", "merge_gate",
+  "--config", "target.'cfg(all())'.runner = ['bash', '../../scripts/mutants-runner.sh']"]
+
+# Commented exception list for intentionally ignored mutations.
+# Format: regex matching `path:line:col: mutation` or function names.
+exclude_re = [
+  # In forge/http.rs, scope #2348 targets the retry policy (RetryPolicy, parse_retry_after,
+  # retry_after_from, is_rate_limited) plus credential scrubbing (Secret). Transport plumbing,
+  # pagination, download/log_tail, multipart encoding, and logging helpers are excluded here.
+  "crates/core/src/forge/http\\.rs:.* (in|replace) (build_client|build_forge_client|same_origin_redirects|map_transport_error|body_read_error|log_recovered|log_failure|endpoint_pattern|link_header_has_next|collect_pages|percent_decode|header_str|scope_from_headers|scope_from_body|repo_of|reason_from_body|classify_status|multipart_boundary|multipart_body|Reply::|HttpClient::|<impl (std::fmt::Display for CrossOriginRedirect|Drop for InvalidateOnDrop)>)",
+  # LOG_READ_MAX bounds downloaded CI logs; it has no effect on retries or scrubbing.
+  'forge/http\.rs:830:\d+: replace \* with [+/]$',
+  # Drop delegates to zeroize. Safe Rust cannot inspect the allocation after it is freed.
+  'forge/http\.rs:.*replace <impl Drop for Secret>::drop with \(\)$',
+  # Returning Some(Duration::ZERO) for every attempt makes HttpClient's retry loop repeat
+  # without bound until u32 overflows, hanging the test binary until timeout.
+  'forge/http\.rs:104:9: replace RetryPolicy::delay_for -> Option<Duration> with Some\(Default::default\(\)\)$',
+  # Both cursor mutations in redact_after move the scan position back to or before the matched
+  # marker (start * 0 = 0 when skipped == 0, or run_start - run_len), looping forever.
+  'logging/redact\.rs:238:31: replace \+ with \* in redact_after$',
+  'logging/redact\.rs:252:25: replace \+ with - in redact_after$',
+  # A forge issue number identifies a single issue; equal-number ties select the same part.
+  'split\.rs:.*replace < with <= in parts_of$',
+  # group_end is called at a validated numbered heading. Starting the scan one line earlier
+  # processes that same heading and advances end to start + 1 with the option closed.
+  'question\.rs:896:25: replace \+ with \* in group_end$',
+  # These particular cursor mutations stopped making progress on the parser fixtures. The
+  # test timed out (or exhausted memory while repeating a line). Pin the position so an
+  # unrelated change to arithmetic in the same function still runs on the weekly job.
+  'question\.rs:209:28: replace \+ with - in marked_blocks$',
+  'question\.rs:210:29: replace \+ with [-*] in marked_blocks$',
+  'question\.rs:290:25: replace \+ with - in strip_fences$',
+  'question\.rs:295:15: replace \+= with \*= in strip_fences$',
+  'question\.rs:(366:15|380:19): replace \+= with \*= in parse_content$',
+  'question\.rs:961:19: replace \+= with [-*]= in unmarked_blocks$',
+  'question\.rs:971:19: replace \+= with \*= in unmarked_blocks$',
+]

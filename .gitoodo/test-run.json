@@ -1,0 +1,4 @@
+{
+  "build": ["sh", "scripts/approved-test-build.sh"],
+  "start": ["sh", "scripts/approved-test-start.sh"]
+}

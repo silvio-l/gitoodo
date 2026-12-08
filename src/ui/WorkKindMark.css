@@ -1,0 +1,70 @@
+/* Triage and the resolver, one hue each (`--color-kind-*` in tokens.css): the marker
+   (WorkKindMark.tsx), a small tinted pill with the kind's icon and name, and `.kind-tint`, the
+   whole tile or row of that kind on a light wash of its hue with a leading edge in it. The icon and
+   the name carry the meaning, the hue only helps to see it at a glance. Workers carry neither. */
+[data-kind="resolver"] {
+  --kind-ink: var(--color-kind-resolver);
+  --kind-soft: var(--color-kind-resolver-soft);
+}
+
+[data-kind="triage"] {
+  --kind-ink: var(--color-kind-triage);
+  --kind-soft: var(--color-kind-triage-soft);
+}
+
+.work-kind {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--kind-soft);
+  color: var(--kind-ink);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.work-kind svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+
+.work-kind__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A whole tile or row of the kind: the wash over its own ground, the edge at its start. The
+   element keeps its padding; the edge takes 3px of it. */
+.kind-tint[data-kind] {
+  background-image: linear-gradient(var(--kind-soft), var(--kind-soft));
+  box-shadow: inset 3px 0 0 var(--kind-ink);
+}
+
+:root[dir="rtl"] .kind-tint[data-kind] {
+  box-shadow: inset -3px 0 0 var(--kind-ink);
+}
+
+/* The marker inside a tinted row stands on the plain ground, so it does not double the wash. */
+.kind-tint[data-kind] .work-kind {
+  background: var(--color-bg);
+}
+
+/* Windows contrast themes (forced colours) drop box-shadows and gradient backgrounds, which
+   carried the leading edge and the wash: the edge becomes a border in the system's text colour
+   and the marker keeps an outline, so a triage or resolver tile still stands apart from a
+   worker's there as on macOS. */
+@media (forced-colors: active) {
+  .kind-tint[data-kind] {
+    border-inline-start: 3px solid CanvasText;
+  }
+
+  .work-kind {
+    border: 1px solid CanvasText;
+  }
+}

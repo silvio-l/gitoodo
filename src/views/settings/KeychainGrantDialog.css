@@ -1,0 +1,39 @@
+/* Explanation shown before the macOS keychain prompt (#529). */
+.keychain-dialog {
+  box-sizing: border-box;
+  width: min(440px, calc(100% - 2 * var(--space-4)));
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.keychain-dialog::backdrop {
+  background: var(--color-scrim);
+}
+
+.keychain-dialog__title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.keychain-dialog__text,
+.keychain-dialog__note {
+  margin: 0 0 var(--space-3);
+  line-height: 1.45;
+}
+
+.keychain-dialog__note {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.keychain-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}

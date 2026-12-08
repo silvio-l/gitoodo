@@ -1,0 +1,18 @@
+/* Keychain approval note; shared by the shell, settings and onboarding (own file so every window
+   that shows it also has its styles). */
+.shell__keychain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.shell__keychain-title {
+  font-weight: var(--weight-semibold);
+}
+
+.shell__keychain-text {
+  color: var(--color-text-muted);
+}

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "macOS": {
+      "entitlements": "Entitlements.appstore.keychain.plist",
+      "files": {
+        "embedded.provisionprofile": "profiles/appstore.provisionprofile"
+      }
+    }
+  }
+}

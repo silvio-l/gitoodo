@@ -1,0 +1,146 @@
+[workspace]
+resolver = "3"
+members = ["crates/cli", "crates/core", "crates/mobile-relay", "crates/mobile-protocol", "crates/mobile-cryptokit", "crates/pipe-security", "crates/push-relay", "crates/scoped-folder", "src-mobile", "src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+gitoodo-core = { path = "crates/core" }
+# Without its `ring` feature: the iOS app installs its own cryptography (CryptoKit, #2211).
+gitoodo-mobile-protocol = { path = "crates/mobile-protocol", default-features = false }
+gitoodo-mobile-cryptokit = { path = "crates/mobile-cryptokit" }
+gitoodo-pipe-security = { path = "crates/pipe-security" }
+gitoodo-scoped-folder = { path = "crates/scoped-folder" }
+async-trait = "0.1"
+# Free and total space of a volume (#970): one safe call on every platform (statvfs, GetDiskFreeSpaceExW).
+fs4 = { version = "1", default-features = false }
+httpdate = "1"
+# Decodes the tray icon layers in the src-tauri contrast test (#1383); already in the tree through tauri.
+png = "0.18"
+# Default `v1` feature: macOS Keychain, Windows Credential Manager (Linux: Secret Service for the CI guest).
+keyring = "4"
+# macOS only: switches keychain user interaction off for background reads (no surprise prompt).
+# `OSX_10_15` exposes the data protection keychain.
+security-framework = { version = "3", features = ["OSX_10_15"] }
+zeroize = "1"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "http2", "charset"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Digest of the waking queue lines (`gitoodo status --changed`).
+sha2 = "0.11"
+# Volatile daemon state (crates/cli); bundled so no system SQLite is needed.
+rusqlite = { version = "0.41", features = ["bundled"] }
+thiserror = "2"
+jiff = "0.2"
+time = { version = "0.3", features = ["serde", "parsing", "formatting"] }
+portable-pty = "0.9"
+# Screen state of a worker's terminal: a viewer that attaches later gets the current screen,
+# not a tail of raw output that only holds the last partial redraws.
+vt100 = "0.18"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
+# Bounded parallel polling of repositories in one task (crates/cli `classifier`, #1422); already
+# in the tree through reqwest.
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+url = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
+tauri = { version = "2.12", features = ["tray-icon"] }
+tauri-build = { version = "2.7", features = [] }
+tauri-plugin-autostart = "2.7"
+tauri-plugin-dialog = "2.8"
+# The start-up failure alert (src-tauri `startup_failure`), shown before the event loop runs,
+# where the dialog plugin cannot block; already in the tree through tauri-plugin-dialog.
+rfd = { version = "0.17", default-features = false }
+tauri-plugin-global-shortcut = "2.4"
+tauri-plugin-notification = "2.8.1"
+tauri-plugin-opener = "2.7"
+tauri-plugin-single-instance = "2.5"
+tauri-plugin-positioner = { version = "2.4", features = ["tray-icon"] }
+# Store builds (#75): start at sign-in through SMAppService (macOS) and the MSIX startup task
+# (Windows); safe wrappers, already in the tree through the autostart plugin and Tauri.
+smappservice-rs = "0.1"
+windows = { version = "0.62", default-features = false, features = ["std", "ApplicationModel", "Foundation", "Data_Xml_Dom", "UI_Notifications", "Services_Store", "Win32_Foundation", "Win32_Storage_Packaging_Appx", "Win32_UI_Shell"] }
+# Reads the start-at-sign-in entry the autostart plugin writes (#1218); the plugin pulls it in.
+windows-registry = "0.6"
+tempfile = "3"
+# Worker transcripts are kept gzipped in the log folder (#749).
+flate2 = "1"
+# Codex keeps older session logs compressed (`.jsonl.zst`); a pure-Rust decoder, MIT.
+ruzstd = { version = "0.9", default-features = false, features = ["std"] }
+# macOS tray attention icon and store window corners (safe AppKit bindings, same versions as
+# tray-icon pulls in).
+block2 = "0.6"
+base64 = "0.22"
+# Safe wrapper for the real home folder (`getpwuid`), which differs from `$HOME` in the sandbox.
+nix = { version = "0.31", default-features = false, features = ["user", "hostname"] }
+objc2 = "0.6"
+dispatch2 = { version = "0.3", default-features = false, features = ["std", "objc2"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "objc2-core-foundation", "objc2-quartz-core", "NSAccessibility", "NSAccessibilityProtocols", "NSAppearance", "NSApplication", "NSButton", "NSColor", "NSControl", "NSGraphics", "NSImage", "NSResponder", "NSStatusBarButton", "NSOpenPanel", "NSPanel", "NSSavePanel", "NSStatusItem", "NSToolbar", "NSView", "NSWindow", "NSWorkspace"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "objc2-core-foundation", "objc2-core-services", "NSAppleEventDescriptor", "NSAppleEventManager", "NSArray", "NSBundle", "NSData", "NSDictionary", "NSError", "NSGeometry", "NSString", "NSURL", "NSUserDefaults"] }
+# macOS system notifications through UNUserNotificationCenter (safe bindings, same objc2 line).
+objc2-user-notifications = { version = "0.3.2", default-features = false, features = ["std", "bitflags", "block2", "UNNotificationContent", "UNNotificationRequest", "UNNotificationSound", "UNNotificationTrigger", "UNUserNotificationCenter"] }
+# Native rating request in the Mac App Store build (#76), the only safe binding of SKStoreReviewController.
+objc2-store-kit = { version = "0.3.2", default-features = false, features = ["std", "SKStoreReviewController"] }
+objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std", "objc2-core-foundation", "CALayer"] }
+wiremock = "0.6"
+# Server names and hook events of the Codex config a lean worker switches off (crates/core
+# `agent::lean`); already in the tree through Tauri.
+toml = { version = "1", default-features = false, features = ["std", "parse", "serde"] }
+# Remote machine suggestions (#440): local interface addresses for the subnet scan, announced
+# SSH services over mDNS/DNS-SD (no async runtime, no logging), `Include` globs of ~/.ssh/config
+# and the HMAC-SHA1 check of hashed known_hosts entries.
+if-addrs = "0.15"
+mdns-sd = { version = "0.21", default-features = false }
+glob = "0.3"
+hmac = "0.13"
+sha1 = "0.11"
+# Phone access (`crates/core` `mobile`, #1687): X25519, HKDF-SHA256 and ChaCha20-Poly1305 for the
+# end-to-end encrypted requests of the paired phone; already in the tree through rustls.
+ring = "0.17"
+# The push relay's tests make a throwaway RSA key for the FCM signatures (#1897), which ring cannot
+# generate; already in the tree through rustls.
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys", "alloc"] }
+# The pairing QR code the settings show (`crates/core` `mobile::qr`); no dependencies.
+qrcodegen = "1.8"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+# Panics and stray output are bugs in product code; tests are exempt through clippy.toml.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+# Every suppression says why; prefer #[expect] so stale ones fail the build.
+allow_attributes_without_reason = "deny"
+allow_attributes = "deny"
+too_many_lines = "deny"
+cognitive_complexity = "deny"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+opt-level = "s"
+
+# The CLI a worker machine builds from this build's source on every update (#1927,
+# `crates/core/src/remote_build.rs`): release code without fat LTO and with parallel, incremental
+# code generation, so an update there recompiles in minutes what changed instead of linking the
+# whole program on one core for 20 minutes and more.
+[profile.satellite]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true

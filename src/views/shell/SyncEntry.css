@@ -1,0 +1,72 @@
+/* The status bar's sync entry (docs/startup.md, "Next sync"): reads like the plain sync time, a
+   click opens a small panel above it with the countdown and "Sync now". */
+.sync-entry {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+}
+
+.sync-entry__button {
+  min-width: 0;
+  overflow: hidden;
+  padding: 2px var(--space-1);
+  margin-inline-start: calc(-1 * var(--space-1));
+  border-radius: var(--radius-xs);
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sync-entry__button:hover,
+.sync-entry__button[aria-expanded="true"] {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.sync-entry[data-pending] .sync-entry__button {
+  color: var(--color-text);
+}
+
+.sync-entry__panel {
+  position: absolute;
+  z-index: 10;
+  inset-block-end: calc(100% + var(--space-1));
+  inset-inline-start: calc(-1 * var(--space-1));
+  display: flex;
+  min-width: 220px;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-menu);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+.sync-entry__line {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.sync-entry__next {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.sync-entry__now {
+  align-self: flex-start;
+  margin-block-start: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.sync-entry__now:hover {
+  background: var(--color-hover);
+}

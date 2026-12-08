@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from src/i18n/mobile.ts by src/i18n/mobilePermissions.test.ts: the push service's words (PushService.kt). -->
+<resources>
+    <string name="push_channel">أسئلة لي</string>
+    <string name="push_channel_hint">أسئلة وموافقات جديدة بانتظارك.</string>
+    <string name="push_question">سؤال جديد</string>
+    <string name="push_approval">موافقة جديدة</string>
+    <string name="push_many">%1$d أسئلة جديدة</string>
+</resources>

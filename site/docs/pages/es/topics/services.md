@@ -1,0 +1,3 @@
+<!-- after: lead -->
+
+Cerrar la ventana no los detiene. Si sales de Gitoodo mientras se ejecutan, te pregunta qué debe pasar: **Mantener los servicios** (los issues se siguen repartiendo y fusionando, las preguntas siguen llegando) o **Detener también los servicios** (la app, el dispatcher y el clasificador quedan apagados hasta que inicies Gitoodo de nuevo; iniciar sesión tampoco los arranca). **No volver a preguntar** recuerda tu elección; la cambias después en Ajustes › General › **Al salir** con **Preguntar**, **Mantener los servicios** o **Detener también los servicios**. El menú de Gitoodo en la barra de menús o en el área de notificaciones también ofrece **Detener servicios**, y la vista de estado muestra el estado de cada servicio.

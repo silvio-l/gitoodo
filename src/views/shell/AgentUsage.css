@@ -1,0 +1,404 @@
+/* Coding-agent limits in the status bar (#307, #759): quiet text after the sync time, details
+   open upward with one section per agent. */
+.usage {
+  position: relative;
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  align-items: center;
+}
+
+.usage--offline {
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.usage__button {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 24px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.usage__summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* With agent icons the label is a row of text and icons on one centre line (#966). */
+.usage__summary--parts {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  white-space: pre;
+}
+
+.usage__button:hover,
+.usage__button[aria-expanded="true"] {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.usage__button[data-tone="locked"] {
+  color: var(--color-waiting);
+}
+
+/* A crossed warning threshold (#759): the label stands out until the value drops. */
+.usage__button[data-warn="true"] {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+  box-shadow: inset 0 0 0 1px var(--color-signal-stale);
+}
+
+.usage__dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+.usage__dot[data-tone="throttled"] {
+  background: var(--color-signal-stale);
+}
+
+.usage__dot[data-tone="locked"] {
+  background: var(--color-waiting);
+}
+
+.usage__button[data-stale="true"] .usage__dot {
+  border: 1.5px solid currentcolor;
+  background: transparent;
+}
+
+.usage__panel {
+  position: absolute;
+  z-index: 10;
+  inset-block-end: calc(100% + var(--space-1));
+  inset-inline-start: 0;
+  width: max-content;
+  min-width: 240px;
+  max-width: min(320px, calc(100vw - 2 * var(--space-4)));
+  /* In the smallest window (400 x 320) two agents are taller than the room above the footer: the
+     panel scrolls instead of running past the window's top edge (#1160). */
+  max-height: calc(100vh - 6rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-menu);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+.usage__panel:focus {
+  outline: none;
+}
+
+.usage__panel:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.usage__title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.usage__agent {
+  display: grid;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+}
+
+.usage__agent + .usage__agent {
+  border-block-start: 1px solid var(--color-border);
+}
+
+.usage__agent-head {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.usage__agent-name {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+/* One agent in the bar label (#966): its icon in place of its name. */
+.usage__part {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  vertical-align: middle;
+}
+
+/* An agent paused at its usage limit, among several in the label. */
+.usage__part[data-paused="true"] {
+  color: var(--color-waiting);
+}
+
+.usage__age {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.usage__reason {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.usage__state {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.usage__state .usage__dot {
+  transform: translateY(-1px);
+}
+
+.usage__state[data-tone="locked"] {
+  color: var(--color-waiting);
+}
+
+.usage__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.usage__row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-0) var(--space-3);
+  align-items: baseline;
+}
+
+.usage__row dt {
+  color: var(--color-text-muted);
+}
+
+.usage__row dd {
+  display: contents;
+  margin: 0;
+}
+
+.usage__value {
+  justify-self: end;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+}
+
+.usage__reset {
+  grid-column: 1 / -1;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.usage__meter {
+  grid-column: 1 / -1;
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-2xs);
+  background: var(--color-border);
+}
+
+.usage__meter > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-accent);
+}
+
+.usage__meter[data-high="true"] > span {
+  background: var(--color-signal-stale);
+}
+
+/* "Resume now" of an agent paused at its limit, with what the last check found. */
+.usage__resume {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+}
+
+.usage__resume-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.usage__resume-button[aria-disabled="true"] {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.usage__resume-note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.usage__resume-note:empty {
+  display: none;
+}
+
+/* "Check limits now" under the title, for all agents, with when it last checked. */
+.usage__check {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+  margin-block-end: var(--space-2);
+}
+
+.usage__check-button {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.usage__check-button[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.usage__check-button[aria-busy="true"] {
+  cursor: progress;
+}
+
+.usage__spinner {
+  inline-size: 0.8em;
+  block-size: 0.8em;
+  border: 2px solid currentcolor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: usage-spin 0.8s linear infinite;
+}
+
+@keyframes usage-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .usage__spinner {
+    animation: none;
+  }
+}
+
+.usage__check-note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.usage__check-note:empty {
+  display: none;
+}
+
+.usage__footer {
+  margin-block-start: var(--space-1);
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--color-border);
+}
+
+/* Once per agent: the values may be out of date, and why. */
+.usage__stale {
+  margin: 0;
+  color: var(--color-signal-stale);
+  font-size: var(--text-xs);
+}
+
+/* In-app warning (#759): non-blocking, right above its status-bar label, which stays visible. */
+.limit-banner {
+  position: absolute;
+  z-index: 20;
+  inset-block-end: calc(100% + var(--space-1));
+  inset-inline-start: 0;
+  display: grid;
+  gap: var(--space-2);
+  width: max-content;
+  max-width: min(440px, calc(100vw - 2 * var(--space-4)));
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-inline-start: 3px solid var(--color-signal-stale);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-menu);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  white-space: normal;
+}
+
+.limit-banner__text {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.limit-banner__text > span {
+  color: var(--color-text-muted);
+}
+
+.limit-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* An agent that can never show a value, or whose sign-in is no longer served: one line. */
+.usage__agent--compact {
+  gap: var(--space-1);
+  padding-block: var(--space-1);
+}
+
+.usage__compact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-1);
+  align-items: center;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.usage__compact-name {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.usage__compact .agent-icon {
+  margin-inline-end: var(--space-1);
+}
+
+.usage__compact-link {
+  justify-self: start;
+}
+
+/* The worker machines' own windows under an agent. */
+.usage__machines {
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+}

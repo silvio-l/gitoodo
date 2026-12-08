@@ -1,0 +1,12 @@
+Gitoodo ist ein Orchestrator für KI-Coding-Agenten auf Basis von Issues, Pull-Requests und Git. Auf deinem Computer steuert er jedes Repository mit einem Schalter – Autopilot an oder pausiert – und gibt Issues als Aufträge an die Agenten. Braucht ein Agent eine Entscheidung, fragt er dich.
+
+Diese App bringt diese Fragen auf dein Smartphone:
+
+• Alle Fragen und Freigaben, die auf dich warten, über alle Konten und Repositories.
+• Mit einem Tipp antworten: Auswahl, Ja oder Nein, ein kurzer Text oder „Genauer erklären“.
+• Ein Issue kommentieren, schließen, auf später verschieben, die Checkliste einer Aufgabe abhaken oder sie an den Orchestrator zurückgeben.
+• Eine Benachrichtigung mit Ton, sobald eine neue Frage kommt.
+
+Datenschutz von Grund auf: Die App wird einmal per QR-Code mit Gitoodo auf deinem Computer gekoppelt. Fragen und Antworten gehen Ende-zu-Ende-verschlüsselt nur zwischen deinem Smartphone und deinem eigenen Computer – im lokalen Netz direkt, unterwegs über ein verschlüsseltes Relay, das sie nicht lesen kann. Kein Konto, kein Tracking, keine Werbung.
+
+Setzt die Desktop-App Gitoodo (macOS, Windows oder Linux) auf deinem Computer voraus.

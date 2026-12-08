@@ -1,0 +1,12 @@
+✦ I'll run the type check and the unit tests for the changed files now.
+
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ Usage limit reached for all Pro models.                                      │
+│ Access resets at 3:05 PM GMT+1.                                              │
+│ /stats model for usage details                                               │
+│ /model to switch models.                                                     │
+│ /auth to switch to API key.                                                  │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+ >   Type your message or @path/to/file
+ ~/gitoodo/worktrees/gitoodo/1058 (gitoodo/1058*)     no sandbox      gemini-2.5-pro

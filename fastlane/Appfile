@@ -1,0 +1,5 @@
+# App identity for fastlane (docs/release.md, "Releasing with fastlane"). No account data here:
+# the App Store Connect API key, team and Partner Center values come from the environment
+# (fastlane/.env, see fastlane/.env.example).
+app_identifier(ENV["GITOODO_APP_ID"] || "de.gitoodo.app")
+team_id(ENV["APPLE_TEAM_ID"]) if ENV["APPLE_TEAM_ID"]

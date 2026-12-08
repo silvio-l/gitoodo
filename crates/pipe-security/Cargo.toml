@@ -1,0 +1,27 @@
+[package]
+name = "gitoodo-pipe-security"
+description = "Windows named pipes that only the current user can open, and user-only file permissions, the standard-error redirect of a scheduled-task service, taking service tokens out of the environment, the power request that keeps a worker computer awake: the calls of the workspace that need unsafe, kept in one tiny crate."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+tokio = { workspace = true, features = ["net"] }
+windows = { workspace = true, features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_System_JobObjects", "Win32_System_Power", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_Console", "Win32_System_SystemInformation", "Win32_System_Diagnostics_ToolHelp", "Win32_System_WindowsProgramming", "Win32_UI_WindowsAndMessaging"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+tempfile.workspace = true
+
+# Deliberately not `[lints] workspace = true`: the workspace forbids `unsafe`, but the security
+# descriptor of a pipe is handed over as a raw pointer. `deny` keeps every other use out; the
+# calls carry a reasoned `#[expect]`.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"

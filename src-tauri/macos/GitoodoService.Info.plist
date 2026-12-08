@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!--
+    Service helper (#594): the gitoodo CLI wrapped in an app-like bundle, so it can embed the
+    provisioning profile that authorizes its keychain access group (Apple: "Signing a daemon with a
+    restricted entitlement", TN3137). The classifier and dispatcher LaunchAgents run its
+    executable. scripts/mac-service-helper.sh fills in the version and places it at
+    Gitoodo.app/Contents/Helpers/GitoodoService.app. See docs/permissions.md ("Background services").
+  -->
+  <key>CFBundleIdentifier</key>
+  <string>de.gitoodo.app.service</string>
+  <key>CFBundleExecutable</key>
+  <string>gitoodo</string>
+  <key>CFBundleName</key>
+  <string>Gitoodo Service</string>
+  <key>CFBundleDisplayName</key>
+  <string>Gitoodo Service</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleInfoDictionaryVersion</key>
+  <string>6.0</string>
+  <key>CFBundleShortVersionString</key>
+  <string>@VERSION@</string>
+  <key>CFBundleVersion</key>
+  <string>@VERSION@</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>11.0</string>
+  <!-- Background only: no Dock icon, no menu bar, never activated. -->
+  <key>LSBackgroundOnly</key>
+  <true/>
+  <!-- The services reach a self-hosted forge in the local network like the app does. -->
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Gitoodo's background services connect to your self-hosted Git server in the local network to fetch your issues and pull requests.</string>
+</dict>
+</plist>

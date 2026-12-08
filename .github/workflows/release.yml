@@ -1,0 +1,128 @@
+# Publishes the GitHub release of a version tag (docs/release.md, "Releasing with fastlane").
+#
+# The installers are built, signed and notarized on the maintainers' machines; this workflow never
+# builds or signs anything. It runs when a release tag vX.Y.Z arrives on this repository, which only
+# happens after the release was approved and its commit is on main. It waits for the release's
+# draft (completed by the export's release step after the tag), checks it and publishes it as the
+# latest release. Fail-closed: a wrong version, a missing CHANGELOG section, a missing, extra
+# or changed file leaves the draft unpublished and the run red. Idempotent: a release that is
+# already published is only checked again.
+name: release
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "release tag, e.g. v1.2.3 (must exist on main)"
+        required: true
+      wait_minutes:
+        description: "how long to wait for a complete draft"
+        default: "120"
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    # Optional second gate: add required reviewers to this environment in the repository settings.
+    environment: github-release
+    permissions:
+      contents: write # edit and publish the release
+      actions: write # start deploy-pages for the tag
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      # The export uploads the draft after the tag; a running nightly export can delay that.
+      WAIT_MINUTES: ${{ inputs.wait_minutes || '120' }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check the tag
+        run: |
+          case "$TAG" in
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "not a release tag: $TAG"; exit 1 ;;
+          esac
+          case "$WAIT_MINUTES" in '' | *[!0-9]*) echo "wait_minutes must be a number"; exit 1 ;; esac
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tag is on main, versions and CHANGELOG agree
+        run: |
+          git merge-base --is-ancestor "refs/tags/$TAG^{commit}" origin/main \
+            || { echo "$TAG is not on main: not published"; exit 1; }
+          python3 -I scripts/release-check.py tree "$TAG"
+          python3 -I scripts/release-check.py notes "$TAG" >"$RUNNER_TEMP/notes.md"
+      - name: Wait for a complete draft, check every file
+        id: wait
+        run: |
+          set -euo pipefail
+          deadline=$(($(date +%s) + WAIT_MINUTES * 60))
+          dl="$RUNNER_TEMP/release"
+          while :; do
+            state="$(gh release view "$TAG" --json isDraft -q 'if .isDraft then "draft" else "published" end' 2>/dev/null || echo none)"
+            if [ "$state" != none ]; then
+              gh release view "$TAG" --json assets -q '.assets[] | select(.state == "uploaded") | .name' | sort >"$RUNNER_TEMP/have"
+              if grep -qx releases.json "$RUNNER_TEMP/have"; then
+                rm -rf "$dl" && mkdir -p "$dl"
+                gh release download "$TAG" --pattern releases.json --dir "$dl"
+                python3 -I scripts/release-check.py expected "$dl/releases.json" >"$RUNNER_TEMP/want"
+                if [ -z "$(comm -23 "$RUNNER_TEMP/want" "$RUNNER_TEMP/have")" ]; then
+                  extra="$(comm -13 "$RUNNER_TEMP/want" "$RUNNER_TEMP/have")"
+                  [ -z "$extra" ] || { echo "files not in releases.json:"; echo "$extra"; exit 1; }
+                  rm -rf "$dl" && mkdir -p "$dl"
+                  gh release download "$TAG" --dir "$dl"
+                  rc=0
+                  python3 -I scripts/release-check.py dist "$dl" "$TAG" --partial || rc=$?
+                  if [ "$rc" = 0 ]; then echo "state=$state" >>"$GITHUB_OUTPUT"; break; fi
+                  [ "$rc" = 3 ] || exit 1
+                fi
+              fi
+            fi
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "no complete release $TAG within $WAIT_MINUTES min (state: $state): nothing published"
+              exit 1
+            fi
+            echo "waiting for the draft of $TAG ($state)"
+            sleep 30
+          done
+      - name: Publish as the latest release
+        if: steps.wait.outputs.state == 'draft'
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          gh release edit "$TAG" --title "Gitoodo $version" --notes-file "$RUNNER_TEMP/notes.md"
+          # Latest only when no newer release is published (a rerun for an old tag stays put).
+          newest="$( (gh release list --exclude-drafts --exclude-pre-releases --json tagName -q '.[].tagName'; echo "$TAG") \
+            | sed 's/^v//' | sort -V | tail -n 1)"
+          if [ "$newest" = "$version" ]; then
+            gh release edit "$TAG" --draft=false --latest
+          else
+            gh release edit "$TAG" --draft=false --latest=false
+          fi
+          echo "published $TAG"
+      - name: Check the public release
+        run: |
+          set -euo pipefail
+          [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" = false ] || { echo "$TAG is still a draft"; exit 1; }
+          latest="$(gh release view --json tagName -q .tagName)"
+          if [ "$latest" = "$TAG" ]; then
+            curl -fsSL --retry 5 --retry-all-errors "https://github.com/$GH_REPO/releases/latest/download/releases.json" \
+              | python3 -I -c 'import json, sys; v = json.load(sys.stdin)["version"]; sys.exit(0 if v == sys.argv[1] else f"latest releases.json is {v}")' "${TAG#v}"
+          fi
+          echo "release $TAG is public (latest: $latest)"
+      - name: Website for the release
+        if: steps.wait.outputs.state == 'draft'
+        run: |
+          latest="$(gh release view --json tagName -q .tagName)"
+          if [ "$latest" = "$TAG" ]; then
+            gh workflow run deploy-pages.yml --ref main -f tag="$TAG"
+            echo "deploy-pages started for $TAG"
+          else
+            echo "$TAG is not the latest release: the website stays"
+          fi
