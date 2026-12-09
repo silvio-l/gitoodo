@@ -396,10 +396,8 @@ function video(): void {
     sync();
   });
   reduced.addEventListener("change", () => {
-    if (reduced.matches) {
-      wanted = false;
-      sync();
-    }
+    wanted = !reduced.matches;
+    sync();
   });
   if ("IntersectionObserver" in window) {
     new IntersectionObserver(

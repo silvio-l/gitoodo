@@ -174,7 +174,7 @@ export type NotifyTarget =
       readonly repo: string;
       readonly number: number;
     }
-  | { readonly kind: "questions" | "hosts" | "status" | "storage" };
+  | { readonly kind: "questions" | "hosts" | "status" | "storage" | "permissions" };
 
 /** The target of the last clicked notification, once; `null` when there is none. */
 export function takeNotificationTarget(): Promise<NotifyTarget | null> {
@@ -603,6 +603,15 @@ export function setReleaseFocus(
   focus: ReleaseFocusChoice,
 ): Promise<ReleaseFocusChoice> {
   return call<ReleaseFocusChoice>("set_release_focus", { account, repo, focus });
+}
+
+/** Lets exactly `numbers` start without a release while the release focus holds. */
+export function releaseFocusAdmit(
+  account: string,
+  repo: string,
+  numbers: readonly number[],
+): Promise<void> {
+  return call<undefined>("release_focus_admit", { account, repo, numbers });
 }
 
 /**
@@ -1328,7 +1337,24 @@ export function agentsMdSection(): Promise<string> {
 }
 
 /** System settings pages a hint can lead to. */
-export type SettingsPane = "notifications" | "login_items" | "local_network";
+export type SettingsPane =
+  "notifications" | "login_items" | "local_network" | "full_disk_access" | "accessibility";
+
+/** Access of an individual macOS process, from the read-only Full Disk Access probe. */
+export type FullDiskAccess = "granted" | "missing" | "unknown";
+
+export interface FullDiskStatus {
+  readonly supported: boolean;
+  readonly app: FullDiskAccess | null;
+  readonly classifier: FullDiskAccess | null;
+  readonly dispatcher: FullDiskAccess | null;
+  readonly needed: boolean;
+}
+
+/** Reads the app and service status without triggering a system permission prompt. */
+export function fullDiskAccessStatus(): Promise<FullDiskStatus> {
+  return call<FullDiskStatus>("full_disk_access_status");
+}
 
 /** Build type and platform; `store` is the sandboxed store build. */
 export interface BuildInfo {
@@ -4330,6 +4356,8 @@ interface MergeBlock {
   readonly reruns?: number;
   /** The last start of CI for the head failed (`check_not_run`). */
   readonly rerun_failed?: boolean;
+  /** The branch is behind its base and the house rules forbid updating it (`check_not_run`). */
+  readonly behind?: boolean;
   readonly required_approvals?: number | null;
   readonly approvals?: number | null;
   /** "Allow the merge account" can fix it from the card. */
@@ -4347,6 +4375,8 @@ interface MergeBlock {
     readonly promise: string;
     readonly unmet: "not_run" | "failed";
   }[];
+  /** The head commit a `promise` hold is about; "Run the check" and "Merge anyway" apply to it (#3003). */
+  readonly head?: string;
 }
 
 /** One merge that waits for a repository setting; the dispatcher writes it. */
@@ -4385,6 +4415,24 @@ export function mergeBlockRetry(
   return call<readonly MergeBlockEntry[]>("merge_block_retry", { account, repo, pull });
 }
 
+/** "Run the check" on a merge held for promises (#3003): a worker is sent back for the head. */
+export function mergeBlockPromiseRerun(
+  account: string,
+  repo: string,
+  pull: number,
+): Promise<readonly MergeBlockEntry[]> {
+  return call<readonly MergeBlockEntry[]>("merge_block_promise_rerun", { account, repo, pull });
+}
+
+/** "Merge anyway" on a merge held for promises (#3003): valid for the card's head commit only. */
+export function mergeBlockPromiseWaive(
+  account: string,
+  repo: string,
+  pull: number,
+): Promise<readonly MergeBlockEntry[]> {
+  return call<readonly MergeBlockEntry[]>("merge_block_promise_waive", { account, repo, pull });
+}
+
 /** One step of the repo setup plan (#398, #399), in the order the core runs them. */
 export type SetupStepKind =
   | "create-repo"
@@ -4398,6 +4446,7 @@ export type SetupStepKind =
   | "protect-release"
   | "labels"
   | "ci-workflow"
+  | "test-guidance"
   /** A new project's local folder (#1653): the first push from it, or a clone into it. */
   | "local-copy"
   /** The new repository turned on in Gitoodo, `paused` or `active` (#1653). */
@@ -4456,6 +4505,12 @@ export interface SetupPlan {
   readonly repo_exists: boolean;
   readonly steps: readonly SetupPlanStep[];
   readonly skipped: readonly SetupSkip[];
+  readonly suggestions?: readonly SetupFileSuggestion[];
+}
+
+export interface SetupFileSuggestion {
+  readonly path: string;
+  readonly content: string;
 }
 
 export interface SetupStepResult {

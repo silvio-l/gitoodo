@@ -90,7 +90,8 @@ pub fn answer(request: &Request, hub: &Hub) -> Reply {
         Request::Instruct { .. }
         | Request::Hold { .. }
         | Request::Resume { .. }
-        | Request::Recheck { .. } => Reply::Error {
+        | Request::Recheck { .. }
+        | Request::WakeDesktop { .. } => Reply::Error {
             message: "this request needs the async channel".into(),
         },
         Request::Hello { .. }
@@ -149,7 +150,11 @@ pub fn answer(request: &Request, hub: &Hub) -> Reply {
     }
 }
 
-pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(stream: S, hub: Arc<Hub>) {
+pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
+    stream: S,
+    hub: Arc<Hub>,
+    fleet: crate::fleet::Fleet,
+) {
     let (read, mut write) = tokio::io::split(stream);
     let mut reader = BufReader::new(read);
     let request = tokio::time::timeout(
@@ -184,9 +189,19 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(stream: 
         let _ = write_message(&mut write, &reply).await;
         return;
     }
+    if let Request::WakeDesktop { host } = &request {
+        let reply = match crate::dispatcher::desktop::prepare_remote_desktop(&fleet, host).await {
+            Ok(()) => Reply::Ok,
+            Err(message) => Reply::Error { message },
+        };
+        let _ = write_message(&mut write, &reply).await;
+        return;
+    }
     if let Request::Recheck { agent } = &request {
+        let mut status = hub.recheck(*agent).await;
+        status.host_sleep = fleet.host_sleep();
         let reply = Reply::Status {
-            status: Box::new(hub.recheck(*agent).await),
+            status: Box::new(status),
         };
         handoff.applied(&reply);
         let _ = write_message(&mut write, &reply).await;
@@ -220,7 +235,10 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(stream: 
         sizing,
     } = &request
     else {
-        let reply = answer(&request, &hub);
+        let mut reply = answer(&request, &hub);
+        if let Reply::Status { status } = &mut reply {
+            status.host_sleep = fleet.host_sleep();
+        }
         handoff.applied(&reply);
         let _ = write_message(&mut write, &reply).await;
         return;
@@ -889,17 +907,25 @@ pub fn listen(socket: &std::path::Path) -> Result<Listener, String> {
 }
 
 #[cfg(unix)]
-pub async fn serve(listener: Listener, hub: Arc<Hub>) -> Result<(), String> {
+pub async fn serve(
+    listener: Listener,
+    hub: Arc<Hub>,
+    fleet: crate::fleet::Fleet,
+) -> Result<(), String> {
     loop {
         let (stream, _) = listener.accept().await.map_err(|e| e.to_string())?;
-        tokio::spawn(handle(stream, Arc::clone(&hub)));
+        tokio::spawn(handle(stream, Arc::clone(&hub), fleet.clone()));
     }
 }
 
 /// A named pipe serves one client per instance: the next instance is created before the
 /// connected one is handed to its handler, so a client never finds the pipe missing.
 #[cfg(windows)]
-pub async fn serve(listener: Listener, hub: Arc<Hub>) -> Result<(), String> {
+pub async fn serve(
+    listener: Listener,
+    hub: Arc<Hub>,
+    fleet: crate::fleet::Fleet,
+) -> Result<(), String> {
     let Listener { name, mut next } = listener;
     loop {
         next.connect().await.map_err(|e| e.to_string())?;
@@ -908,7 +934,7 @@ pub async fn serve(listener: Listener, hub: Arc<Hub>) -> Result<(), String> {
             gitoodo_pipe_security::create_private_pipe(&name, false)
                 .map_err(|e| format!("pipe {name}: {e}"))?,
         );
-        tokio::spawn(handle(connected, Arc::clone(&hub)));
+        tokio::spawn(handle(connected, Arc::clone(&hub), fleet.clone()));
     }
 }
 
@@ -940,6 +966,8 @@ pub async fn request(request: &Request) -> Result<Reply, String> {
     } else if matches!(request, Request::Recheck { .. }) {
         // The dispatcher answers after its usage query, at the latest after 30 seconds.
         40
+    } else if matches!(request, Request::WakeDesktop { .. }) {
+        crate::dispatcher::desktop::REMOTE_WAKE_SECS + REQUEST_TIMEOUT.as_secs()
     } else if matches!(request, Request::Instruct { .. }) {
         // Allow the remote delivery timeout to return its result first.
         20

@@ -65,6 +65,7 @@ export const health = defineMessages({
       "{agent} ist auf {host} nicht angemeldet. Melde es dort an; Gitoodo versucht es selbst erneut.",
     problemStartFailedOn:
       "Worker starten auf {host} wiederholt nicht. Die anderen Rechner arbeiten weiter, und Gitoodo versucht es dort selbst erneut; den Grund zeigt Einstellungen → Worker- und Testrechner.",
+    problemStartExits: "{agent} bricht auf {host} jedes Mal direkt nach dem Start ab: „{line}“",
     problemNoCheckout:
       "Die Kopie von {repo} lässt sich auf diesem Rechner wiederholt nicht vorbereiten. Prüfe in den Einstellungen den Zugang zur Forge; Gitoodo versucht es selbst erneut.",
     problemNoCheckoutOn:
@@ -151,6 +152,7 @@ export const health = defineMessages({
     hostWaitPlatformJoin: ", ",
     hostWaitPlatformLine: "{list}. Sie starten, sobald einer verbunden ist.",
     hostWaitAddMachine: "Rechner hinzufügen",
+    hostWaitSleeping: "Issues warten auf schlafende Worker-Rechner.",
     hostWaitOffline: {
       one: "{count} Issue wartet auf einen Worker-Rechner, der nicht antwortet. Starte ihn oder prüfe die Verbindung.",
       other:
@@ -362,6 +364,7 @@ export const health = defineMessages({
       "{agent} is not signed in on {host}. Sign in there; Gitoodo retries by itself.",
     problemStartFailedOn:
       "Workers repeatedly fail to start on {host}. The other machines keep working and Gitoodo retries there by itself; Settings → Worker and test machines shows why.",
+    problemStartExits: "{agent} exits right after every start on {host}: “{line}”",
     problemNoCheckout:
       "The copy of {repo} repeatedly cannot be prepared on this computer. Check the access to the forge in the settings; Gitoodo retries by itself.",
     problemNoCheckoutOn:
@@ -448,6 +451,7 @@ export const health = defineMessages({
     hostWaitPlatformJoin: ", ",
     hostWaitPlatformLine: "{list}. They start once one is connected.",
     hostWaitAddMachine: "Add machine",
+    hostWaitSleeping: "Issues are waiting for sleeping worker machines.",
     hostWaitOffline: {
       one: "{count} issue waits for a worker machine that does not answer. Start it or check the connection.",
       other:
@@ -653,6 +657,7 @@ export const healthZhHans: Texts = {
   problemAgentLoginOn: "{host} 上的 {agent} 尚未登录。请在那里登录；Gitoodo 会自动重试。",
   problemStartFailedOn:
     "Worker 在 {host} 上多次无法启动。其他电脑继续工作，Gitoodo 会自动在那里重试；原因见 设置 → 工作机和测试机。",
+  problemStartExits: "{agent} 在 {host} 上每次启动后都立即退出：“{line}”",
   problemNoCheckout:
     "多次无法在此电脑上准备 {repo} 的副本。请在设置中检查对代码托管平台的访问；Gitoodo 会自动重试。",
   problemNoCheckoutOn:
@@ -724,6 +729,7 @@ export const healthZhHans: Texts = {
   hostWaitPlatformJoin: "，",
   hostWaitPlatformLine: "{list}。连接一台后，它们会自动开始。",
   hostWaitAddMachine: "添加机器",
+  hostWaitSleeping: "有 Issue 正在等待休眠的工作计算机。",
   hostWaitOffline: {
     other: "{count} 个 Issue 正在等待一台没有响应的工作机。请启动它或检查连接。",
   },
@@ -909,6 +915,7 @@ export const healthHi: Texts = {
     "{agent} {host} पर साइन इन नहीं है। वहाँ साइन इन करें; Gitoodo खुद फिर कोशिश करता है।",
   problemStartFailedOn:
     "{host} पर वर्कर बार-बार शुरू नहीं हो पाते। बाकी मशीनें काम करती रहती हैं और Gitoodo वहाँ खुद फिर कोशिश करता है; कारण सेटिंग्स → वर्कर और टेस्ट मशीनें में दिखता है।",
+  problemStartExits: "{host} पर {agent} हर बार शुरू होते ही बंद हो जाता है: “{line}”",
   problemNoCheckout:
     "इस कंप्यूटर पर {repo} की कॉपी बार-बार तैयार नहीं हो पाती। सेटिंग्स में फ़ोर्ज तक पहुँच जाँचें; Gitoodo खुद फिर कोशिश करता है।",
   problemNoCheckoutOn:
@@ -992,6 +999,7 @@ export const healthHi: Texts = {
   hostWaitPlatformJoin: ", ",
   hostWaitPlatformLine: "{list}। कोई मशीन जुड़ते ही ये शुरू हो जाएँगे।",
   hostWaitAddMachine: "मशीन जोड़ें",
+  hostWaitSleeping: "इश्यू सो रहे वर्कर कंप्यूटरों की प्रतीक्षा कर रहे हैं।",
   hostWaitOffline: {
     one: "{count} इश्यू ऐसी वर्कर मशीन का इंतज़ार कर रहा है जो जवाब नहीं दे रही। उसे चालू करें या कनेक्शन जाँचें।",
     other:
@@ -1202,6 +1210,7 @@ export const healthEs: Texts = {
     "{agent} no ha iniciado sesión en {host}. Inicia sesión allí; Gitoodo lo reintenta solo.",
   problemStartFailedOn:
     "Los workers no consiguen iniciarse en {host} una y otra vez. Los demás equipos siguen trabajando y Gitoodo lo reintenta allí por sí solo; Ajustes → Equipos de workers y de pruebas muestra el motivo.",
+  problemStartExits: "{agent} se cierra en {host} justo después de cada inicio: «{line}»",
   problemNoCheckout:
     "La copia de {repo} no se puede preparar en este ordenador una y otra vez. Comprueba el acceso a la forja en los ajustes; Gitoodo lo reintenta por sí solo.",
   problemNoCheckoutOn:
@@ -1296,6 +1305,7 @@ export const healthEs: Texts = {
   hostWaitPlatformJoin: ", ",
   hostWaitPlatformLine: "{list}. Empiezan en cuanto se conecte uno.",
   hostWaitAddMachine: "Añadir equipo",
+  hostWaitSleeping: "Hay Issues que esperan a equipos de ejecución en reposo.",
   hostWaitOffline: {
     one: "{count} issue espera un equipo de workers que no responde. Enciéndelo o revisa la conexión.",
     many: "{count} issues esperan un equipo de workers que no responde. Enciéndelo o revisa la conexión.",
@@ -1543,6 +1553,7 @@ export const healthAr: Texts = {
     "{agent} غير مسجَّل الدخول على {host}. سجّل الدخول هناك؛ يعيد Gitoodo المحاولة تلقائيًا.",
   problemStartFailedOn:
     "يتعذّر تشغيل العمّال على {host} مرارًا. تواصل الأجهزة الأخرى عملها ويعيد Gitoodo المحاولة هناك تلقائيًا؛ السبب في الإعدادات ← أجهزة العمل والاختبار.",
+  problemStartExits: "يتوقف {agent} على {host} فور كل تشغيل: «{line}»",
   problemNoCheckout:
     "يتعذّر تجهيز نسخة {repo} على هذا الحاسوب مرارًا. تحقّق من الوصول إلى منصة الشيفرة في الإعدادات؛ يعيد Gitoodo المحاولة تلقائيًا.",
   problemNoCheckoutOn:
@@ -1651,6 +1662,7 @@ export const healthAr: Texts = {
   hostWaitPlatformJoin: "، ",
   hostWaitPlatformLine: "{list}. ستبدأ فور توصيل جهاز.",
   hostWaitAddMachine: "إضافة جهاز",
+  hostWaitSleeping: "هناك مشكلات تنتظر أجهزة عمل في وضع السكون.",
   hostWaitOffline: {
     zero: "لا مشكلات تنتظر جهاز عمل لا يستجيب.",
     one: "مشكلة واحدة تنتظر جهاز عمل لا يستجيب. شغّله أو افحص الاتصال.",

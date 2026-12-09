@@ -74,6 +74,7 @@ describe("restore defaults per page", () => {
       repos: ["disabled_repos"],
       views: ["poll_interval_secs", "views"],
       notifications: ["notifications", "reminder"],
+      permissions: [],
       skill: [],
       prompts: [],
       memory: [],

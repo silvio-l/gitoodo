@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 import { accountsNeedingToken, getSettings } from "../../core/api";
 import type { AccountConfig, AgentKind, Settings } from "../../core/types";
 import { setLanguage, t } from "../../i18n";
+import { useBuildInfo } from "../../state/useBuildInfo";
 import { useRouter } from "../../state/router";
 import { useSync } from "../../state/sync";
 import { ErrorBar } from "../../ui/ErrorBar";
@@ -9,6 +10,7 @@ import { Icon } from "../../ui/Icon";
 import { AccountsSection } from "./AccountsSection";
 import { WorkerAccountSection } from "../workerAccount/WorkerAccountSection";
 import { BackupPage } from "./BackupPage";
+import { PermissionsPage } from "./PermissionsPage";
 import { DetailPageView } from "./SectionPages";
 import type { FocusSection } from "./GeneralPages";
 import { GroupPage, SettingsOverview, groupTitle } from "./SettingsGroups";
@@ -178,6 +180,7 @@ export function SettingsView() {
   const { back, settingsAccount, settingsPage, settingsRequest, tab, openRepoSettings } =
     useRouter();
   const { sizeClass } = useShellLayout();
+  const build = useBuildInfo();
   const { sideBySide, nav } = layoutOf(sizeClass);
   const { refreshAccounts, permissions, snapshots } = useSync();
   // The search also finds each repository's own settings (#926).
@@ -426,19 +429,25 @@ export function SettingsView() {
       case "detail":
         return (
           <PageBackLabel value={groupTitle(groupOf(current.page))}>
-            <DetailPageView
-              page={current.page}
-              focusSection={current.focusSection}
-              // Each request from the top bar or the status bar starts the pairing again, also
-              // while the phone page already shows (#1836).
-              pairRequest={current.focusSection === "pair" ? shownRequest : undefined}
-              settings={loaded.settings}
-              onSaved={saved}
-              onBack={toGroup(current.page)}
-              onSetup={() => {
-                setPage({ kind: "setup" });
-              }}
-            />
+            {current.page === "permissions" ? (
+              build?.os === "macos" && (
+                <PermissionsPage store={build.store} onBack={toGroup(current.page)} />
+              )
+            ) : (
+              <DetailPageView
+                page={current.page}
+                focusSection={current.focusSection}
+                // Each request from the top bar or the status bar starts the pairing again, also
+                // while the phone page already shows (#1836).
+                pairRequest={current.focusSection === "pair" ? shownRequest : undefined}
+                settings={loaded.settings}
+                onSaved={saved}
+                onBack={toGroup(current.page)}
+                onSetup={() => {
+                  setPage({ kind: "setup" });
+                }}
+              />
+            )}
           </PageBackLabel>
         );
       case "group":
@@ -449,6 +458,7 @@ export function SettingsView() {
             group={current.group}
             focus={current.focus}
             jump={current.jump}
+            build={build}
             settings={loaded.settings}
             onSaved={saved}
             // Next to the section list the way back stays in view.
@@ -476,7 +486,9 @@ export function SettingsView() {
   };
 
   // Side by side (#493) the section list stays and the first group fills an empty detail.
-  const shown = sideBySide && page.kind === "main" ? FIRST_GROUP : page;
+  const currentPage: Page =
+    page.kind === "detail" && page.page === "permissions" && build?.os !== "macos" ? MAIN : page;
+  const shown = sideBySide && currentPage.kind === "main" ? FIRST_GROUP : currentPage;
   const current = currentOf(shown);
 
   const list = (
@@ -503,6 +515,7 @@ export function SettingsView() {
       )}
       {loaded.state === "ready" && (
         <SettingsOverview
+          build={build}
           settings={loaded.settings}
           query={searchQuery}
           onQueryChange={setSearchQuery}

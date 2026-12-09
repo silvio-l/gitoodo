@@ -1767,6 +1767,7 @@ mod tests {
             resolved_by: None,
             triage_waiting: None,
             desktop_moved: None,
+            emergency_stop: None,
             pull: None,
             ready: None,
             release: None,
@@ -2877,10 +2878,14 @@ mod tests {
         let trusted = |login: &str| login.eq_ignore_ascii_case("maintainer");
         screen_comments(&mut context, &trusted, Untrusted::Omit);
         assert_eq!(context["human_instruction"]["text"], "Do it via the API");
+        // The rule is this installation's text: an applied shorter rule replaces the default.
+        assert_eq!(
+            context["human_instruction"]["rule"],
+            local_rules().instruction()
+        );
         assert!(
-            context["human_instruction"]["rule"]
-                .as_str()
-                .unwrap()
+            gitoodo_core::orchestration::brief::Rules::default()
+                .instruction()
                 .contains("overrides the issue body")
         );
         assert!(context.get("instructions").is_none());

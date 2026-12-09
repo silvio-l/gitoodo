@@ -108,7 +108,7 @@ head_sha="${CI_COMMIT_SHA:-HEAD}"
 if [ "$head_sha" = "HEAD" ]; then
   head_sha="$(git rev-parse HEAD)"
 fi
-target_branch="${GITOODO_TARGET_BRANCH:-main}"
+target_branch="${GITOODO_TARGET_BRANCH:-${CI_DEFAULT_BRANCH:-}}"
 stack_label="${GITOODO_STACK_LABEL:-Project}"
 gate_label="${GITOODO_GATE_LABEL:-${stack_label} gate}"
 full_label="${GITOODO_FULL_LABEL:-${stack_label} full}"
@@ -144,7 +144,7 @@ case "$pipeline_source" in
     ;;
   push)
     run_full="true"
-    if [ "${CI_COMMIT_BRANCH:-}" = "$target_branch" ]; then
+    if [ -n "$target_branch" ] && [ "${CI_COMMIT_BRANCH:-}" = "$target_branch" ]; then
       verify_push_sha="$head_sha"
     fi
     base_sha="$(resolve_push_baseline "$head_sha" || true)"

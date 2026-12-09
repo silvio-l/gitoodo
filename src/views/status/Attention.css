@@ -40,6 +40,8 @@
 
 .attention__title {
   font-weight: var(--weight-semibold);
+  /* A quoted log line (#3013) may be one long word. */
+  overflow-wrap: anywhere;
 }
 
 .attention__subject,

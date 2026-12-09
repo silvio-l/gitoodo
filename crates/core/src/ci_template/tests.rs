@@ -164,9 +164,24 @@ fn options_sanitize_special_yaml_characters_and_fall_back_on_blank() {
         .with_base_branch("  ")
         .with_gate_check("")
         .with_runner("   ");
-    assert_eq!(opts.base_branch, "main");
+    assert!(opts.base_branch.is_empty());
     assert_eq!(opts.gate_check, "gate");
     assert_eq!(opts.runner, "ubuntu-latest");
+
+    for stack in CiStack::ALL {
+        for render in [
+            render_github_actions as fn(CiStack, &CiTemplateOptions) -> RenderedCiTemplate,
+            render_forgejo_actions,
+            render_gitea_actions,
+        ] {
+            let automatic = render(stack, &opts).content;
+            assert!(!automatic.contains("branches:"));
+            assert!(automatic.contains("github.base_ref || github.ref_name"));
+            assert!(
+                automatic.contains("TARGET_BRANCH: ${{ github.event.repository.default_branch }}")
+            );
+        }
+    }
 
     let custom = CiTemplateOptions::github_default()
         .with_base_branch("release/1.0")
@@ -414,6 +429,8 @@ mod harness {
         }
     }
 
+    pub const DEFAULT_BRANCH: &str = "trunk";
+
     pub struct ExampleHarness {
         _tmp: tempfile::TempDir,
         pub repo_dir: PathBuf,
@@ -431,7 +448,7 @@ mod harness {
             let cache_dir = tmp.path().join("cache");
             std::fs::create_dir_all(&repo_dir).unwrap();
             std::fs::create_dir_all(&cache_dir).unwrap();
-            git(&repo_dir, &["init", "-q", "-b", "main"]);
+            git(&repo_dir, &["init", "-q", "-b", DEFAULT_BRANCH]);
             let g0 = commit_files(&repo_dir, initial_files, "Initial project");
             let rendered =
                 github_actions_for_dir(&repo_dir, &CiTemplateOptions::default()).unwrap();
@@ -466,6 +483,7 @@ mod harness {
                 &Event {
                     name: "push",
                     head_sha,
+                    branch: DEFAULT_BRANCH,
                     pr_base_sha: None,
                     input_full: None,
                     run_id,
@@ -484,6 +502,7 @@ mod harness {
                 &Event {
                     name: "pull_request",
                     head_sha,
+                    branch: DEFAULT_BRANCH,
                     pr_base_sha: Some(base_sha),
                     input_full: None,
                     run_id,
@@ -501,6 +520,7 @@ mod harness {
                 &Event {
                     name: "workflow_dispatch",
                     head_sha,
+                    branch: DEFAULT_BRANCH,
                     pr_base_sha: None,
                     input_full: Some(full),
                     run_id,
@@ -513,6 +533,7 @@ mod harness {
     pub struct Event<'a> {
         pub name: &'a str,
         pub head_sha: &'a str,
+        pub branch: &'a str,
         pub pr_base_sha: Option<&'a str>,
         pub input_full: Option<&'a str>,
         pub run_id: u64,
@@ -818,6 +839,10 @@ print(json.dumps(out))
         };
         match inner {
             "github.event_name" => ctx.event.name.to_owned(),
+            "github.base_ref" | "(github.base_ref || github.ref_name)" => {
+                ctx.event.branch.to_owned()
+            }
+            "github.event.repository.default_branch" => DEFAULT_BRANCH.to_owned(),
             "github.event.pull_request.head.sha || github.sha" => ctx.event.head_sha.to_owned(),
             "github.event.pull_request.base.sha" => {
                 ctx.event.pr_base_sha.unwrap_or_default().to_owned()
@@ -873,6 +898,10 @@ print(json.dumps(out))
         if cond.trim().is_empty() {
             return true;
         }
+        if cond.starts_with("github.event_name == 'workflow_dispatch' || ") {
+            let branch_check = cond.split_once(" || ").unwrap().1;
+            return ctx.event.name == "workflow_dispatch" || eval_job_if(branch_check, needs, ctx);
+        }
         cond.split("&&").map(str::trim).all(|clause| {
             if clause == "always()" {
                 return true;
@@ -885,7 +914,10 @@ print(json.dumps(out))
                 panic!("unsupported if clause: {clause}");
             };
             let lhs_val = eval_expr(&format!("${{{{ {lhs} }}}}"), ctx, &BTreeMap::new());
-            let rhs_val = rhs.trim_matches('\'');
+            let rhs_val = match rhs.strip_prefix('\'').and_then(|s| s.strip_suffix('\'')) {
+                Some(literal) => literal.to_owned(),
+                None => eval_expr(&format!("${{{{ {rhs} }}}}"), ctx, &BTreeMap::new()),
+            };
             if op_eq {
                 lhs_val == rhs_val
             } else {
@@ -943,7 +975,7 @@ fn native_actions_use_only_verified_pushes_as_the_merge_baseline() {
             vec![json!({"context": full, "status": "success", "description": "Successful in 3s"})],
         );
 
-        let next_docs = commit_files(&h.repo_dir, &[("internal-notes", "# Usage\n")], "Docs");
+        let next_docs = commit_files(&h.repo_dir, &[("manual/usage.md", "# Usage\n")], "Docs");
         let (_, docs_push) = h.run_push(&next_docs);
         assert_eq!(
             docs_push.result("docs-gate"),
@@ -989,7 +1021,7 @@ fn rust_example_project_covers_docs_code_merge_sequence_and_manual_start() {
     ]);
     assert_eq!(h.rendered.stack, CiStack::Rust);
 
-    // 1. Baseline push on main: both gate and full post-merge build/integration run.
+    // 1. Baseline push on the default branch: both gate and full post-merge build/integration run.
     let (id_g0, r_g0) = h.run_push(&g0);
     assert_eq!(r_g0.result("docs-gate"), &JobResult::Skipped);
     assert_eq!(
@@ -1018,7 +1050,7 @@ fn rust_example_project_covers_docs_code_merge_sequence_and_manual_start() {
         &h.repo_dir,
         &[
             ("README.md", "# Sample Rust\n\nUpdated docs.\n"),
-            ("docs/Übersicht.md", "Architektur-Überblick.\n"),
+            ("manual/Übersicht.md", "Architektur-Überblick.\n"),
         ],
         "Update documentation",
     );
@@ -1043,7 +1075,7 @@ fn rust_example_project_covers_docs_code_merge_sequence_and_manual_start() {
             .contains("skipped (docs-only change)")
     );
 
-    git(&h.repo_dir, &["mv", "src/lib.rs", "internal-notes"]);
+    git(&h.repo_dir, &["mv", "src/lib.rs", "manual/module.md"]);
     let renamed = commit_files(&h.repo_dir, &[], "Move library into documentation");
     let r_renamed = h.run_pr(&pr_docs, &renamed);
     assert_eq!(r_renamed.result("rust-gate"), &JobResult::Failure);
@@ -1088,7 +1120,7 @@ fn rust_example_project_covers_docs_code_merge_sequence_and_manual_start() {
 
     // 4. Consecutive merges M1 (cancelled code merge) + M2 (docs merge) -> bundled full run on M2;
     //    then M3 (docs merge) -> skips build and tests; then manual dispatch runs full suite.
-    git(&h.repo_dir, &["checkout", "-q", "main"]);
+    git(&h.repo_dir, &["checkout", "-q", DEFAULT_BRANCH]);
     git(&h.repo_dir, &["merge", "-q", "--ff-only", &pr_code]);
     let m1 = git(&h.repo_dir, &["rev-parse", "HEAD"]);
     h.server.record_push_run(99, &m1, "cancelled");
@@ -1111,7 +1143,7 @@ fn rust_example_project_covers_docs_code_merge_sequence_and_manual_start() {
     assert!(r_m2.logs.contains("test integration_adds ... ok"));
     h.server.record_push_run(id_m2, &m2, "success");
 
-    let m3 = commit_files(&h.repo_dir, &[("internal-notes", "Notes.\n")], "Docs");
+    let m3 = commit_files(&h.repo_dir, &[("manual/notes.md", "Notes.\n")], "Docs");
     let (_, r_m3) = h.run_push(&m3);
     assert_eq!(r_m3.result("docs-gate"), &JobResult::Success);
     assert_eq!(r_m3.result("rust-gate"), &JobResult::Skipped);
@@ -1146,7 +1178,7 @@ fn node_example_project_covers_docs_code_merge_sequence_and_manual_start() {
     ]);
     assert_eq!(h.rendered.stack, CiStack::Node);
 
-    // 1. Baseline push on main: builds dist/bundle.js and runs test:e2e.
+    // 1. Baseline push on the default branch: builds dist/bundle.js and runs test:e2e.
     let (id_g0, r_g0) = h.run_push(&g0);
     assert_eq!(
         r_g0.result("node-gate"),
@@ -1218,7 +1250,7 @@ fn node_example_project_covers_docs_code_merge_sequence_and_manual_start() {
     assert!(!r_code.logs.contains("npm run test:e2e"));
 
     // 4. Consecutive merges + docs follow-up + manual dispatch (fast-only vs full).
-    git(&h.repo_dir, &["checkout", "-q", "main"]);
+    git(&h.repo_dir, &["checkout", "-q", DEFAULT_BRANCH]);
     git(&h.repo_dir, &["merge", "-q", "--ff-only", &pr_fixed]);
     let m1 = git(&h.repo_dir, &["rev-parse", "HEAD"]);
     h.server.record_push_run(99, &m1, "cancelled");
@@ -1271,7 +1303,7 @@ fn python_example_project_covers_docs_code_merge_sequence_and_manual_start() {
     ]);
     assert_eq!(h.rendered.stack, CiStack::Python);
 
-    // 1. Baseline push on main: populates .venv cache, runs unit + integration tests and builds dist/.
+    // 1. Baseline push on the default branch: populates .venv cache, runs unit + integration tests and builds dist/.
     let (id_g0, r_g0) = h.run_push(&g0);
     assert_eq!(
         r_g0.result("python-gate"),
@@ -1305,7 +1337,7 @@ fn python_example_project_covers_docs_code_merge_sequence_and_manual_start() {
 
     let broken_conf = commit_files(
         &h.repo_dir,
-        &[("docs/conf.py", "def broken(:\n")],
+        &[("manual/conf.py", "def broken(:\n")],
         "Break documentation build configuration",
     );
     let r_conf = h.run_pr(&pr_docs, &broken_conf);
@@ -1335,12 +1367,16 @@ fn python_example_project_covers_docs_code_merge_sequence_and_manual_start() {
     assert!(!r_code.logs.contains("tests/integration"));
 
     // 4. Consecutive merges + docs follow-up + manual dispatch.
-    git(&h.repo_dir, &["checkout", "-q", "main"]);
+    git(&h.repo_dir, &["checkout", "-q", DEFAULT_BRANCH]);
     git(&h.repo_dir, &["merge", "-q", "--ff-only", &pr_code]);
     let m1 = git(&h.repo_dir, &["rev-parse", "HEAD"]);
     h.server.record_push_run(99, &m1, "cancelled");
 
-    let m2 = commit_files(&h.repo_dir, &[("internal-notes", "inc(x)\n")], "Document inc");
+    let m2 = commit_files(
+        &h.repo_dir,
+        &[("manual/api.md", "inc(x)\n")],
+        "Document inc",
+    );
     let (id_m2, r_m2) = h.run_push(&m2);
     assert_eq!(
         r_m2.result("python-gate"),

@@ -62,6 +62,7 @@ const STEP_NAMES: Readonly<Record<SetupStepKind, MessageKey>> = {
   "protect-release": "projectSetup.stepProtectRelease",
   labels: "projectSetup.stepLabels",
   "ci-workflow": "projectSetup.stepCi",
+  "test-guidance": "projectSetup.stepTestGuidance",
   "local-copy": "projectSetup.stepLocalCopy",
   activate: "projectSetup.stepActivate",
   "worker-access": "projectSetup.stepWorkerAccess",
@@ -100,7 +101,9 @@ export function planLines(plan: SetupPlan, ci: boolean, fills = false): readonly
     plan.steps
       .filter((s) => s.kind === kind)
       .map((s) => line(s.kind, "after", { detail: s.detail }));
-  const after = plan.repo_exists ? [] : recommendedSteps(ci).map((kind) => line(kind, "after"));
+  const after = plan.repo_exists
+    ? []
+    : [...recommendedSteps(ci), "test-guidance" as const].map((kind) => line(kind, "after"));
   const skipped = plan.skipped.map((s) =>
     line(s.kind, "skipped", { reason: s.reason, url: s.url ?? null }),
   );

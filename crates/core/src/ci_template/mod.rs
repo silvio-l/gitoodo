@@ -26,9 +26,6 @@ pub const FORGEJO_WORKFLOW_PATH: &str = ".forgejo/workflows/ci.yml";
 /// Default workflow path for Gitea Actions.
 pub const GITEA_WORKFLOW_PATH: &str = ".gitea/workflows/ci.yml";
 
-/// Default branch used when none is specified.
-pub const DEFAULT_BASE_BRANCH: &str = "main";
-
 const CHANGES_SCRIPT: &str = include_str!("../../templates/ci/actions/changes.sh");
 const DOCS_JOB_NAME: &str = "Docs only (build & full tests skipped)";
 
@@ -114,7 +111,7 @@ impl CiStack {
 /// Parameters for rendering a baseline CI workflow template.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CiTemplateOptions {
-    /// Target branch protected by the pre-merge gate and watched for post-merge runs (`main`).
+    /// Target branch protected by the pre-merge gate and watched for post-merge runs. Empty uses the forge default.
     pub base_branch: String,
     /// Status check name reported by the pre-merge gate job (`gate`).
     pub gate_check: String,
@@ -129,17 +126,17 @@ impl Default for CiTemplateOptions {
 }
 
 impl CiTemplateOptions {
-    /// Standard GitHub Actions settings (`main`, `gate`, `ubuntu-latest`).
+    /// Standard GitHub Actions settings (forge default branch, `gate`, `ubuntu-latest`).
     #[must_use]
     pub fn github_default() -> Self {
         Self {
-            base_branch: DEFAULT_BASE_BRANCH.to_owned(),
+            base_branch: String::new(),
             gate_check: GATE_CHECK.to_owned(),
             runner: DEFAULT_RUNNER_LABEL.to_owned(),
         }
     }
 
-    /// Sets the target branch (falls back to [`DEFAULT_BASE_BRANCH`] when blank).
+    /// Sets the target branch when the value is nonblank.
     #[must_use]
     pub fn with_base_branch(mut self, branch: &str) -> Self {
         let trimmed = branch.trim();
@@ -250,7 +247,25 @@ fn render_actions(
     stack: CiStack,
     options: &CiTemplateOptions,
 ) -> RenderedCiTemplate {
-    let branch = non_empty_or(&options.base_branch, DEFAULT_BASE_BRANCH);
+    let branch = sanitize_single_line(&options.base_branch).trim().to_owned();
+    let (trigger, target, changes_if, gate_if) = if branch.is_empty() {
+        // The forge evaluates the repository default at job time. Event filters accept only
+        // literal patterns, so automatic workflows apply the branch check to their jobs.
+        (
+            String::new(),
+            "${{ github.event.repository.default_branch }}".to_owned(),
+            "    if: github.event_name == 'workflow_dispatch' || (github.base_ref || github.ref_name) == github.event.repository.default_branch\n",
+            " && github.base_ref == github.event.repository.default_branch",
+        )
+    } else {
+        let quoted = yaml_single_quote_inner(&branch);
+        (
+            format!("\n    branches: ['{quoted}']"),
+            format!("'{quoted}'"),
+            "",
+            "",
+        )
+    };
     let check = non_empty_or(&options.gate_check, GATE_CHECK);
     let runner = non_empty_or(&options.runner, DEFAULT_RUNNER_LABEL);
 
@@ -326,7 +341,10 @@ fn render_actions(
         .replace("{{full_job_name}}", stack.full_job_name())
         .replace("{{docs_job_name}}", DOCS_JOB_NAME)
         .replace("{{workflow_name}}", &yaml_single_quote_inner(workflow_name))
-        .replace("{{branch}}", &yaml_single_quote_inner(branch))
+        .replace("{{branch_filter}}", &trigger)
+        .replace("{{target_branch}}", &target)
+        .replace("{{changes_if}}", changes_if)
+        .replace("{{gate_branch_if}}", gate_if)
         .replace("{{check}}", &yaml_single_quote_inner(check))
         .replace("{{runner}}", &yaml_single_quote_inner(runner));
 

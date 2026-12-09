@@ -7,7 +7,7 @@ use crate::run_trace::now_ms;
 use gitoodo_core::agent::AgentKind;
 use gitoodo_core::logging::run::rfc3339_ms;
 use gitoodo_core::orchestration::config::Config;
-use gitoodo_core::orchestration::dispatch::host::{Limits, WaitReason, unmet};
+use gitoodo_core::orchestration::dispatch::host::{Constraint, Limits, WaitReason, unmet};
 use gitoodo_core::orchestration::dispatch::pool::{LimitWindow, ProviderUsage, UsageWait};
 use gitoodo_core::orchestration::dispatch::usage::MAX_SAVED_LOCK_SECS;
 use std::collections::BTreeMap;
@@ -129,6 +129,48 @@ fn main_host_time(
 }
 
 impl Dispatcher {
+    /// With every awake slot occupied or reserved, look for work a sleeping host could take.
+    /// This pass only requests wakes. Fresh poll results feed the next round's start budget.
+    pub(super) fn wake_waiting_issues(
+        &self,
+        config: &Config,
+        model: &gitoodo_core::orchestration::read_model::ReadModel,
+        limits: &Limits,
+        agents: (AgentKind, bool),
+        reserved: u32,
+        (demands, places): (&[super::fair::Demand], &[(String, String)]),
+    ) {
+        if !self.fleet.has_sleeping_hosts()
+            || self.global_count().saturating_add(reserved) >= limits.max_workers
+        {
+            return;
+        }
+        for (demand, (account, repo)) in demands.iter().zip(places) {
+            if demand.ready > 0 {
+                self.pick_ready(config, model, limits, agents, (account, repo), true);
+            }
+        }
+    }
+
+    /// Requests a matching sleeping host when no awake slot is available for this issue.
+    pub(super) fn wake_for_issue(
+        &self,
+        config: &Config,
+        limits: &Limits,
+        agents: (AgentKind, bool),
+        constraint: &Constraint,
+    ) -> bool {
+        if !self.fleet.has_sleeping_hosts() {
+            return false;
+        }
+        let Ok((_, host, _)) = self.placement_host(config, limits, agents, constraint, true) else {
+            return false;
+        };
+        self.fleet.request_wake(&host);
+        // Keep looking for other ready issues while this machine wakes.
+        true
+    }
+
     /// The agents installed but signed out on each machine, on the agent's own word (this
     /// machine: `Hub::login_expired`; a worker machine: its usage report), for the settings.
     /// An agent started through a custom worker program needs no login and is left out; an

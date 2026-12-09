@@ -196,14 +196,17 @@ pub fn claude_args(model: Option<&str>, research: Research) -> Vec<String> {
 /// The child command of the stream-json transport.
 #[must_use]
 pub fn stream_json_command(config: &AgentConfig) -> Command {
-    let mut command = Command::new(&config.program);
+    let shim = super::win_shim::direct(&config.program);
+    let mut command = Command::new(&shim.program);
     command
+        .args(&shim.args)
         .args(claude_args(config.model.as_deref(), config.research))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .kill_on_drop(true);
     env::apply(&mut command, config.env.clone());
+    shim.set_path(command.as_std_mut());
     if let Some(cwd) = &config.cwd {
         command.current_dir(cwd);
     }
@@ -231,8 +234,10 @@ pub fn acp_command(config: &AgentConfig) -> Command {
         let flag = super::capability::gemini_acp_flag_of(&config.program);
         args = super::capability::with_gemini_acp_flag(&args, flag);
     }
-    let mut command = Command::new(&config.program);
+    let shim = super::win_shim::direct(&config.program);
+    let mut command = Command::new(&shim.program);
     command
+        .args(&shim.args)
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -247,6 +252,7 @@ pub fn acp_command(config: &AgentConfig) -> Command {
         config.research != Research::None,
     ));
     env::apply(&mut command, vars);
+    shim.set_path(command.as_std_mut());
     if let Some(cwd) = &config.cwd {
         command.current_dir(cwd);
     }

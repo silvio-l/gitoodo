@@ -72,6 +72,7 @@ pub const fn escalate_after(reason: WaitReason) -> Option<i64> {
         | WaitReason::AtCapacity
         | WaitReason::HostLimit
         | WaitReason::GlobalLimit
+        | WaitReason::Sleeping
         | WaitReason::RepoShare => None,
     }
 }
@@ -132,6 +133,7 @@ pub const fn remedy(reason: WaitReason) -> Option<Remedy> {
         | WaitReason::AtCapacity
         | WaitReason::HostLimit
         | WaitReason::GlobalLimit
+        | WaitReason::Sleeping
         | WaitReason::RepoShare => None,
     }
 }

@@ -344,7 +344,11 @@ async fn update_hosts<R: Runtime>(app: &AppHandle<R>) {
         {
             continue;
         }
-        match gitoodo_core::satellite_host::probe(&tools, &host.link()).await {
+        let facts = gitoodo_core::satellite_client::handshake_passive(&tools.ssh, &host.link())
+            .await
+            .map(|(_session, facts)| facts)
+            .map_err(|failure| failure.error);
+        match gitoodo_core::satellite_host::HostState::from_handshake(facts) {
             gitoodo_core::satellite_host::HostState::Online { .. } => {}
             gitoodo_core::satellite_host::HostState::VersionMismatch { .. } => {
                 // Its Gitoodo is updated from the computer list; the record says so.

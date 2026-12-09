@@ -19,8 +19,9 @@ export const releaseFocus = defineMessages({
     all: "Alle Issues",
     unknown: "Releases gerade nicht lesbar – der Autopilot startet hier vorerst nichts Neues.",
     fallback:
-      "Das gewählte Release ist abgeschlossen – der Autopilot arbeitet am nächsten ({title}).",
-    fallbackNone: "Das gewählte Release ist abgeschlossen, und es ist keins mehr offen.",
+      "Das gewählte Release ist schon abgeschlossen oder veröffentlicht – der Autopilot arbeitet am nächsten ({title}).",
+    fallbackNone:
+      "Das gewählte Release ist schon abgeschlossen oder veröffentlicht, und es steht kein weiteres an.",
     noRelease: "Kein Release offen – der Autopilot nimmt alle Issues.",
     held: "In {title} kann gerade nichts starten – der Autopilot startet außerhalb des Release nichts, bis dort wieder etwas bereit ist.",
     heldOverflow:
@@ -34,6 +35,14 @@ export const releaseFocus = defineMessages({
     heldOverflows:
       "Der Autopilot nimmt solange bereite Issues ohne Release (erlaubt in den Release-Einstellungen).",
     heldCause: "Woran es hängt",
+    urgentTitle: {
+      one: "1 dringendes Issue wartet ohne Release",
+      other: "{count} dringende Issues warten ohne Release",
+    },
+    urgentInclude: "In {title} aufnehmen",
+    urgentStart: "Ohne Release starten",
+    heldAdmitted:
+      "Nur die ohne Release freigegebenen Issues starten, sonst nichts außerhalb des Release.",
     rootHolds: { one: "hält 1 weiteres auf", other: "hält {count} weitere auf" },
     rootMore: { one: "+1 weiteres", other: "+{count} weitere" },
     rootOutside: "wartet auf {list} außerhalb des Release",
@@ -77,8 +86,10 @@ export const releaseFocus = defineMessages({
     gone: "{title} (closed)",
     all: "All issues",
     unknown: "Releases can't be read right now – the autopilot starts nothing new here for now.",
-    fallback: "The chosen release is closed – the autopilot works on the next one ({title}).",
-    fallbackNone: "The chosen release is closed, and none is open any more.",
+    fallback:
+      "The chosen release is already closed or published – the autopilot works on the next one ({title}).",
+    fallbackNone:
+      "The chosen release is already closed or published, and no other one is coming up.",
     noRelease: "No release open – the autopilot takes all issues.",
     held: "Nothing in {title} can start right now – the autopilot starts nothing outside the release until something in it is ready again.",
     heldOverflow:
@@ -92,6 +103,14 @@ export const releaseFocus = defineMessages({
     heldOverflows:
       "Meanwhile the autopilot takes ready issues in no release (allowed in the release settings).",
     heldCause: "What holds it up",
+    urgentTitle: {
+      one: "1 urgent issue waits without a release",
+      other: "{count} urgent issues wait without a release",
+    },
+    urgentInclude: "Add to {title}",
+    urgentStart: "Start without a release",
+    heldAdmitted:
+      "Only the issues you let start without a release start, nothing else outside the release.",
     rootHolds: { one: "holds up 1 more", other: "holds up {count} more" },
     rootMore: { one: "+1 more", other: "+{count} more" },
     rootOutside: "waits on {list} outside the release",
@@ -139,8 +158,8 @@ export const releaseFocusZhHans: Texts = {
   gone: "{title}（已关闭）",
   all: "所有 Issue",
   unknown: "暂时无法读取版本——自动驾驶目前不会在这里启动新工作。",
-  fallback: "所选版本已关闭——自动驾驶改为处理下一个版本（{title}）。",
-  fallbackNone: "所选版本已关闭，且没有其他打开的版本。",
+  fallback: "所选版本已关闭或已发布——自动驾驶改为处理下一个版本（{title}）。",
+  fallbackNone: "所选版本已关闭或已发布，且没有后续版本。",
   noRelease: "没有打开的版本——自动驾驶处理所有 Issue。",
   held: "{title} 中目前没有可启动的 Issue——在该版本中有 Issue 就绪之前，自动驾驶不会启动版本之外的任何 Issue。",
   heldOverflow:
@@ -152,6 +171,10 @@ export const releaseFocusZhHans: Texts = {
   heldStops: "自动驾驶会暂停，直到该版本中有 Issue 就绪。",
   heldOverflows: "在此期间，自动驾驶处理不属于任何版本的就绪 Issue（已在发布设置中允许）。",
   heldCause: "卡在哪里",
+  urgentTitle: { other: "{count} 个紧急 Issue 未归入版本，正在等待" },
+  urgentInclude: "加入 {title}",
+  urgentStart: "不归入版本直接启动",
+  heldAdmitted: "版本之外只启动你放行的 Issue，其他都不启动。",
   rootHolds: { other: "阻挡另外 {count} 个" },
   rootMore: { other: "另有 {count} 个" },
   rootOutside: "等待版本之外的 {list}",
@@ -188,8 +211,9 @@ export const releaseFocusHi: Texts = {
   gone: "{title} (बंद)",
   all: "सभी इश्यू",
   unknown: "रिलीज़ अभी पढ़ी नहीं जा सकतीं – ऑटोपायलट फ़िलहाल यहाँ कुछ नया शुरू नहीं करता।",
-  fallback: "चुनी गई रिलीज़ बंद है – ऑटोपायलट अगली रिलीज़ ({title}) पर काम करता है।",
-  fallbackNone: "चुनी गई रिलीज़ बंद है, और कोई रिलीज़ खुली नहीं है।",
+  fallback:
+    "चुनी गई रिलीज़ बंद या प्रकाशित हो चुकी है – ऑटोपायलट अगली रिलीज़ ({title}) पर काम करता है।",
+  fallbackNone: "चुनी गई रिलीज़ बंद या प्रकाशित हो चुकी है, और आगे कोई रिलीज़ नहीं है।",
   noRelease: "कोई रिलीज़ खुली नहीं – ऑटोपायलट सभी इश्यू लेता है।",
   held: "{title} में अभी कुछ भी शुरू नहीं हो सकता – जब तक इसमें कुछ फिर से तैयार न हो, ऑटोपायलट रिलीज़ के बाहर कुछ शुरू नहीं करता।",
   heldOverflow:
@@ -203,6 +227,13 @@ export const releaseFocusHi: Texts = {
   heldOverflows:
     "तब तक ऑटोपायलट बिना रिलीज़ वाले तैयार इश्यू लेता है (रिलीज़ सेटिंग्स में अनुमति है)।",
   heldCause: "किस वजह से रुका है",
+  urgentTitle: {
+    one: "1 ज़रूरी इश्यू बिना रिलीज़ के प्रतीक्षा में है",
+    other: "{count} ज़रूरी इश्यू बिना रिलीज़ के प्रतीक्षा में हैं",
+  },
+  urgentInclude: "{title} में जोड़ें",
+  urgentStart: "बिना रिलीज़ के शुरू करें",
+  heldAdmitted: "रिलीज़ के बाहर केवल वही इश्यू शुरू होते हैं जिन्हें आपने अनुमति दी है।",
   rootHolds: { one: "1 और को रोके हुए", other: "{count} और को रोके हुए" },
   rootMore: { one: "+1 और", other: "+{count} और" },
   rootOutside: "रिलीज़ के बाहर {list} की प्रतीक्षा में",
@@ -249,8 +280,8 @@ export const releaseFocusEs: Texts = {
   unknown:
     "Ahora no se pueden leer las versiones: por ahora el piloto automático no inicia nada nuevo aquí.",
   fallback:
-    "La versión elegida está cerrada: el piloto automático trabaja en la siguiente ({title}).",
-  fallbackNone: "La versión elegida está cerrada y no queda ninguna abierta.",
+    "La versión elegida ya está cerrada o publicada: el piloto automático trabaja en la siguiente ({title}).",
+  fallbackNone: "La versión elegida ya está cerrada o publicada y no hay otra prevista.",
   noRelease: "No hay ninguna versión abierta: el piloto automático toma todos los issues.",
   held: "Ahora no puede empezar nada de {title}: el piloto automático no inicia nada fuera de la versión hasta que algo de ella vuelva a estar listo.",
   heldOverflow:
@@ -264,6 +295,14 @@ export const releaseFocusEs: Texts = {
   heldOverflows:
     "Mientras tanto, el piloto automático toma issues listos sin versión (permitido en los ajustes de versión).",
   heldCause: "Qué lo frena",
+  urgentTitle: {
+    one: "1 issue urgente espera sin versión",
+    many: "{count} issues urgentes esperan sin versión",
+    other: "{count} issues urgentes esperan sin versión",
+  },
+  urgentInclude: "Añadir a {title}",
+  urgentStart: "Iniciar sin versión",
+  heldAdmitted: "Fuera de la versión solo empiezan los issues que has autorizado.",
   rootHolds: { one: "frena 1 más", many: "frena {count} más", other: "frena {count} más" },
   rootMore: { one: "+1 más", many: "+{count} más", other: "+{count} más" },
   rootOutside: "espera a {list}, fuera de la versión",
@@ -310,8 +349,9 @@ export const releaseFocusAr: Texts = {
   gone: "{title} (مغلق)",
   all: "كل المشكلات",
   unknown: "تتعذر قراءة الإصدارات الآن – لن يبدأ الطيار الآلي شيئًا جديدًا هنا حاليًا.",
-  fallback: "الإصدار المختار مغلق – يعمل الطيار الآلي على الإصدار التالي ({title}).",
-  fallbackNone: "الإصدار المختار مغلق، ولا يوجد إصدار مفتوح آخر.",
+  fallback:
+    "الإصدار المختار مغلق أو منشور بالفعل – يعمل الطيار الآلي على الإصدار التالي ({title}).",
+  fallbackNone: "الإصدار المختار مغلق أو منشور بالفعل، ولا يوجد إصدار قادم آخر.",
   noRelease: "لا يوجد إصدار مفتوح – يأخذ الطيار الآلي كل المشكلات.",
   held: "لا شيء في {title} يمكن أن يبدأ الآن – لا يبدأ الطيار الآلي شيئًا خارج الإصدار حتى يصبح فيه شيء جاهزًا من جديد.",
   heldOverflow:
@@ -324,6 +364,17 @@ export const releaseFocusAr: Texts = {
   heldOverflows:
     "في الأثناء يأخذ الطيار الآلي المشكلات الجاهزة بلا إصدار (مسموح في إعدادات الإصدار).",
   heldCause: "ما الذي يعطّله",
+  urgentTitle: {
+    zero: "لا مشكلات عاجلة بلا إصدار",
+    one: "مشكلة عاجلة واحدة تنتظر بلا إصدار",
+    two: "مشكلتان عاجلتان تنتظران بلا إصدار",
+    few: "{count} مشكلات عاجلة تنتظر بلا إصدار",
+    many: "{count} مشكلة عاجلة تنتظر بلا إصدار",
+    other: "{count} مشكلة عاجلة تنتظر بلا إصدار",
+  },
+  urgentInclude: "إضافة إلى {title}",
+  urgentStart: "البدء بلا إصدار",
+  heldAdmitted: "خارج الإصدار لا تبدأ إلا المشكلات التي سمحت بها.",
   rootHolds: {
     zero: "لا يعطّل غيره",
     one: "يعطّل مشكلة أخرى",

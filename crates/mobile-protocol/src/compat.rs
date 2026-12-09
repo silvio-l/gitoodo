@@ -27,7 +27,7 @@ pub const BASE_OPS: [&str; 4] = ["sync", "questions", "answer", "comment"];
 
 /// Every op a phone may call; the desktop answers anything else with the per-call error
 /// `unsupported`, never with a refusal of the whole request.
-pub const OPS: [&str; 20] = [
+pub const OPS: [&str; 21] = [
     "sync",
     "questions",
     "answer",
@@ -48,6 +48,7 @@ pub const OPS: [&str; 20] = [
     "overview",
     "feedback",
     "remember",
+    "merge_block",
 ];
 
 /// Why two ends cannot talk at all: the other end is too old for this build, or this build is
@@ -137,6 +138,10 @@ pub enum Capability {
     /// the global proposals of the workers' memory with one decision per entry (#2236). Listed
     /// only ([`Capability::LISTED_ONLY`]).
     Memory,
+    /// `merge_block` and the `merge_blocks` cards in `sync`: the cards of merges held back (a
+    /// repository setting, the repository's promises, a forge error) with "Run the check",
+    /// "Merge anyway" and "Try again" (#3032). Listed only ([`Capability::LISTED_ONLY`]).
+    MergeBlocks,
     /// A capability of a newer desktop this build does not know.
     #[serde(other)]
     Unknown,
@@ -145,7 +150,7 @@ pub enum Capability {
 impl Capability {
     /// The capabilities this build's desktop offers, with the version each arrived in. A desktop
     /// before the capabilities were sent had exactly those of its version ([`implied`]).
-    pub const ALL: [(Self, u8); 10] = [
+    pub const ALL: [(Self, u8); 11] = [
         (Self::ItemActions, 2),
         (Self::Orchestrator, 3),
         (Self::Push, 3),
@@ -156,11 +161,12 @@ impl Capability {
         (Self::History, 3),
         (Self::Feedback, 3),
         (Self::Memory, 3),
+        (Self::MergeBlocks, 3),
     ];
 
     /// The capabilities that came with or after the compatibility window: a desktop that lists
     /// none never has them, whatever its version ([`implied`]).
-    pub const LISTED_ONLY: [Self; 8] = [
+    pub const LISTED_ONLY: [Self; 9] = [
         Self::Push,
         Self::Relay,
         Self::Snoozed,
@@ -169,6 +175,7 @@ impl Capability {
         Self::History,
         Self::Feedback,
         Self::Memory,
+        Self::MergeBlocks,
     ];
 
     /// The ops the capability adds.
@@ -185,6 +192,7 @@ impl Capability {
             Self::History => &["item"],
             Self::Feedback => &["feedback"],
             Self::Memory => &["remember"],
+            Self::MergeBlocks => &["merge_block"],
             Self::Unknown => &[],
         }
     }
@@ -223,6 +231,11 @@ pub struct SyncReply {
     /// capability.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub memory: Option<serde_json::Value>,
+    /// The cards of merges held back that wait for a person (#3032), as `merge_block` replies
+    /// them; left out when none waits. Sent with every reply like [`Self::memory`]. Missing from
+    /// a desktop without the `merge_blocks` capability.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub merge_blocks: Option<serde_json::Value>,
     /// The version of what `status` shows (#2115): ask it again when it changed. Missing from a
     /// desktop without the `status` capability.
     #[serde(default, skip_serializing_if = "Option::is_none")]

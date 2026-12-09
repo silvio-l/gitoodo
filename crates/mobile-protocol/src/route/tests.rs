@@ -27,7 +27,7 @@ fn origins_follow_the_desktops_rules() {
         "relay.example",
         "ftp://relay.example",
         "http://relay.example",
-        "http://192.0.2.10:9000",
+        "http://192.168.50.2:9000",
         "https://",
         "https://relay.example/",
         "https://relay.example/v1",

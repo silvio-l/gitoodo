@@ -404,9 +404,9 @@ mod tests {
     #[test]
     fn provisional_actions_wait_for_the_review_to_finish() {
         for action in ["waits", "blocks"] {
-            let policy = parse(&format!("mode: enforce\nrules:\n  - purpose: Docs\n    paths: [docs/]\n    seats: 0\n    gitoodo: merges\n    override:\n      - if: review = fail\n        gitoodo: {action}\n")).unwrap();
+            let policy = parse(&format!("mode: enforce\nrules:\n  - purpose: Docs\n    paths: [manual/]\n    seats: 0\n    gitoodo: merges\n    override:\n      - if: review = fail\n        gitoodo: {action}\n")).unwrap();
             let facts = Facts {
-                files: vec![FileChange::new("internal-notes", 1, 0)],
+                files: vec![FileChange::new("manual/a.md", 1, 0)],
                 ..Facts::default()
             };
             let decision = decide(&policy, &facts);

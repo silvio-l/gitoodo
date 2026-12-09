@@ -205,6 +205,7 @@ export const mobile = defineMessages({
     snoozedWakeOf: "{title} jetzt wieder anzeigen",
     wokenBack: "Wieder in der Liste.",
     snoozedNote: "Sie zählen nicht mit und erscheinen von selbst wieder, sobald ihre Zeit um ist.",
+    mergeSection: "Angehaltene Merges ({count})",
     memorySection: "Merken? ({count})",
     memoryNote:
       "Was Worker für ihr Gedächtnis vorschlagen. Es bleibt privat; es entsteht kein Issue.",
@@ -568,6 +569,7 @@ export const mobile = defineMessages({
     snoozedWakeOf: "Show {title} again now",
     wokenBack: "Back in the list.",
     snoozedNote: "They do not count and return on their own once their time is up.",
+    mergeSection: "Merges on hold ({count})",
     memorySection: "Remember? ({count})",
     memoryNote: "What workers propose for their memory. It stays private; no issue is created.",
     memoryOrigin: "Proposed by the worker on issue #{number} in {repo}",
@@ -921,6 +923,7 @@ export const mobileZhHans: Texts = {
   snoozedWakeOf: "立即重新显示 {title}",
   wokenBack: "已回到列表。",
   snoozedNote: "它们不计入数量，时间一到会自动重新出现。",
+  mergeSection: "已暂停的合并（{count}）",
   memorySection: "记住吗？（{count}）",
   memoryNote: "Worker 为记忆提出的建议。内容保持私密；不会创建 Issue。",
   memoryOrigin: "{repo} 中 Issue #{number} 的 Worker 提议",
@@ -1266,6 +1269,7 @@ export const mobileHi: Texts = {
   snoozedWakeOf: "{title} अभी फिर दिखाएँ",
   wokenBack: "फिर सूची में है।",
   snoozedNote: "ये गिनती में नहीं आते और समय पूरा होने पर अपने-आप लौट आते हैं।",
+  mergeSection: "रोके गए मर्ज ({count})",
   memorySection: "याद रखें? ({count})",
   memoryNote:
     "वर्कर अपनी स्मृति के लिए जो प्रस्तावित करते हैं। यह निजी रहता है; कोई इश्यू नहीं बनता।",
@@ -1627,6 +1631,7 @@ export const mobileEs: Texts = {
   snoozedWakeOf: "Mostrar {title} de nuevo ahora",
   wokenBack: "De nuevo en la lista.",
   snoozedNote: "No cuentan y vuelven solas al cumplirse su hora.",
+  mergeSection: "Fusiones en espera ({count})",
   memorySection: "¿Recordar? ({count})",
   memoryNote:
     "Lo que los workers proponen para su memoria. Sigue siendo privado; no se crea ninguna issue.",
@@ -1988,6 +1993,7 @@ export const mobileAr: Texts = {
   snoozedWakeOf: "أظهِر {title} الآن",
   wokenBack: "عاد إلى القائمة.",
   snoozedNote: "لا تُحتسب، وتعود من تلقاء نفسها عند انتهاء وقتها.",
+  mergeSection: "عمليات دمج متوقفة ({count})",
   memorySection: "تذكُّر؟ ({count})",
   memoryNote: "ما يقترحه العاملون لذاكرتهم. يبقى خاصًا؛ لا تُنشأ أي مشكلة.",
   memoryOrigin: "اقتراح من العامل على المشكلة #{number} في {repo}",

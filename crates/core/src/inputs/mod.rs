@@ -1,7 +1,7 @@
 //! Local inputs of an issue (`docs/orchestrator/inputs.md`): files on the main host that are not
 //! in git but that the issue names, so a worker on any machine finds them in its worktree.
 //!
-//! 1. [`named`] reads the issue body: paths in inline code (`` `internal-notes` ``) relative to
+//! 1. [`named`] reads the issue body: paths in inline code (`` `.work/data/` ``) relative to
 //!    the repository, agent session transcripts by their id (`<uuid>.jsonl`) and Gitoodo's own
 //!    log files (`log:dispatcher.jsonl`, #1411).
 //! 2. [`resolve`] looks them up in the main host's working copy of the repository (and the agents'

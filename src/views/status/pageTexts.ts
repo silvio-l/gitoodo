@@ -2,6 +2,7 @@
 // the phone (#2115, `phoneStatus.ts`) share: a part's state and line name, its note, the sentence
 // at the top and the button of the step that fixes a problem.
 
+import { sleepWaitLines } from "./hostWaitText";
 import { formatDateTime, formatList, t, tp, type MessageKey } from "../../i18n";
 import type { FixAction, HealthState, Note } from "./model";
 import type { RowId, Summary } from "./page";
@@ -47,6 +48,8 @@ export const ACTION_TEXT: Record<FixAction["kind"], MessageKey> = {
 /** Why a part does not run although nothing is broken. */
 export function noteText(note: Note): string {
   switch (note.kind) {
+    case "sleep_wait":
+      return sleepWaitLines(note.waits).join(" ");
     case "machine_wait":
       return tp("health.noteMachineWait", note.count);
     case "usage_limit":

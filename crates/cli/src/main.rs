@@ -24,6 +24,8 @@ mod git_credential;
 mod host_cmd;
 mod host_runner_cmd;
 mod inputs_fetch;
+#[cfg(unix)]
+mod interrupt;
 mod issue_files;
 mod knowledge_cmd;
 mod labels_cmd;
@@ -61,6 +63,12 @@ mod unlinked_files {
         (0, Vec::new())
     }
 }
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod emergency_brake;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod orphan_watch;
+#[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
+mod real_mysql;
 mod version_cmd;
 mod work;
 mod worker_broker;
@@ -379,6 +387,12 @@ enum Command {
     /// the dispatcher, with the start command on standard input; `--io <dir>`: as a launchd job,
     /// with the start command in a pipe there (macOS, #1933).
     WorkerHost(Option<std::path::PathBuf>),
+    /// `gitoodo process-watch [--orphans]` (internal): one look of the emergency brake and, with
+    /// `--orphans`, the orphan sweep, in a process of its own; started by the services every
+    /// minute (`orphan_watch::tick`).
+    ProcessWatch {
+        orphans: bool,
+    },
     /// `gitoodo worker-check`: assistants and their real sign-in state, for the machine check.
     WorkerCheck,
     /// `gitoodo desktop <args>`: Agent Desktop as installed by the worker setup; on Windows from
@@ -458,6 +472,7 @@ fn is_known_word(word: &str) -> bool {
             | "acp-run"
             | "pi-run"
             | "worker-host"
+            | "process-watch"
             | "keychain-guard"
             | "desktop"
             | "desktop-turn"
@@ -638,6 +653,8 @@ fn parse(args: &[String]) -> Result<Command, String> {
         ["acp-run", rest @ ..] => acp_run::parse(rest).map(Command::AcpRun),
         ["pi-run", rest @ ..] => pi_run::parse(rest).map(Command::PiRun),
         ["worker-host"] => Ok(Command::WorkerHost(None)),
+        ["process-watch"] => Ok(Command::ProcessWatch { orphans: false }),
+        ["process-watch", "--orphans"] => Ok(Command::ProcessWatch { orphans: true }),
         ["worker-host", "--io", dir] => Ok(Command::WorkerHost(Some((*dir).into()))),
         ["desktop-turn", rest @ ..] if desktop_turn_args(rest) => Ok(Command::DesktopTurn(
             rest.iter().map(|w| (*w).to_owned()).collect(),
@@ -1200,12 +1217,23 @@ fn main() -> ExitCode {
     }
     // Every command that may be the first to read the state (the services among them): the state
     // folder leaves `~/Library/Caches` once (#2572); afterwards this only looks at one path. Not a
-    // session host or the agent wrapper: their parent moved it already and handed them their paths.
-    if !matches!(command, Command::WorkerHost(_) | Command::PiRun(_)) {
+    // session host, the agent wrapper or a service's process watch: their parent moved it already
+    // and handed them their paths.
+    if !matches!(
+        command,
+        Command::WorkerHost(_) | Command::PiRun(_) | Command::ProcessWatch { .. }
+    ) {
         for note in gitoodo_core::state_migration::migrate_here() {
             err(&format!("gitoodo: {note}"));
         }
     }
+    // Ctrl+C does not reach git in its own process group: end it here (#2887). The services
+    // stop in their own way afterwards; every other command ends as Ctrl+C ends it.
+    #[cfg(unix)]
+    interrupt::watch(matches!(
+        command,
+        Command::Classifier { .. } | Command::Dispatcher
+    ));
     match command {
         Command::Work(request) => with_runtime(work::run(request)),
         Command::Help => {
@@ -1282,6 +1310,13 @@ fn main() -> ExitCode {
         Command::AcpRun(run) => with_runtime(acp_run::run(run)),
         Command::PiRun(run) => with_runtime(pi_run::run(run)),
         Command::WorkerHost(io) => worker_host::run(io),
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        Command::ProcessWatch { orphans } => {
+            orphan_watch::run_once(orphans);
+            ExitCode::SUCCESS
+        }
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        Command::ProcessWatch { .. } => ExitCode::FAILURE,
         Command::Desktop(args) => setup_cmd::desktop(&args),
         Command::KeychainGuard(args) => {
             ExitCode::from(u8::try_from(gitoodo_core::keychain_guard::run(&args)).unwrap_or(1))
@@ -1790,6 +1825,14 @@ mod tests {
             Ok(Command::HelpFor("ask".to_owned()))
         );
         // A launchd job in front of a host (macOS, #1933).
+        assert_eq!(
+            parse(&args(&["process-watch", "--orphans"])),
+            Ok(Command::ProcessWatch { orphans: true })
+        );
+        assert_eq!(
+            parse(&args(&["process-watch"])),
+            Ok(Command::ProcessWatch { orphans: false })
+        );
         assert_eq!(
             parse(&args(&["worker-host"])),
             Ok(Command::WorkerHost(None))

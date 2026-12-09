@@ -621,7 +621,7 @@ fn people_of(node: &Node, problems: &mut Vec<Problem>) -> Vec<String> {
 mod tests {
     use super::*;
 
-    const EXAMPLE: &str = "mode: enforce\ndefault:\n  seats: 1\nrules:\n  - purpose: Docs\n    paths: [\"docs/**\", \"*.md\", \"!docs/security.md\"]\n    seats: 0\n    override:\n      - if: review != pass\n        seats: 1\n  - purpose: Billing\n    paths: src/billing/\n    seats: 2\n    from: [\"@alice\", \"@acme/finance\"]\n    exclude_authors: true\n    gitoodo: waits\n";
+    const EXAMPLE: &str = "mode: enforce\ndefault:\n  seats: 1\nrules:\n  - purpose: Docs\n    paths: [\"manual/**\", \"*.md\", \"!manual/security.md\"]\n    seats: 0\n    override:\n      - if: review != pass\n        seats: 1\n  - purpose: Billing\n    paths: src/billing/\n    seats: 2\n    from: [\"@alice\", \"@acme/finance\"]\n    exclude_authors: true\n    gitoodo: waits\n";
 
     #[test]
     fn reads_the_example() {
@@ -652,10 +652,10 @@ mod tests {
     #[test]
     fn path_matching() {
         let rule = &parse(EXAMPLE).unwrap().rules[0];
-        assert!(rule.covers("internal-notes"));
+        assert!(rule.covers("manual/guide/intro.md"));
         assert!(rule.covers("README.md"));
         assert!(rule.covers("src/deep/notes.md"));
-        assert!(!rule.covers("docs/security.md"));
+        assert!(!rule.covers("manual/security.md"));
         assert!(!rule.covers("src/main.rs"));
         let billing = &parse(EXAMPLE).unwrap().rules[1];
         assert!(billing.covers("src/billing/a/b.rs"));

@@ -1,8 +1,11 @@
+include!("windows_icon.rs");
+
 // Only the app's own commands are reachable from the page, each one granted by name in
 // `capabilities/default.json` (docs/mobile.md, "Native app").
 fn main() {
-    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
-        tauri_build::AppManifest::new().commands(&[
+    println!("cargo:rerun-if-changed=windows_icon.rs");
+    let mut attributes =
+        tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&[
             "paired",
             "pair",
             "call",
@@ -13,9 +16,22 @@ fn main() {
             "app_badge",
             "take_open",
             "arrived",
-        ]),
-    ))
-    .unwrap_or_else(|err| fail(&format!("tauri-build failed: {err:#}")));
+        ]));
+    // `gitoodo-mobile` targets iOS and Android only and keeps no `icons/icon.ico`, while
+    // `tauri-build` always compiles a Windows resource file on Windows targets (#2960).
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        println!("cargo:rerun-if-changed=icons/32x32.png");
+        let manifest = PathBuf::from(
+            std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_else(|| fail("no CARGO_MANIFEST_DIR")),
+        );
+        let out = PathBuf::from(std::env::var_os("OUT_DIR").unwrap_or_else(|| fail("no OUT_DIR")));
+        let icon = write_windows_icon(&manifest, &out)
+            .unwrap_or_else(|err| fail(&format!("writing Windows check icon: {err}")));
+        attributes = attributes
+            .windows_attributes(tauri_build::WindowsAttributes::new().window_icon_path(icon));
+    }
+    tauri_build::try_build(attributes)
+        .unwrap_or_else(|err| fail(&format!("tauri-build failed: {err:#}")));
     ios_plugin();
 }
 

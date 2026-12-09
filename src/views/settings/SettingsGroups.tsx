@@ -1,5 +1,6 @@
 import { searchInputProps } from "../../ui/searchInput";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import type { BuildInfo } from "../../core/api";
 import type { Settings } from "../../core/types";
 import { t, tIn, tp, type MessageKey } from "../../i18n";
 import { AdvancedSection } from "./AdvancedSection";
@@ -126,6 +127,7 @@ function entryTexts(settings: Settings): Readonly<Record<SettingsEntry, EntryTex
       label: t(ENTRY_LABELS.notifications),
       value: t(notificationsSummary(settings.notifications, settings.reminder.enabled)),
     },
+    permissions: { label: t(ENTRY_LABELS.permissions) },
     rating: { label: t(ENTRY_LABELS.rating) },
     weeklyReview: { label: t(ENTRY_LABELS.weeklyReview) },
     usage: { label: t(ENTRY_LABELS.usage) },
@@ -189,6 +191,7 @@ export function settingsSearchSource(
   options: {
     readonly repos?: readonly { readonly account: string; readonly repo: string }[];
     readonly support?: boolean;
+    readonly build?: BuildInfo | null;
   } = {},
 ): SettingsSearchSource {
   const texts = entryTexts(settings);
@@ -196,10 +199,10 @@ export function settingsSearchSource(
   const items = SETTINGS_GROUPS.flatMap((group) =>
     [...LAYOUT[group].common, ...LAYOUT[group].advanced]
       // The orchestrator account section exists only in orchestrator mode.
-      .filter((id) => entryShown(id, settings.app_mode))
+      .filter((id) => entryShown(id, settings.app_mode, options.build?.os))
       .map((id) => {
         const text = texts[id];
-        const terms = searchTerms(id, t, english);
+        const terms = searchTerms(id, t, english, options.build?.store);
         return {
           id,
           ...text,
@@ -243,6 +246,7 @@ export function findSettings(query: string, source: SettingsSearchSource): Setti
 /** Overview: the settings search and one row per group. */
 export function SettingsOverview({
   settings,
+  build,
   query,
   onQueryChange,
   onGroup,
@@ -254,6 +258,7 @@ export function SettingsOverview({
   onRepoSection,
 }: {
   readonly settings: Settings;
+  readonly build?: BuildInfo | null;
   /** Repositories whose settings the search finds (#926). */
   readonly repos?: readonly { readonly account: string; readonly repo: string }[];
   /** Opens one repository's settings at a section, from a search hit. */
@@ -273,6 +278,7 @@ export function SettingsOverview({
   const searching = query.trim().length > 0;
   // Built only while searching, in the current language; a few entries per repository.
   const source = settingsSearchSource(settings, {
+    build: build ?? null,
     repos: onRepoSection === undefined || !searching ? [] : repos,
     support: onSupport !== undefined,
   });
@@ -476,6 +482,7 @@ export function GroupPage({
   focus,
   jump,
   settings,
+  build,
   onSaved,
   onBack,
   onOpen,
@@ -487,6 +494,7 @@ export function GroupPage({
   /** Changes with every search jump, also to the page already shown. */
   readonly jump?: number | undefined;
   readonly settings: Settings;
+  readonly build?: BuildInfo | null;
   readonly onSaved: (settings: Settings) => void;
   /** Absent next to the section list, which stays in view (#493). */
   readonly onBack?: (() => void) | undefined;
@@ -544,7 +552,10 @@ export function GroupPage({
     }
   };
   const { common, advanced } = LAYOUT[group];
-  const rows = common.filter((entry) => entry !== "accounts" && entry !== "worker");
+  const rows = common.filter(
+    (entry) =>
+      entry !== "accounts" && entry !== "worker" && entryShown(entry, settings.app_mode, build?.os),
+  );
   return (
     <Page page={`group-${group}`} title={groupTitle(group)} onBack={onBack}>
       {common.includes("accounts") && accounts}

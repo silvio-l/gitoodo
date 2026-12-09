@@ -115,6 +115,15 @@ pub struct RunnerApi {
     kind: ForgeKind,
 }
 
+pub(super) async fn detect_forgejo(http: &HttpClient) -> Result<bool, ForgeError> {
+    let url = http.endpoint(&["api", "forgejo", "v1", "version"], &[]);
+    match http.send(Method::GET, url, None).await {
+        Ok(_) => Ok(true),
+        Err(ForgeError::NotFound) => Ok(false),
+        Err(err) => Err(err),
+    }
+}
+
 impl RunnerApi {
     /// # Errors
     /// `InvalidBaseUrl` for a bad address, `Unauthorized` for a token that cannot be sent.
@@ -158,14 +167,7 @@ impl RunnerApi {
         if self.kind != ForgeKind::Gitea {
             return Ok(false);
         }
-        let url = self
-            .http
-            .endpoint(&["api", "forgejo", "v1", "version"], &[]);
-        match self.http.send(Method::GET, url, None).await {
-            Ok(_) => Ok(true),
-            Err(ForgeError::NotFound) => Ok(false),
-            Err(err) => Err(err),
-        }
+        detect_forgejo(&self.http).await
     }
 
     /// The login of the token's account.

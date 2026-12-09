@@ -58,6 +58,11 @@ export type HostState =
   | { readonly state: "protocol"; readonly message: string }
   | { readonly state: "missing"; readonly message: string };
 
+export type HostProbe =
+  | HostState
+  | { readonly state: "sleeping"; readonly wakeable?: boolean }
+  | { readonly state: "waking" };
+
 export interface HostEntry {
   readonly name: string;
   /**
@@ -280,8 +285,12 @@ export function hostsList(): Promise<HostsReply> {
 }
 
 /** Connects once and reports the state; an offline host is a state, not an error. */
-export function hostProbe(name: string): Promise<HostState> {
-  return call<HostState>("host_probe", { name });
+export function hostProbe(name: string): Promise<HostProbe> {
+  return call<HostProbe>("host_probe", { name });
+}
+
+export function hostsWake(name: string): Promise<HostProbe> {
+  return call<HostProbe>("hosts_wake", { name });
 }
 
 /** `remote_machine::KnownState`: how the offered host key compares with `known_hosts`. */

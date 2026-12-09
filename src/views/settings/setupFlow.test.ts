@@ -40,6 +40,7 @@ describe("repo setup view model", () => {
       // Without CI no job reports the gate check, so it is not required either.
       ["protect-base", "after"],
       ["labels", "after"],
+      ["test-guidance", "after"],
     ]);
     expect(lines[0]?.detail).toBe("me/app");
     const withCi = planLines(missing, true).map((l) => l.kind);

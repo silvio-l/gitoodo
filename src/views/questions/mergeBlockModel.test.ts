@@ -16,6 +16,7 @@ import {
   linksSetting,
   messageLine,
   opensPull,
+  promiseActions,
   opensSetup,
   promiseLines,
   pullUrl,
@@ -221,6 +222,14 @@ describe("merge blocks (#942)", () => {
     expect(hintLine(notRun).key).toBe("mergeBlocks.hintCheckNotRun");
   });
 
+  it("names a branch older than the workflow as the cause", () => {
+    const behind = entry("check_not_run", { checks: ["gate"], behind: true });
+    const cause = causeLine(behind);
+    expect(cause.key).toBe("mergeBlocks.causeCheckBehind");
+    expect(t(cause.key, cause.vars)).toContain("gate");
+    expect(hintLine(behind).key).toBe("mergeBlocks.hintCheckBehind");
+  });
+
   it("explains a check that reports nowhere and leads to the setup check", () => {
     const looked = entry("check_missing", { looked_elsewhere: true });
     expect(causeLine(looked).key).toBe("mergeBlocks.causeCheckMissing");
@@ -248,6 +257,15 @@ describe("merge held for promises (#2349)", () => {
       { promise: "Tokens stay out of logs", unmet: "failed" },
       { promise: "All texts in six languages", unmet: "not_run" },
     ],
+  });
+
+  it("offers the two one-click actions only with a known head commit (#3003)", () => {
+    expect(promiseActions(held)).toBe(false);
+    expect(promiseActions({ ...held, block: { ...held.block, head: "5f3c9a1" } })).toBe(true);
+    expect(promiseActions(entry("unknown", { head: "5f3c9a1" }))).toBe(false);
+    for (const key of ["mergeBlocks.promiseRerun", "mergeBlocks.promiseWaive"] as const) {
+      expect(t(key)).not.toBe(key);
+    }
   });
 
   it("names each promise with why it holds the merge", () => {

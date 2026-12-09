@@ -13,6 +13,8 @@ use crate::model::{ForgeKind, MergeMethod, Repo};
 use crate::orchestration::prepare::{GrantAccess, WorkerAccess, worker_access};
 use crate::readiness::{Fact, Facts, ReadinessProfile, fact, find_repo, gather};
 
+mod baseline;
+
 /// The name of the recommended gate job, and so of the status check merging requires.
 pub const GATE_CHECK: &str = "gate";
 
@@ -104,6 +106,7 @@ pub enum StepKind {
     ProtectRelease,
     Labels,
     CiWorkflow,
+    TestGuidance,
     /// The new project's local folder (#1653): its files pushed as the first commit, or the new
     /// repository cloned into it. Run by the caller through [`LocalStep`].
     LocalCopy,
@@ -127,6 +130,8 @@ pub struct Step {
     /// pull request into it ([`GATE_BRANCH_PREFIX`]) instead of a commit on it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub via_pull: bool,
+    #[serde(skip)]
+    file: Option<FileSuggestion>,
 }
 
 impl Step {
@@ -136,6 +141,16 @@ impl Step {
             kind,
             detail,
             via_pull: false,
+            file: None,
+        }
+    }
+
+    fn add_file(kind: StepKind, file: FileSuggestion, via_pull: bool) -> Self {
+        Self {
+            kind,
+            detail: Some(file.path.clone()),
+            via_pull,
+            file: Some(file),
         }
     }
 }
@@ -178,6 +193,15 @@ pub struct Plan {
     pub repo_exists: bool,
     pub steps: Vec<Step>,
     pub skipped: Vec<Skipped>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub suggestions: Vec<FileSuggestion>,
+}
+
+/// Generated text a person can consult when the repository has a file of this kind already.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct FileSuggestion {
+    pub path: String,
+    pub content: String,
 }
 
 /// Outcome of one step.
@@ -403,6 +427,7 @@ async fn has_workflow(
 /// Head branches of the pull requests that bring the gate workflow start with this; a timestamp
 /// follows, so a closed proposal never blocks the next one.
 pub const GATE_BRANCH_PREFIX: &str = "gitoodo/gate-workflow";
+const GUIDANCE_BRANCH_PREFIX: &str = "gitoodo/test-guidance";
 
 /// The base branch takes no direct commit from Gitoodo: it is protected and its rule does not
 /// let every writer push (Forgejo/Gitea `enable_push` off or an allowlist, GitHub and GitLab
@@ -415,29 +440,41 @@ fn base_locked(facts: &Facts) -> bool {
 /// The open pull request into `base` that brings the gate workflow, if there is one. A forge
 /// that cannot list pull requests has none.
 async fn open_gate_pull(forge: &dyn ForgeAdapter, repo: &Repo, base: &str) -> Option<ProposedPull> {
+    open_file_pull(forge, repo, base, GATE_BRANCH_PREFIX).await
+}
+
+async fn open_file_pull(
+    forge: &dyn ForgeAdapter,
+    repo: &Repo,
+    base: &str,
+    prefix: &str,
+) -> Option<ProposedPull> {
     let pulls = forge.branch_pulls(repo).await.ok()?;
     pulls
         .into_iter()
         .filter(|p| p.state == crate::forge::branches::PullOpen::Open)
         .filter(|p| p.base.as_deref().is_none_or(|b| b == base))
-        .find(|p| p.branch.starts_with(GATE_BRANCH_PREFIX))
+        .find(|p| p.branch.starts_with(prefix))
         .map(|p| ProposedPull {
             number: p.number,
             url: p.url,
         })
 }
 
-/// Proposes the gate workflow as a pull request into `branch`: one commit on a new branch
-/// [`GATE_BRANCH_PREFIX`]`-<unix seconds>` from its head, then the pull request. An open one is
-/// returned as it is.
-async fn propose_workflow(
+/// Adds a setup file on a new branch when the target branch takes no direct commits.
+async fn propose_file(
     forge: &dyn ForgeAdapter,
-    kind: ForgeKind,
     repo: &Repo,
-    (branch, check): (&str, &str),
-    runner: &Runner,
+    branch: &str,
+    file: &FileSuggestion,
+    step: StepKind,
 ) -> Result<ProposedPull, ForgeError> {
-    if let Some(open) = open_gate_pull(forge, repo, branch).await {
+    let (prefix, title) = if step == StepKind::CiWorkflow {
+        (GATE_BRANCH_PREFIX, "Add the Gitoodo gate workflow")
+    } else {
+        (GUIDANCE_BRANCH_PREFIX, "Add repository test guidance")
+    };
+    if let Some(open) = open_file_pull(forge, repo, branch, prefix).await {
         return Ok(open);
     }
     let head = forge
@@ -447,10 +484,8 @@ async fn propose_workflow(
             status: 422,
             message: "the target branch has no commit".to_owned(),
         })?;
-    let (path, template) = workflow(kind);
-    let label = runner.label().unwrap_or(DEFAULT_RUNNER_LABEL);
     let stamp = time::OffsetDateTime::now_utc().unix_timestamp();
-    let new_branch = format!("{GATE_BRANCH_PREFIX}-{stamp}");
+    let new_branch = format!("{prefix}-{stamp}");
     forge
         .commit_file(
             repo,
@@ -458,9 +493,9 @@ async fn propose_workflow(
                 base: branch.to_owned(),
                 base_commit: head,
                 branch: new_branch.clone(),
-                path: path.to_owned(),
-                content: render(template, check, branch, label),
-                message: "Add the Gitoodo gate workflow".to_owned(),
+                path: file.path.clone(),
+                content: file.content.clone(),
+                message: title.to_owned(),
                 existing: None,
             },
         )
@@ -469,13 +504,13 @@ async fn propose_workflow(
         .open_pull(
             repo,
             &crate::model::NewPull {
-                title: "Add the Gitoodo gate workflow".to_owned(),
+                title: title.to_owned(),
                 body: format!(
-                    "Adds `{path}` with the job `{check}`, the status check Gitoodo's merges wait \
-                     for. `{branch}` takes no direct commits, so the workflow comes as this pull \
-                     request; it runs here already.\n\nReplace the check step with the \
-                     project's own checks (tests, lint, build) before or after merging. Once it \
-                     is merged, run the repository setup again to require the check."
+                    "Adds `{}` through a pull request because `{branch}` takes no direct commits.{}",
+                    file.path,
+                    if step == StepKind::CiWorkflow {
+                        "\n\nAfter merging, run repository setup again to require the gate check."
+                    } else { "" },
                 ),
                 head: new_branch,
                 base: branch.to_owned(),
@@ -496,17 +531,25 @@ async fn write_workflow(
     (branch, check): (&str, &str),
     runner: &Runner,
 ) -> Result<(), ForgeError> {
-    let (path, template) = workflow(kind);
-    let label = runner.label().unwrap_or(DEFAULT_RUNNER_LABEL);
+    let file = legacy_file(kind, branch, check, runner);
     forge
         .put_repo_file(
             repo,
-            path,
+            &file.path,
             branch,
-            &render(template, check, branch, label),
+            &file.content,
             "Add the Gitoodo gate workflow",
         )
         .await
+}
+
+fn legacy_file(kind: ForgeKind, branch: &str, check: &str, runner: &Runner) -> FileSuggestion {
+    let (path, template) = workflow(kind);
+    let label = runner.label().unwrap_or(DEFAULT_RUNNER_LABEL);
+    FileSuggestion {
+        path: path.into(),
+        content: render(template, check, branch, label),
+    }
 }
 
 /// What [`ensure_gate_workflow`] did.
@@ -572,13 +615,15 @@ pub const fn permission(forge: ForgeKind, kind: StepKind) -> &'static str {
         (ForgeKind::GitLab, StepKind::WorkerAccess) => "api scope and the Maintainer role",
         (ForgeKind::Gitea, StepKind::Labels) => "write:issue",
         (ForgeKind::Gitea, StepKind::LocalCopy) => "write:repository",
-        (ForgeKind::Gitea, StepKind::CiWorkflow) => "write:repository",
+        (ForgeKind::Gitea, StepKind::CiWorkflow | StepKind::TestGuidance) => "write:repository",
         (ForgeKind::Gitea, _) => "write:repository and the admin right on the repository",
         (ForgeKind::GitHub, StepKind::CreateRepo) => {
             "repo scope, or Administration: write (organisation)"
         }
         (ForgeKind::GitHub, StepKind::Labels) => "Issues: write (repo scope)",
-        (ForgeKind::GitHub, StepKind::LocalCopy) => "Contents: write (repo scope)",
+        (ForgeKind::GitHub, StepKind::LocalCopy | StepKind::TestGuidance) => {
+            "Contents: write (repo scope)"
+        }
         (ForgeKind::GitHub, StepKind::CiWorkflow) => {
             "Contents: write and Workflows: write (workflow scope)"
         }
@@ -588,7 +633,9 @@ pub const fn permission(forge: ForgeKind, kind: StepKind) -> &'static str {
         }
         (ForgeKind::GitLab, StepKind::Labels) => "api scope and the Planner role",
         (ForgeKind::GitLab, StepKind::LocalCopy) => "write_repository scope and the Developer role",
-        (ForgeKind::GitLab, StepKind::CiWorkflow) => "api scope and the Developer role",
+        (ForgeKind::GitLab, StepKind::CiWorkflow | StepKind::TestGuidance) => {
+            "api scope and the Developer role"
+        }
         (ForgeKind::GitLab, _) => "api scope and the Maintainer role",
     }
 }
@@ -624,6 +671,7 @@ pub async fn plan(
                 repo_exists: false,
                 steps,
                 skipped: Vec::new(),
+                suggestions: Vec::new(),
             })
         }
         Err(err) => Err(err),
@@ -635,6 +683,7 @@ pub async fn plan(
 struct Planned {
     steps: Vec<Step>,
     skipped: Vec<Skipped>,
+    suggestions: Vec<FileSuggestion>,
 }
 
 impl Planned {
@@ -692,7 +741,11 @@ async fn plan_existing(
     if has_base {
         // The workflow comes before the rule: nobody may push to a protected base branch, Gitoodo's
         // file write included. Its outcome decides whether the gate check may be required.
-        let gate = plan_ci(forge, repo, profile, &facts, &mut p.steps, &mut p.skipped).await?;
+        let gate = if let Some(gate) = plan_baseline(forge, repo, profile, &facts, &mut p).await? {
+            gate
+        } else {
+            plan_ci(forge, repo, profile, &facts, &mut p.steps, &mut p.skipped).await?
+        };
         // The check comes before the protection: Gitea and GitHub create the rule with the check.
         // Only a check something reports is required, or every merge would hang on it.
         match (&facts.required_checks, gate) {
@@ -757,6 +810,7 @@ async fn plan_existing(
         repo_exists: true,
         steps: p.steps,
         skipped: p.skipped,
+        suggestions: p.suggestions,
     })
 }
 
@@ -846,6 +900,146 @@ fn missing_labels(held: &[String], profile: &SetupProfile) -> Vec<String> {
         .filter(|want| !held.iter().any(|h| h.eq_ignore_ascii_case(&want.name)))
         .map(|l| l.name.clone())
         .collect()
+}
+
+/// Plan the baseline files from the same commit, so stack and file presence agree.
+async fn plan_baseline(
+    forge: &dyn ForgeAdapter,
+    repo: &Repo,
+    profile: &SetupProfile,
+    facts: &Facts,
+    planned: &mut Planned,
+) -> Result<Option<Result<(), &'static str>>, ForgeError> {
+    let branch = &profile.base_branch;
+    let revision = match fact(forge.branch_head(repo, branch).await)? {
+        Fact::Known(Some(head)) => head,
+        Fact::Known(None) => return Ok(Some(Err("no-workflow"))),
+        Fact::Denied | Fact::Unsupported => return Ok(None),
+    };
+    let entries = match fact(forge.context_root_entries(repo, &revision).await)? {
+        Fact::Known(entries) => entries,
+        Fact::Unsupported => return Ok(None),
+        Fact::Denied => {
+            planned
+                .skipped
+                .push(Skipped::new(StepKind::TestGuidance, "denied"));
+            planned
+                .skipped
+                .push(Skipped::new(StepKind::CiWorkflow, "denied"));
+            return Ok(Some(Err("no-workflow")));
+        }
+    };
+    let (guidance, exists) = baseline::guidance(&entries);
+    if exists {
+        if !baseline::matches(forge, repo, &revision, &guidance).await {
+            planned.suggestions.push(guidance);
+        }
+    } else if let Some(open) = open_file_pull(forge, repo, branch, GUIDANCE_BRANCH_PREFIX).await {
+        planned.skipped.push(Skipped {
+            url: Some(open.url),
+            ..Skipped::new(StepKind::TestGuidance, "pull-open")
+        });
+    } else {
+        planned.steps.push(Step::add_file(
+            StepKind::TestGuidance,
+            guidance,
+            base_locked(facts),
+        ));
+    }
+
+    let gate =
+        plan_baseline_ci(forge, repo, profile, facts, planned, (&revision, &entries)).await?;
+    Ok(Some(gate))
+}
+
+async fn plan_baseline_ci(
+    forge: &dyn ForgeAdapter,
+    repo: &Repo,
+    profile: &SetupProfile,
+    facts: &Facts,
+    planned: &mut Planned,
+    (revision, entries): (&str, &[crate::forge::release::RepoEntry]),
+) -> Result<Result<(), &'static str>, ForgeError> {
+    let step = StepKind::CiWorkflow;
+    let branch = &profile.base_branch;
+    let kind = facts.forge;
+    let settings = fact(forge.repo_settings(repo).await)?;
+    if matches!(&settings, Fact::Known(s) if s.ci_enabled == Some(false)) {
+        if profile.ci_workflow {
+            planned.skipped.push(Skipped::new(step, "no-ci"));
+        }
+        return Ok(Err("no-workflow"));
+    }
+    let custom_config = matches!(settings, Fact::Known(s) if s.custom_ci_config);
+    let has_ci = match fact(baseline::has_workflows(forge, kind, repo, revision, entries).await)? {
+        Fact::Known(has_ci) => has_ci,
+        unavailable => {
+            if profile.ci_workflow {
+                let reason = if unavailable == Fact::Denied {
+                    "denied"
+                } else {
+                    "unsupported"
+                };
+                planned.skipped.push(Skipped::new(step, reason));
+            }
+            return Ok(Err("no-workflow"));
+        }
+    };
+    let runner = gate_runner(forge, kind, repo, profile.runner_label.as_deref()).await;
+    let file = baseline::workflow(forge, kind, entries, profile, runner.label()).await?;
+    if has_ci || custom_config {
+        if let Some(file) = file {
+            if !custom_config && baseline::matches(forge, repo, revision, &file).await {
+                return Ok(if runner.reports() {
+                    Ok(())
+                } else {
+                    Err("unverified")
+                });
+            }
+            if profile.ci_workflow {
+                planned.suggestions.push(file);
+            }
+        }
+        // An older Gitoodo gate may already report the check.
+        let legacy = legacy_file(kind, branch, &profile.gate_check, &runner);
+        return Ok(
+            if !custom_config
+                && baseline::matches(forge, repo, revision, &legacy).await
+                && runner.reports()
+            {
+                Ok(())
+            } else {
+                Err("no-workflow")
+            },
+        );
+    }
+    if !profile.ci_workflow {
+        return Ok(Err("no-workflow"));
+    }
+    let Some(file) = file else {
+        planned.skipped.push(Skipped::new(step, "no-template"));
+        return Ok(Err("no-workflow"));
+    };
+    if runner == Runner::Missing {
+        planned.skipped.push(Skipped::new(step, "no-runner"));
+        return Ok(Err("no-runner"));
+    }
+    if let Some(open) = open_gate_pull(forge, repo, branch).await {
+        planned.skipped.push(Skipped {
+            url: Some(open.url),
+            ..Skipped::new(step, "pull-open")
+        });
+        return Ok(Err("workflow-pull"));
+    }
+    let locked = base_locked(facts);
+    planned.steps.push(Step::add_file(step, file, locked));
+    Ok(if locked {
+        Err("workflow-pull")
+    } else if runner.reports() {
+        Ok(())
+    } else {
+        Err("unverified")
+    })
 }
 
 /// Plans the gate workflow and tells whether the gate check may be required: `Ok` when a gate
@@ -1002,10 +1196,21 @@ pub async fn apply_with(
             results.push(worker_step(forge, kind, &repo, s.detail.as_deref(), grant).await);
             continue;
         }
-        if s.kind == StepKind::CiWorkflow {
-            let result = ci_step(forge, kind, &repo, profile, &s).await;
-            workflow_failed |= !result.done;
-            workflow_pull |= result.pull.is_some();
+        if matches!(s.kind, StepKind::CiWorkflow | StepKind::TestGuidance) {
+            let result = file_step(forge, kind, &repo, profile, &s).await;
+            if s.kind == StepKind::CiWorkflow {
+                workflow_failed = !result.done;
+                workflow_pull = result.pull.is_some();
+                if result.done
+                    && !workflow_pull
+                    && let Some(file) = &s.file
+                {
+                    // The create-only call may have found that someone added this path
+                    // concurrently. Require the check only after confirming our workflow.
+                    workflow_failed =
+                        !baseline::matches(forge, &repo, &profile.base_branch, file).await;
+                }
+            }
             results.push(result);
             continue;
         }
@@ -1125,6 +1330,7 @@ async fn run_step(
     let setting = match s.kind {
         StepKind::CreateRepo
         | StepKind::CiWorkflow
+        | StepKind::TestGuidance
         | StepKind::LocalCopy
         | StepKind::Activate
         | StepKind::WorkerAccess => return Ok(()),
@@ -1170,24 +1376,39 @@ async fn run_step(
 /// [`StepKind::CiWorkflow`]: the workflow as a commit on the base branch, or as a pull request
 /// into it where the plan found the base locked or the forge refused the commit (a rule the plan
 /// could not read). Done in both cases; [`StepResult::pull`] tells which.
-async fn ci_step(
+async fn file_step(
     forge: &dyn ForgeAdapter,
     kind: ForgeKind,
     repo: &Repo,
     profile: &SetupProfile,
     s: &Step,
 ) -> StepResult {
-    let step = StepKind::CiWorkflow;
-    let runner = gate_runner(forge, kind, repo, profile.runner_label.as_deref()).await;
-    let branch_check = (profile.base_branch.as_str(), profile.gate_check.as_str());
+    let step = s.kind;
+    let branch = &profile.base_branch;
+    let legacy;
+    let file = if let Some(file) = &s.file {
+        file
+    } else {
+        let runner = gate_runner(forge, kind, repo, profile.runner_label.as_deref()).await;
+        legacy = legacy_file(kind, branch, &profile.gate_check, &runner);
+        &legacy
+    };
     if !s.via_pull {
-        match write_workflow(forge, kind, repo, branch_check, &runner).await {
+        let message = if step == StepKind::CiWorkflow {
+            "Add the Gitoodo gate workflow"
+        } else {
+            "Add repository test guidance"
+        };
+        match forge
+            .put_repo_file(repo, &file.path, branch, &file.content, message)
+            .await
+        {
             Ok(()) => return done(step),
             Err(ForgeError::Forbidden { .. }) => {}
             Err(err) => return failed(kind, step, &err),
         }
     }
-    match propose_workflow(forge, kind, repo, branch_check, &runner).await {
+    match propose_file(forge, repo, branch, file, step).await {
         Ok(pull) => StepResult {
             pull: Some(pull),
             ..done(step)
@@ -1214,7 +1435,10 @@ pub fn manual_url(forge: ForgeKind, repo: &Repo, step: StepKind) -> Option<Strin
         format!("{base}{path}")
     };
     Some(match step {
-        StepKind::CreateRepo | StepKind::LocalCopy | StepKind::Activate => return None,
+        StepKind::CreateRepo
+        | StepKind::LocalCopy
+        | StepKind::Activate
+        | StepKind::TestGuidance => return None,
         StepKind::MergeStyle | StepKind::DeleteBranchAfterMerge => {
             page("/settings", "/settings", "/-/settings/merge_requests")
         }
@@ -1334,7 +1558,10 @@ mod tests {
         checks: bool,
         labels: Vec<String>,
         files: Vec<String>,
+        read_tree: bool,
+        forgejo: bool,
         ci: Option<bool>,
+        custom_ci_config: bool,
         /// Logins that may write (the merge account once access is given).
         writers: Vec<String>,
         /// The base branch's merge allowlist, when the rule limits who may merge.
@@ -1371,7 +1598,10 @@ mod tests {
             checks: false,
             labels: vec![],
             files: vec![],
+            read_tree: false,
+            forgejo: false,
             ci: Some(true),
+            custom_ci_config: false,
             writers: vec![],
             allowlist: None,
             locked: vec![],
@@ -1543,6 +1773,7 @@ mod tests {
                 delete_branch_after_merge: Some(s.delete),
                 can_admin: Some(true),
                 ci_enabled: s.ci,
+                custom_ci_config: s.custom_ci_config,
                 ..RepoSettings::default()
             })
         }
@@ -1643,6 +1874,9 @@ mod tests {
         async fn ci_runners(&self, _: &Repo) -> Result<CiRunners, ForgeError> {
             Ok(self.state.lock().unwrap().runners.clone())
         }
+        async fn is_forgejo(&self) -> Result<bool, ForgeError> {
+            Ok(self.state.lock().unwrap().forgejo)
+        }
         async fn repo_file_exists(
             &self,
             _: &Repo,
@@ -1656,6 +1890,76 @@ mod tests {
                 });
             }
             Ok(self.state.lock().unwrap().files.iter().any(|f| f == path))
+        }
+        async fn context_root_entries(
+            &self,
+            _: &Repo,
+            _: &str,
+        ) -> Result<Vec<crate::forge::release::RepoEntry>, ForgeError> {
+            let state = self.state.lock().unwrap();
+            if !state.read_tree {
+                return Err(ForgeError::Rejected {
+                    status: 501,
+                    message: "no tree".into(),
+                });
+            }
+            let mut entries = Vec::new();
+            for path in &state.files {
+                let (name, dir) = path
+                    .split_once('/')
+                    .map_or((path.as_str(), false), |(root, _)| (root, true));
+                let entry = crate::forge::release::RepoEntry {
+                    name: name.into(),
+                    dir,
+                    link: false,
+                };
+                if !entries.contains(&entry) {
+                    entries.push(entry);
+                }
+            }
+            Ok(entries)
+        }
+        async fn directory_entries(
+            &self,
+            _: &Repo,
+            _: &str,
+            path: &str,
+        ) -> Result<Vec<crate::forge::release::RepoEntry>, ForgeError> {
+            let prefix = format!("{path}/");
+            Ok(self
+                .state
+                .lock()
+                .unwrap()
+                .files
+                .iter()
+                .filter_map(|file| {
+                    let name = file.strip_prefix(&prefix)?;
+                    Some(crate::forge::release::RepoEntry {
+                        name: name.into(),
+                        dir: false,
+                        link: false,
+                    })
+                })
+                .collect())
+        }
+        async fn file_at(
+            &self,
+            _: &Repo,
+            path: &str,
+            _: &str,
+        ) -> Result<Option<crate::forge::release::RepoFile>, ForgeError> {
+            let state = self.state.lock().unwrap();
+            Ok(state
+                .files
+                .iter()
+                .rev()
+                .zip(state.written.iter().rev())
+                .find_map(|(name, content)| {
+                    (name == path).then(|| crate::forge::release::RepoFile {
+                        content: content.clone(),
+                        sha: "blob".into(),
+                    })
+                }))
         }
         async fn put_repo_file(
             &self,
@@ -2385,11 +2689,131 @@ mod tests {
         assert_eq!(fake.calls()[0], "create r");
     }
 
+    #[tokio::test]
+    async fn baseline_setup_adds_stack_ci_and_guidance_after_creation_or_adoption() {
+        for (kind, forgejo, manifest, path, text) in [
+            (
+                ForgeKind::GitHub,
+                false,
+                "package.json",
+                ".github/workflows/ci.yml",
+                "Node.js full",
+            ),
+            (
+                ForgeKind::Gitea,
+                true,
+                "Cargo.toml",
+                ".forgejo/workflows/ci.yml",
+                "Rust full",
+            ),
+            (
+                ForgeKind::Gitea,
+                false,
+                "pyproject.toml",
+                ".gitea/workflows/ci.yml",
+                "Python full",
+            ),
+            (
+                ForgeKind::GitLab,
+                false,
+                "package.json",
+                ".gitlab-ci.yml",
+                "npm ci",
+            ),
+        ] {
+            for exists in [false, true] {
+                let forge = fake(State {
+                    exists,
+                    read_tree: true,
+                    forgejo,
+                    files: if exists {
+                        vec![manifest.into()]
+                    } else {
+                        Vec::new()
+                    },
+                    ..bare()
+                });
+                let local = Local {
+                    forge: &forge,
+                    fills: true,
+                    fail: false,
+                    manifest: Some(manifest),
+                };
+                let local = (!exists).then_some(&local as &dyn LocalStep);
+                let results = apply_with(&forge, kind, &target(), &profile(), local, None)
+                    .await
+                    .unwrap();
+                assert!(
+                    results.iter().all(|result| result.done),
+                    "{kind:?}: {results:?}"
+                );
+                {
+                    let state = forge.state.lock().unwrap();
+                    assert!(state.files.iter().any(|file| file == path));
+                    assert!(state.files.iter().any(|path| path == "AGENTS.md"));
+                    assert!(state.written.iter().any(|file| file.contains(text)));
+                    assert!(
+                        state
+                            .written
+                            .iter()
+                            .any(|file| file.contains("## Test strategy"))
+                    );
+                }
+                let calls = forge.calls();
+                let again = plan(&forge, kind, &target(), &profile()).await.unwrap();
+                assert!(again.suggestions.is_empty());
+                assert!(
+                    apply(&forge, kind, &target(), &profile())
+                        .await
+                        .unwrap()
+                        .is_empty()
+                );
+                assert_eq!(calls, forge.calls());
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn baseline_setup_leaves_existing_ci_and_context_files_alone_on_every_run() {
+        for (kind, existing, template, custom_ci_config) in [
+            (
+                ForgeKind::GitHub,
+                ".github/workflows/release.yaml",
+                ".github/workflows/ci.yml",
+                false,
+            ),
+            (ForgeKind::GitLab, ".gitlab-ci.yml", ".gitlab-ci.yml", false),
+            (
+                ForgeKind::GitLab,
+                "pipelines/checks.yml",
+                ".gitlab-ci.yml",
+                true,
+            ),
+        ] {
+            let forge = fake(State {
+                read_tree: true,
+                custom_ci_config,
+                files: vec!["pyproject.toml".into(), existing.into(), "CLAUDE.md".into()],
+                ..bare()
+            });
+            for _ in 0..2 {
+                let plan = plan(&forge, kind, &target(), &profile()).await.unwrap();
+                let plan = serde_json::to_value(plan).unwrap();
+                let suggestions = plan["suggestions"].as_array().expect("file suggestions");
+                assert!(suggestions.iter().any(|file| file["path"] == template));
+                assert!(suggestions.iter().any(|file| file["path"] == "CLAUDE.md"));
+                apply(&forge, kind, &target(), &profile()).await.unwrap();
+                assert!(forge.state.lock().unwrap().written.is_empty());
+            }
+        }
+    }
+
     /// A local folder step that records into the fake forge's calls.
     struct Local<'a> {
         forge: &'a Fake,
         fills: bool,
         fail: bool,
+        manifest: Option<&'a str>,
     }
 
     #[async_trait]
@@ -2410,6 +2834,9 @@ mod tests {
                     message: "rejected".into(),
                 });
             }
+            if let Some(manifest) = self.manifest {
+                self.forge.state.lock().unwrap().files.push(manifest.into());
+            }
             Ok(())
         }
     }
@@ -2428,6 +2855,7 @@ mod tests {
             forge: &fake,
             fills: true,
             fail: false,
+            manifest: None,
         };
         let results = apply_with(
             &fake,
@@ -2457,6 +2885,7 @@ mod tests {
             forge: &fake,
             fills: true,
             fail: true,
+            manifest: None,
         };
         let results = apply_with(
             &fake,
@@ -2481,6 +2910,7 @@ mod tests {
             forge: &fake,
             fills: true,
             fail: false,
+            manifest: None,
         };
         let results = apply_with(
             &fake,
@@ -2507,6 +2937,7 @@ mod tests {
             forge: &fake,
             fills: false,
             fail: false,
+            manifest: None,
         };
         let results = apply_with(
             &fake,

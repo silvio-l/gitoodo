@@ -36,8 +36,11 @@ npm ci
 GATES_FULL=1 bash scripts/ci-gates.sh
 ```
 
-Extra tools: `cargo install cargo-machete cargo-deny`, plus `typos` and `gitleaks`. The GitHub CI
-(`.github/workflows/ci.yml`) runs the same checks on every pull request.
+Extra tools: `cargo install cargo-machete cargo-deny`, plus `typos` and `gitleaks`. GitHub CI runs
+the frontend and Rust jobs for code, configuration and workflow changes. Documentation-only
+changes since a verified full CI run get a targeted formatting check and, for the docs trees,
+a site build with link validation. The two full jobs show as skipped on these runs.
+Replay the path selection locally with `python3 -I scripts/public-ci.test.py` from the source checkout.
 
 ### Mutation tests
 

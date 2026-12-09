@@ -127,6 +127,7 @@ describe("release focus (#1442)", () => {
         title: "v1.0: nothing can start",
         sentence: "The autopilot stops until an issue of the release is ready.",
         overflow: false,
+        urgent: null,
         roots: [],
         more: null,
       },

@@ -65,10 +65,10 @@ mod tests {
     #[test]
     fn a_failed_connection_to_the_local_network_is_a_lost_permission_on_a_mac() {
         for screen in [
-            "fatal: unable to access 'http://192.0.2.10:3300/o/r.git/': Failed to connect to \
-             192.0.2.10 port 3300 after 0 ms: Couldn't connect to server",
-            "fatal: unable to access 'http://nas.local:3300/o/r.git/': Failed to \
-             connect to nas.local port 3300 after 3 ms: No route to host",
+            "fatal: unable to access 'http://192.168.50.222:3300/o/r.git/': Failed to connect to \
+             192.168.50.222 port 3300 after 0 ms: Couldn't connect to server",
+            "fatal: unable to access 'http://nas-4800.local:3300/o/r.git/': Failed to \
+             connect to nas-4800.local port 3300 after 3 ms: No route to host",
             "OSError: [Errno 65] No route to host (10.0.3.7:5432)",
             "ssh: connect to host 169.254.12.5 port 22: No route to host",
             "ok\nFailed to connect to 172.20.1.9 port 80 after 1 ms: No route\nto host",
@@ -83,9 +83,9 @@ mod tests {
             "Failed to connect to github.com port 443 after 2 ms: No route to host",
             "connect to 8.8.8.8 port 53: No route to host",
             "connect to 172.32.0.1 port 22: No route to host",
-            "Failed to connect to 192.0.2.10 port 3300 after 21003 ms: Couldn't connect to server",
-            "connect to 192.0.2.10 port 3300: Connection refused",
-            "reading notes about 192.0.2.10 and nothing else",
+            "Failed to connect to 192.168.50.222 port 3300 after 21003 ms: Couldn't connect to server",
+            "connect to 192.168.50.222 port 3300: Connection refused",
+            "reading notes about 192.168.50.222 and nothing else",
             "No route to host",
         ] {
             assert!(!lan_network_lost(true, screen), "{screen}");

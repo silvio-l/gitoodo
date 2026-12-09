@@ -4,6 +4,13 @@
 import { detectLang } from "../i18n/lang";
 import type { Lang } from "../i18n/define";
 import { mobile, mobileAr, mobileEs, mobileHi, mobileZhHans } from "../i18n/mobile";
+import {
+  mergeBlocks,
+  mergeBlocksAr,
+  mergeBlocksEs,
+  mergeBlocksHi,
+  mergeBlocksZhHans,
+} from "../i18n/mergeBlocks";
 import { tasks, tasksAr, tasksEs, tasksHi, tasksZhHans } from "../i18n/tasks";
 
 type Texts = (typeof mobile)["en"];
@@ -103,4 +110,30 @@ export function formatSpan(since: Date, now: Date): string | null {
     unit,
     unitDisplay: unit === "day" ? "long" : "short",
   }).format(value);
+}
+
+type MergeBlockTexts = (typeof mergeBlocks)["en"];
+export type MergeBlockTextKey = keyof MergeBlockTexts;
+
+const MERGE_BLOCK_TABLES: Readonly<Record<Lang, MergeBlockTexts>> = {
+  de: mergeBlocks.de,
+  en: mergeBlocks.en,
+  "zh-Hans": mergeBlocksZhHans,
+  hi: mergeBlocksHi,
+  es: mergeBlocksEs,
+  ar: mergeBlocksAr,
+};
+
+/**
+ * A text of the desktop's card of a merge held back (#3032, `mergeBlocks.*`), in the phone's
+ * language with `{name}` variables filled in: the phone says it in the same words.
+ */
+export function mergeText(
+  key: MergeBlockTextKey,
+  vars: Readonly<Record<string, string | number>> = {},
+): string {
+  return MERGE_BLOCK_TABLES[lang][key].replace(/\{(\w+)\}/g, (whole, name: string) => {
+    const value = vars[name];
+    return value === undefined ? whole : String(value);
+  });
 }

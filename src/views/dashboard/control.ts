@@ -1,10 +1,12 @@
 // Human control (#568, #566): pure helpers behind the pause switch, the merge gates, the activity
 // log and the intake reason, so the mapping is tested without the UI.
 
+import { sleepState, type SleepWait } from "../../core/hostSleep";
 import type {
   ControlState,
   DesktopWait,
   DispatcherStatus,
+  EmergencyStop,
   DispatcherWorkers,
   ForgeWrite,
   HostWait,
@@ -16,7 +18,7 @@ import type {
   MergeGate,
   RepoModel,
 } from "../../core/types";
-import { formatDayMonth } from "../../i18n";
+import { formatBytes, formatDayMonth, t } from "../../i18n";
 import type { UnreachCause } from "../../core/hostsApi";
 
 /** Whether the automation runs, as the board's run line and the switch card say it (#735). */
@@ -161,6 +163,7 @@ const WAIT_KEYS = {
   os_mismatch: "waitOsMismatch",
   test_machine: "waitTestMachine",
   offline: "waitOffline",
+  sleeping: "waitSleeping",
   machine_paused: "waitMachinePaused",
   disk_low: "waitDiskLow",
   build_budget: "waitBuildBudget",
@@ -370,6 +373,7 @@ export interface HostWaitSummary {
   readonly platforms: readonly MissingPlatform[];
   /** Issues whose machine is set up but does not answer. */
   readonly offline: number;
+  readonly sleepWaits?: readonly SleepWait[];
   /** The machines that do not answer, the one holding the most issues first (#1643). */
   readonly offlineMachines: readonly string[];
   /** Why the offline machines were not reached, by machine (#2569). */
@@ -507,12 +511,47 @@ export function hostWaitSummary(
     .filter(([, count]) => count > 0)
     .map(([platform, count]) => ({ platform, count }))
     .sort((a, b) => b.count - a.count || a.platform.localeCompare(b.platform));
+  const offlineByHost = status.host_wait_machines?.offline ?? {};
+  const stillOffline: Record<string, number> = {};
+  let sleepingFromOffline = 0;
+  const sleepingOfflineWaits: SleepWait[] = [];
+  for (const [host, count] of Object.entries(offlineByHost)) {
+    if (count <= 0) continue;
+    const state = sleepState(status.host_sleep?.[host]);
+    if (state === undefined) {
+      stillOffline[host] = count;
+    } else {
+      sleepingFromOffline += count;
+      sleepingOfflineWaits.push({ host, state });
+    }
+  }
+  const sleeping = machinesOf(status.host_wait_machines?.sleeping);
+  const sleepWaits: SleepWait[] = sleeping.flatMap((host) => {
+    const sleep = status.host_sleep?.[host];
+    const state = sleep === undefined ? "sleeping" : sleepState(sleep);
+    return state === undefined ? [] : [{ host, state }];
+  });
+  for (const wait of sleepingOfflineWaits) {
+    if (!sleepWaits.some((existing) => existing.host === wait.host)) {
+      sleepWaits.push(wait);
+    }
+  }
+  if (sleepWaits.length === 0 && (reasons.sleeping ?? 0) > 0) {
+    sleepWaits.push({ host: null, state: "sleeping" });
+  }
+  const offline = Math.max(0, (reasons.offline ?? 0) - sleepingFromOffline);
+  const offlineCauses = Object.fromEntries(
+    Object.entries(status.host_wait_offline_causes ?? {}).filter(
+      ([host]) => sleepState(status.host_sleep?.[host]) === undefined,
+    ),
+  );
   const summary: HostWaitSummary = {
     unknown,
     platforms,
-    offline: reasons.offline ?? 0,
-    offlineMachines: machinesOf(status.host_wait_machines?.offline),
-    offlineCauses: status.host_wait_offline_causes ?? {},
+    offline,
+    ...(sleepWaits.length === 0 ? {} : { sleepWaits }),
+    offlineMachines: offline === 0 ? [] : machinesOf(stillOffline),
+    offlineCauses,
     diskLow: reasons.disk_low ?? 0,
     diskMachines: machinesOf(status.host_wait_machines?.disk_low),
     // Not yet the user's while the clean-up for them is owed or runs (#1804).
@@ -525,13 +564,15 @@ export function hostWaitSummary(
     loginExpired: reasons.login_expired ?? 0,
     unexplained: Math.max(0, (reasons.unknown_host ?? 0) - named),
     escalated:
-      (escalated.offline ?? 0) +
+      Math.min(offline, escalated.offline ?? 0) +
       (escalated.disk_low ?? 0) +
       (buildCleanupPending(status) ? 0 : (escalated.build_budget ?? 0)) +
       (escalated.agent_missing ?? 0),
     escalatedCalm: (escalated.no_platform ?? 0) + (escalated.machine_paused ?? 0),
   };
-  return userWaitCount(summary) > 0 || platforms.length > 0 ? summary : null;
+  return userWaitCount(summary) > 0 || platforms.length > 0 || sleepWaits.length > 0
+    ? summary
+    : null;
 }
 
 /** Whether a summary holds a wait only the user can end (not just calm platform waits). */
@@ -574,7 +615,7 @@ export function pauseReason(status: DispatcherStatus | null): PauseReason | null
  */
 export function calmPlatforms(status: DispatcherStatus | null): HostWaitSummary | null {
   const summary = hostWaitSummary(status);
-  return summary !== null && !needsUser(summary) ? summary : null;
+  return summary !== null && summary.platforms.length > 0 && !needsUser(summary) ? summary : null;
 }
 
 /**
@@ -669,4 +710,14 @@ export function approvalHintKey(
   if (wait.kind === "followUp") return "reasonFollowUpHint";
   if (wait.deleted) return "reasonUntrustedHintDeleted";
   return wait.author === "" ? "reasonUntrustedHint" : "reasonUntrustedHintNamed";
+}
+
+/**
+ * The finished note on a run's card after the emergency brake ended one of its processes
+ * (#2997): no question, only what happened and how much space it gave back.
+ */
+export function emergencyStopLine(stop: Pick<EmergencyStop, "program" | "freed">): string {
+  return stop.freed > 0
+    ? t("control.emergencyStopFreed", { program: stop.program, freed: formatBytes(stop.freed) })
+    : t("control.emergencyStop", { program: stop.program });
 }

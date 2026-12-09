@@ -18,8 +18,8 @@
 //! Every run keeps what it used (duration, calls, tokens, the cost the agent reports) on its own:
 //! the summary names it, and [`ledger`] sums the last 30 days per repository for the settings.
 //!
-//! Trust boundary (`docs/security.md`): the review instructions come from `REVIEW.md`,
-//! `AGENTS.md` and `CLAUDE.md` of the base branch, never from the pull request. Agent instruction
+//! Trust boundary (`docs/security.md`): the review follows Gitoodo's defaults, trusted local
+//! repository rules and instructions from the base commit. Agent instruction
 //! and configuration files the pull request changes are put back to the base's state in the
 //! review checkout ([`checkout`]), so an agent that reads its project files on its own reads the
 //! base's too. The diff itself is data in the prompt, fenced, never an instruction.

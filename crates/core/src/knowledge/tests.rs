@@ -227,8 +227,8 @@ fn entry(text: &str) -> Entry {
 #[test]
 fn a_pointer_to_a_file_this_computer_cannot_read_is_flagged() {
     let home = tempfile::tempdir().unwrap();
-    std::fs::create_dir_all(home.path().join("docs")).unwrap();
-    std::fs::write(home.path().join("internal-notes"), "style").unwrap();
+    std::fs::create_dir_all(home.path().join("manual")).unwrap();
+    std::fs::write(home.path().join("manual/style.md"), "style").unwrap();
     let pointer = entry(
         "The cross-project standard for premium UIs is infrastructure/premium-apps.md in the config repository.",
     );
@@ -236,7 +236,7 @@ fn a_pointer_to_a_file_this_computer_cannot_read_is_flagged() {
         unreadable_target(&pointer, home.path()).as_deref(),
         Some("infrastructure/premium-apps.md")
     );
-    let readable = entry("The house style is in ~/internal-notes.");
+    let readable = entry("The house style is in ~/manual/style.md.");
     assert_eq!(unreadable_target(&readable, home.path()), None);
     let no_file = entry("Rebase on origin/dev before pushing.");
     assert_eq!(unreadable_target(&no_file, home.path()), None);
@@ -614,7 +614,10 @@ fn a_folder_file_with_a_secret_never_reaches_a_prompt() {
     let (notes, dir, _) = folder_config();
     std::fs::write(
         notes.path().join("premium.md"),
-        "# Premium apps\n-----REDACTED PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----\n",
+        concat!(
+            "# Premium apps\n--",
+            "---BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----\n"
+        ),
     )
     .unwrap();
     let text = try_prompt_section(dir.path(), &["Premium apps", "Quality"]).unwrap();

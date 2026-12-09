@@ -1,5 +1,6 @@
 // Operations shared by the browser and native phone clients.
 import type { ChecklistItem, CoreAnswer, IssueKind, QuestionEntry } from "../core/types";
+import type { MergeBlockEntry } from "../core/api";
 import type { Protocol } from "./protocol";
 import type { Route } from "./route";
 
@@ -115,6 +116,16 @@ export type Op =
       readonly args: Omit<ItemArgs, "kind"> & { readonly before: number | null };
     }
   | { readonly op: "feedback"; readonly args: FeedbackArgs }
+  /** An action on the card of a merge held back (#3032); the reply is the cards afterwards. */
+  | {
+      readonly op: "merge_block";
+      readonly args: {
+        readonly account: string;
+        readonly repo: string;
+        readonly pull: number;
+        readonly action: MergeBlockAction;
+      };
+    }
   /** A decision on one "Remember?" entry (#2236); `text` only with an edited one. */
   | {
       readonly op: "remember";
@@ -124,6 +135,12 @@ export type Op =
         readonly text?: string;
       };
     };
+
+/** What a person asks of the card of a merge held back (#3032); `MergeBlockAction` in core. */
+export type MergeBlockAction = "rerun" | "waive" | "retry";
+
+/** The card of a merge held back, as the desktop's `merge_blocks` lists it (#3032). */
+export type PhoneMergeBlock = MergeBlockEntry;
 
 /**
  * What a person decides about a proposed memory entry: `remove` archives it (kept, no longer given
@@ -226,6 +243,11 @@ export interface SyncedList {
    * desktop without the `memory` capability.
    */
   readonly memory?: readonly PhoneMemoryCard[];
+  /**
+   * The cards of merges held back that wait for a person (#3032), sent with every reply, missing
+   * when none waits or from a desktop without the `merge_blocks` capability.
+   */
+  readonly merge_blocks?: readonly PhoneMergeBlock[];
   /**
    * The version of the status page (`status`, #2115): ask it again when it changed. Missing from
    * a desktop without the `status` capability.
@@ -369,6 +391,21 @@ export function decideMemory(
   return session.call<MemoryDecided>({
     op: "remember",
     args: text === null ? { id, decision } : { id, decision, text },
+  });
+}
+
+/**
+ * "Run the check", "Merge anyway" or "Try again" on the card of a merge held back (#3032), as the
+ * desktop's card; resolves with the cards afterwards. Only to a desktop that lists `merge_blocks`.
+ */
+export function actOnMergeBlock(
+  session: Session,
+  card: PhoneMergeBlock,
+  action: MergeBlockAction,
+): Promise<readonly PhoneMergeBlock[]> {
+  return session.call<readonly PhoneMergeBlock[]>({
+    op: "merge_block",
+    args: { account: card.account, repo: card.repo, pull: card.pull, action },
   });
 }
 

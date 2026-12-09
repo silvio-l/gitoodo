@@ -12,7 +12,7 @@ fast-forward-only), one issue goes through: new issue, classification (`ready`),
 question block with `needs-human`, answer comment, resume, pull request, merge in the configured
 style (checked by the parent count of the base head), cleanup. The run merges into a per-run base branch; the forge would close issues only for merges into the default branch, but the dispatcher closes the issue itself after the merge, so "issue closed" is asserted in every round. Existing open issues are held with the `prd` label during the run so the dispatcher only picks the run issue; the guard restores them. The forge's scheduled auto-merge needs a green status on a repo without CI, so the test reports one (`e2e/gate`) every round until the pull request merges. Status (2026-11-16): all four styles (merge, squash, rebase, fast-forward-only) and the satellite round pass, about 9.5 minutes in total, with a temporary `HOME` and an allow-listed environment as in CI.
 
-Every run creates its own base branch `e2e-base-<start>-<run>` (start in Unix seconds) from the
+By default, each run creates its own base branch `e2e-base-<start>-<run>` (start in Unix seconds) from the
 default branch and points the dispatcher at it. A drop guard (also after a failed assertion)
 stops the daemons and deletes the issues, pull requests, branches and labels the run created, and
 restores the labels of issues that existed before. The guard uses only calls that accept a missing
@@ -91,11 +91,29 @@ Needs `git` and `curl`, no agent CLI: the test puts a stub `claude` first on the
 (it answers `--version` only). Without it a machine lacking the CLI made the satellite report
 the agent as not ready, and the dispatcher never restarted the parked worker there after the
 answer. The daemons' settings carry a dashboard view limited to the test repo, so an account
-that sees many repos does not stretch the classifier's polls. The repo must allow the styles to be checked and have `dev` (its default
-branch). Do not run it while another orchestrator is working on the same repo: the daemons see
+that sees many repos does not stretch the classifier's polls. The repo must allow the styles to
+be checked and have an initialized default branch. Do not run it while another orchestrator is
+working on the same repo: the daemons see
 every issue of it, and the other orchestrator sees the run's issues. The same goes for any other
 test or script that creates or deletes issues there. A second e2e run is no such orchestrator; it
 waits (see above). A run takes a few minutes per merge style.
+
+### Single-branch run (#2716)
+
+Set `GITOODO_E2E_SINGLE_MAIN=1` to run one local worker round using the forge's default branch
+with no integration-branch override. The test requires credentials and an explicit
+`GITOODO_E2E_REPO` pointing to a dedicated repository whose only branch is `main` and whose default is `main`. On the NAS forge, the test repository
+is now `silvio/gitoodo-e2e` (#2867).
+
+```sh
+GITOODO_E2E_REPO=silvio/gitoodo-e2e GITOODO_E2E_SINGLE_MAIN=1 \
+  cargo test -p gitoodo-cli --test e2e_forge --locked -- --nocapture orchestrator_against_a_real_forge
+```
+
+The worker's commit remains on `main` after the merge. The run verifies that the PR targeted
+`main`, the issue closed and the dispatcher removed the worker's worktree before harness cleanup.
+After cleanup it checks that only `main` remains and that the test issue and PR are gone. The
+initial branch check happens before any branch cleanup.
 
 The repo list has its own short check with the same two variables: it lists the token's repos,
 creates a private throwaway repo in the token's own account, expects it as new in the next
@@ -191,9 +209,9 @@ seconds.
 
 ## Gate check and base branch rule against a real forge
 
-`crates/core/tests/e2e_gate_setup.rs` sets up a fresh private repo (`gitoodo-gate-<run>` in the
-token's own account) the way _New project_ does, and deletes it at the end, also after a failed
-check. It is `#[ignore]`d and reads the same two variables:
+`crates/core/tests/e2e_gate_setup.rs` seeds a minimal Node.js project in a fresh private repo
+(`gitoodo-gate-<run>` in the token's own account), runs the setup and deletes the repo at the end,
+also after a failed check. It is `#[ignore]`d and reads the same two variables:
 
 ```sh
 GITOODO_E2E_FORGEJO_URL=... GITOODO_E2E_FORGEJO_TOKEN=... \

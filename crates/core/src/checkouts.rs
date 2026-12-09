@@ -222,6 +222,8 @@ fn guarded_in_home_for(home: &Path, macos: bool) -> Vec<PathBuf> {
 pub struct GuardedScan {
     pub found: Vec<Checkout>,
     pub denied: Vec<PathBuf>,
+    /// The folders whose contents were listed.
+    pub listed: Vec<PathBuf>,
 }
 
 /// Repositories in `folders` (the guarded folders the user asked to search), [`HOME_SCAN_DEPTH`]
@@ -236,12 +238,15 @@ pub fn scan_guarded(folders: &[PathBuf], budget: Duration) -> GuardedScan {
                 out.denied.push(folder.clone());
             }
             Err(_) => {}
-            Ok(_) => out.found.extend(scan_root(
-                folder,
-                HOME_SCAN_DEPTH,
-                Some(Instant::now() + budget),
-                TopSkip::None,
-            )),
+            Ok(_) => {
+                out.listed.push(folder.clone());
+                out.found.extend(scan_root(
+                    folder,
+                    HOME_SCAN_DEPTH,
+                    Some(Instant::now() + budget),
+                    TopSkip::None,
+                ));
+            }
         }
     }
     out
@@ -409,6 +414,13 @@ mod tests {
             base_url: BASE.into(),
             full_name: name.into(),
         }
+    }
+
+    #[test]
+    fn a_guarded_folder_that_fails_otherwise_is_neither_listed_nor_denied() {
+        let gone = PathBuf::from("/no/such/folder");
+        let scan = scan_guarded(std::slice::from_ref(&gone), HOME_SCAN_BUDGET);
+        assert!(scan.listed.is_empty() && scan.denied.is_empty());
     }
 
     #[test]

@@ -21,7 +21,8 @@ export type Capability =
   | "releases"
   | "history"
   | "feedback"
-  | "memory";
+  | "memory"
+  | "merge_blocks";
 
 /** The capabilities this build knows, with the version each arrived in. */
 const CAPABILITIES: readonly (readonly [Capability, number])[] = [
@@ -33,8 +34,8 @@ const CAPABILITIES: readonly (readonly [Capability, number])[] = [
  * Capabilities a desktop only has when it lists them, whatever its version (`LISTED_ONLY` in
  * compat.rs): the snoozed list and `unsnooze` (#2118), the status page (#2115), the releases and
  * the overview (#2060), the detail page's whole history (#2114), and feedback (#2116), which also
- * needs a build with a feedback relay, so only the desktop knows, and the "Remember?" cards
- * (#2236).
+ * needs a build with a feedback relay, so only the desktop knows, the "Remember?" cards
+ * (#2236) and the cards of merges held back (#3032).
  */
 const LISTED_ONLY: readonly Capability[] = [
   "snoozed",
@@ -43,6 +44,7 @@ const LISTED_ONLY: readonly Capability[] = [
   "history",
   "feedback",
   "memory",
+  "merge_blocks",
 ];
 
 /** The range a desktop speaks, as it names it in `sync` and in a version refusal. */

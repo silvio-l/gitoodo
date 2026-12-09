@@ -31,6 +31,9 @@ function click(target: NotifyTarget, from: RouterState = INITIAL) {
     openStorage: () => {
       state = reduce(state, { type: "settings", account: null, page: "storage" });
     },
+    openPermissions: () => {
+      state = reduce(state, { type: "settings", account: null, page: "permissions" });
+    },
   };
   openNotificationTarget(target, nav);
   return { state, status };
@@ -93,5 +96,10 @@ describe("a click on a notification (#939)", () => {
     const { state } = click({ kind: "storage" }, ON_SETTINGS);
     expect(state.view).toBe("settings");
     expect(state.settingsPage).toBe("storage");
+  });
+
+  it("opens the permissions page for the Full Disk Access hint", () => {
+    const { state } = click({ kind: "permissions" }, ON_SETTINGS);
+    expect(state.settingsPage).toBe("permissions");
   });
 });

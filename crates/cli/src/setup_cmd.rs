@@ -262,10 +262,14 @@ fn run_remote(
     flag: &str,
     payload: &[u8],
     capture: bool,
+    wake: bool,
 ) -> Result<(i32, Vec<u8>), String> {
     let link = link_of(name)?;
     let command = remote_gitoodo(&link, sub, flag, payload);
     let tools = gitoodo_core::satellite_host::Tools::from_env();
+    if wake {
+        wake_remote_desktop(name, &link, &tools.ssh)?;
+    }
     let link = gitoodo_core::last_address::reach_blocking(&tools.ssh, &link);
     let mut ssh = std::process::Command::new(&tools.ssh);
     ssh.args(gitoodo_core::orchestration::dispatch::satellite::ssh_exec_args(&link, &command))
@@ -281,13 +285,57 @@ fn run_remote(
     result.map_err(|e| format!("cannot reach {name}: {e}"))
 }
 
+/// Uses the dispatcher's shared wake round. A standalone CLI can still reach its configured host
+/// when no dispatcher is listening, or when it predates the wake request.
+fn wake_remote_desktop(
+    name: &str,
+    link: &gitoodo_core::orchestration::dispatch::satellite::Link,
+    ssh: &str,
+) -> Result<(), String> {
+    use gitoodo_core::dispatcher_rpc::{Reply, Request};
+    use gitoodo_core::satellite_client::{HelloError, handshake};
+
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| e.to_string())?;
+    runtime.block_on(async {
+        let request = Request::WakeDesktop {
+            host: name.to_owned(),
+        };
+        match crate::control::request(&request).await {
+            Ok(Reply::Ok) => return Ok(()),
+            Ok(Reply::Error { message }) if message == "bad request" => {}
+            Err(error) if error.starts_with(crate::control::UNREACHABLE) => {}
+            Ok(Reply::Error { message }) | Err(message) => return Err(message),
+            Ok(reply) => {
+                return Err(format!(
+                    "unexpected dispatcher reply while waking {name}: {reply:?}"
+                ));
+            }
+        }
+        // A running SSH server may serve the desktop even when its satellite build differs.
+        match handshake(ssh, link).await {
+            Err(error @ HelloError::Unreachable { .. }) => Err(error.to_string()),
+            _ => Ok(()),
+        }
+    })
+}
+
 /// Sends a turn request to the machine that owns `desktop` and reads its one reply line.
 fn remote_turn(
     desktop: &gitoodo_core::desktop_turn::Desktop,
     request: &gitoodo_core::desktop_turn::RemoteRequest,
 ) -> Result<Option<gitoodo_core::desktop_turn::Turn>, String> {
     let payload = serde_json::to_vec(request).map_err(|e| e.to_string())?;
-    let (code, reply) = run_remote(&desktop.name, "desktop-turn", "--remote", &payload, true)?;
+    let (code, reply) = run_remote(
+        &desktop.name,
+        "desktop-turn",
+        "--remote",
+        &payload,
+        true,
+        !request.done,
+    )?;
     let line = String::from_utf8_lossy(&reply);
     let line = line
         .lines()
@@ -765,7 +813,7 @@ fn unreachable(name: &str) -> String {
 /// Runs one Agent Desktop command on the worker computer `name` over SSH.
 fn remote_desktop(name: &str, args: &[String]) -> ExitCode {
     let payload = serde_json::to_vec(args).unwrap_or_default();
-    match run_remote(name, "desktop", "--encoded", &payload, true) {
+    match run_remote(name, "desktop", "--encoded", &payload, true, true) {
         Ok((SSH_FAILED, _)) => {
             err(&format!("gitoodo: {}", unreachable(name)));
             ExitCode::FAILURE

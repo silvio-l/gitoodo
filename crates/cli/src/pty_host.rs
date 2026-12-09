@@ -388,6 +388,15 @@ fn set_spec_env(command: &mut CommandBuilder, spec: &SpawnSpec) -> Option<()> {
     for (key, value) in &spec.env {
         command.env(key, value);
     }
+    // Linux: the marker lets the orphan watchdog tell what an ended worker left (#2996).
+    #[cfg(target_os = "linux")]
+    {
+        use crate::orphan_watch::MARKER_ENV;
+        let has = |name: &str| spec.env.iter().any(|(k, v)| k == name && !v.is_empty());
+        if has(gitoodo_core::logging::run::RUN_ID_ENV) && !has(MARKER_ENV) {
+            command.env(MARKER_ENV, gitoodo_core::logging::run::new_run_id());
+        }
+    }
     None
 }
 
@@ -607,6 +616,8 @@ enum Backend {
 pub struct Hosting {
     pub exe: Option<PathBuf>,
     pub runs_dir: PathBuf,
+    /// The process the host ends with (Windows); `None` for a host that outlives its starter.
+    pub supervisor: Option<u32>,
 }
 
 /// The host of a hosted worker.
@@ -693,9 +704,121 @@ fn worker_command(
         args[pi_offset + 1] = path.to_string_lossy().into_owned();
         extension = Some(path);
     }
-    let mut command = CommandBuilder::new(&spec.program);
+    let (program, args) = windows_start(spec, args)?;
+    let mut command = CommandBuilder::new(&program);
     command.args(args);
     Ok((command, extension))
+}
+
+/// The folders of the `PATH` the worker of `spec` gets.
+fn spec_dirs(spec: &SpawnSpec) -> Vec<PathBuf> {
+    let path = spec
+        .env
+        .iter()
+        .rev()
+        .find(|(key, _)| key.eq_ignore_ascii_case("PATH"))
+        .map(|(_, value)| std::ffi::OsString::from(value))
+        .or_else(|| std::env::var_os("PATH"));
+    path.as_deref()
+        .map(|p| std::env::split_paths(p).collect())
+        .unwrap_or_default()
+}
+
+/// Puts the folders the worker's resolved shim adds (Gitoodo's launcher: its own Node.js and
+/// assistants) in front of the `PATH` the worker gets, as the shim did (#3011). Nothing elsewhere
+/// or for a program started as it is.
+fn set_shim_path(command: &mut CommandBuilder, spec: &SpawnSpec) {
+    if !cfg!(windows) {
+        return;
+    }
+    let Some(found) = gitoodo_core::agent::win_shim::resolve_here(&spec.program, &spec_dirs(spec))
+    else {
+        return;
+    };
+    if found.path_prepend.is_empty() {
+        return;
+    }
+    let base = command
+        .get_env("PATH")
+        .map(std::ffi::OsStr::to_os_string)
+        .or_else(|| std::env::var_os("PATH"));
+    if let Some(path) =
+        gitoodo_core::agent::win_shim::prepended(&found.path_prepend, base.as_deref())
+    {
+        command.env("PATH", path);
+    }
+}
+
+/// The program and arguments a start runs on Windows (#3011). `cmd.exe` reads the command line
+/// of a `.cmd` shim with its own rules, where a `|` in `--settings` is a pipe: the shim is
+/// resolved to the real program and started directly. Claude Code's settings go in a file.
+/// A shim of an unknown form runs from a batch file that quotes every argument for `cmd`; an
+/// argument that cannot be carried (a prompt among them moves into a file) stops the start with
+/// the reason. Elsewhere nothing changes.
+fn windows_start(spec: &SpawnSpec, mut args: Vec<String>) -> Result<(String, Vec<String>), String> {
+    use gitoodo_core::agent::{command_line, win_shim};
+    if !cfg!(windows) {
+        return Ok((spec.program.clone(), args));
+    }
+    let state = gitoodo_core::paths::state_dir().map_err(|e| e.to_string())?;
+    let is_claude = Path::new(&spec.program)
+        .file_stem()
+        .is_some_and(|s| s.eq_ignore_ascii_case("claude"));
+    if is_claude
+        && let Some(at) = args.iter().position(|a| a == "--settings")
+        && let Some(value) = args.get_mut(at + 1)
+        && value.trim_start().starts_with('{')
+    {
+        let file = command_line::store_as(&state.join("settings"), "settings", "json", value)
+            .map_err(|e| format!("cannot store the worker settings: {e}"))?;
+        *value = file.display().to_string();
+    }
+    let dirs = spec_dirs(spec);
+    if let Some(found) = win_shim::resolve_here(&spec.program, &dirs) {
+        let mut all = found.args;
+        all.extend(args);
+        return Ok((found.program.display().to_string(), all));
+    }
+    let ext = command_line::start_extension(
+        &spec.program,
+        &dirs,
+        std::env::var("PATHEXT").ok().as_deref(),
+    );
+    if !matches!(ext.as_deref(), Some("cmd" | "bat")) {
+        return Ok((spec.program.clone(), args));
+    }
+    let named = Path::new(&spec.program);
+    let shim = if named.extension().is_some() {
+        named.to_path_buf()
+    } else if named.components().count() == 1 {
+        win_shim::first_on_path(
+            &spec.program,
+            &dirs,
+            std::env::var("PATHEXT").ok().as_deref(),
+        )
+        .ok_or_else(|| format!("{} was not found", spec.program))?
+    } else {
+        named.with_extension(ext.as_deref().unwrap_or("cmd"))
+    };
+    if let Some(at) = command_line::prompt_index(&args)
+        && win_shim::unsafe_arg(&args[at]).is_some()
+    {
+        let file = command_line::store(&state.join("prompts"), &args[at])
+            .map_err(|e| format!("cannot store the prompt: {e}"))?;
+        args[at] = command_line::pointer(&file);
+    }
+    let text = win_shim::batch_file(&shim, &args).map_err(|why| {
+        format!(
+            "cannot start {} through its .cmd shim: {why} that cmd.exe cannot pass on; install the agent as a program (.exe) or use a shim Gitoodo can read",
+            shim.display()
+        )
+    })?;
+    let file = command_line::store_as(&state.join("shims"), "shim", "cmd", &text)
+        .map_err(|e| format!("cannot write the start file: {e}"))?;
+    Ok((
+        "cmd.exe".to_owned(),
+        vec!["/d".into(), "/c".into(), file.display().to_string()],
+    ))
 }
 
 /// Prepare the agent's command and the clipboard folder it can read.
@@ -804,6 +927,7 @@ impl PtyWorker {
         // (`hook_payload::JOB_DIR_ENV`).
         command.env_remove(gitoodo_core::agent::hook_payload::JOB_DIR_ENV);
         let reap = set_spec_env(&mut command, spec);
+        set_shim_path(&mut command, spec);
         // Text in UTF-8, as in any terminal: without a UTF-8 locale an agent's copy of its
         // selection (`pbcopy` on macOS) reaches the clipboard as mojibake.
         #[cfg(unix)]
@@ -957,7 +1081,7 @@ impl PtyWorker {
         let Some(exe) = hosting.exe.as_deref() else {
             return Self::spawn(spec);
         };
-        Self::launch_host(spec, exe, &hosting.runs_dir, None)
+        Self::launch_host(spec, exe, &hosting.runs_dir, hosting.supervisor)
     }
 
     /// A Windows satellite supervises its own worker host. The host gives the agent a job
@@ -1355,7 +1479,7 @@ fn lower_worker_priority(pid: u32) {
 
 /// Parses `sysctl -n kern.memorystatus_vm_pressure_level` output: `1` = normal, `2` = warning,
 /// `4` = critical.
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", all(test, unix)))]
 fn macos_memory_under_pressure(sysctl_output: &str) -> bool {
     sysctl_output
         .trim()
@@ -1943,6 +2067,7 @@ mod tests {
             "{err}"
         );
         let hosting = Hosting {
+            supervisor: None,
             exe: Some(std::env::current_exe().unwrap()),
             runs_dir: dir.path().join("runs"),
         };

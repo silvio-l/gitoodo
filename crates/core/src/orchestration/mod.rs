@@ -34,6 +34,7 @@ pub mod needs;
 mod note_texts;
 pub mod orphans;
 pub mod prepare;
+pub mod published;
 pub mod read_model;
 pub mod recovery;
 pub mod release;
@@ -444,7 +445,7 @@ pub struct Writer {
     gate: gate::Gate,
     /// Where the global switch lives (`control.json`); `None` disables the switch (tests, CLI).
     state_dir: Option<std::path::PathBuf>,
-    /// The next release milestone per repository and when it was read ([`NEXT_RELEASE_TTL`]),
+    /// The milestones per repository and when they were read ([`NEXT_RELEASE_TTL`]),
     /// so a dispatch does not read the milestones again (release management rule 12).
     next_releases: std::sync::Mutex<NextReleases>,
     /// The open issues in each repository's release focus as the last read model saw them, with
@@ -478,8 +479,14 @@ impl Releases {
     }
 }
 
-/// `account/owner/repo` -> (read at, its releases).
-type NextReleases = std::collections::HashMap<String, (std::time::Instant, Releases)>;
+/// `account/owner/repo` -> (read at, its milestones).
+type NextReleases = std::collections::HashMap<
+    String,
+    (
+        std::time::Instant,
+        Vec<crate::forge::maintenance::Milestone>,
+    ),
+>;
 
 /// `account/owner/repo` -> (noted at, the issues the last read model noted for a claim).
 type FocusSeen = std::collections::HashMap<String, (std::time::Instant, Noted)>;
@@ -691,7 +698,7 @@ impl Writer {
         match milestones {
             Some(list) => {
                 self.next_releases()
-                    .insert(key, (std::time::Instant::now(), Releases::of(list)));
+                    .insert(key, (std::time::Instant::now(), list.to_vec()));
             }
             None => {
                 self.next_releases().remove(&key);
@@ -706,20 +713,34 @@ impl Writer {
     }
 
     /// The releases of `target` (the next release milestone, [`release::next_release`], and the
-    /// open ones), reused for [`NEXT_RELEASE_TTL`]. A failed read gives `None` this round and is
-    /// not remembered: the queue order then knows only the label and the scope, and a release
-    /// focus starts nothing in the repository (#1442).
-    async fn releases_of(&self, target: &Target) -> Option<Releases> {
+    /// open ones) without the ones published already ([`published`], #2990), from the milestones
+    /// reused for [`NEXT_RELEASE_TTL`]. A failed read gives `None` this round and is not
+    /// remembered: the queue order then knows only the label and the scope, and a release focus
+    /// starts nothing in the repository (#1442).
+    async fn releases_of(&self, target: &Target, config: &Config) -> Option<Releases> {
+        let milestones = self.milestones_of(target).await?;
+        let prefix = config
+            .version_config(&target.config.account_id, &target.repo.full_name)
+            .tag_prefix;
+        let out =
+            published::published(target.adapter.as_ref(), &target.repo, &prefix, &milestones).await;
+        Some(Releases::of(&published::upcoming(&milestones, &out)))
+    }
+
+    async fn milestones_of(
+        &self,
+        target: &Target,
+    ) -> Option<Vec<crate::forge::maintenance::Milestone>> {
         let key = release_key(target);
-        if let Some((at, releases)) = self.next_releases().get(&key)
+        if let Some((at, milestones)) = self.next_releases().get(&key)
             && at.elapsed() < NEXT_RELEASE_TTL
         {
-            return Some(releases.clone());
+            return Some(milestones.clone());
         }
         match target.adapter.milestones(&target.repo).await {
             Ok(milestones) => {
                 self.note_milestones(target, Some(&milestones));
-                Some(Releases::of(&milestones))
+                Some(milestones)
             }
             Err(err) => {
                 tracing::warn!(event = "orchestrator.milestones_error", repo = %target.repo.full_name, error = %err, "next release unknown this round");
@@ -796,7 +817,7 @@ impl Writer {
                 input.dependencies.extend(open);
             }
         }
-        let releases = self.releases_of(target).await;
+        let releases = self.releases_of(target, config).await;
         let next = releases.as_ref().and_then(|r| r.next);
         let focus = release::focus(
             &target.config.release_focus,
@@ -804,7 +825,8 @@ impl Writer {
             next,
             releases.as_ref().map(|r| r.open.as_slice()),
         )
-        .allowing_overflow(target.config.release_focus_overflow);
+        .allowing_overflow(target.config.release_focus_overflow)
+        .admitting(&target.config.release_focus_admitted, &inputs);
         let noted = if focus.active {
             self.focus_noted(target)
         } else {

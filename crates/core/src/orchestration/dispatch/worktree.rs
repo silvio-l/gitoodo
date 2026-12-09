@@ -535,10 +535,17 @@ pub fn changes_against_revision(path: &Path, base: &str) -> Result<bool, Worktre
     if !git(path, &["status", "--porcelain"])?.trim().is_empty() {
         return Ok(true);
     }
-    let range = format!("{base}...HEAD");
+    differs(path, &format!("{base}...HEAD"))
+}
+
+/// Whether the `git diff` range names a file.
+///
+/// # Errors
+/// A failing git call, e.g. an unknown revision.
+pub fn differs(path: &Path, range: &str) -> Result<bool, WorktreeError> {
     let files = git(
         path,
-        &["diff", "--name-only", "--end-of-options", &range, "--"],
+        &["diff", "--name-only", "--end-of-options", range, "--"],
     )?;
     Ok(!files.trim().is_empty())
 }

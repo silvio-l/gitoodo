@@ -33,6 +33,55 @@ pub fn merge_block_retry(account: String, repo: String, pull: u64) -> Result<Vec
     Ok(merge_block::load(&dir))
 }
 
+/// The card of a merge held for promises (#3003) and the head it is about.
+fn promise_card(
+    dir: &std::path::Path,
+    (account, repo, pull): (&str, &str, u64),
+) -> Result<(Entry, String), CmdError> {
+    let entry = merge_block::find(dir, account, repo, pull).ok_or(CmdError::NotFound)?;
+    if entry.block.cause != BlockCause::Promise || entry.block.head.is_empty() {
+        return Err(CmdError::NotFound);
+    }
+    let head = entry.block.head.clone();
+    Ok((entry, head))
+}
+
+/// "Run the check" on a card of a merge held for promises (#3003): the dispatcher sends a worker
+/// back for the head the card is about at its next round.
+#[tauri::command]
+pub fn merge_block_promise_rerun(
+    account: String,
+    repo: String,
+    pull: u64,
+) -> Result<Vec<Entry>, CmdError> {
+    let dir = state_dir()?;
+    let (_, head) = promise_card(&dir, (&account, &repo, pull))?;
+    let key = gitoodo_core::promises::store::key(&account, &repo);
+    if !gitoodo_core::promises::store::ask_rerun(&dir, &key, pull, &head) {
+        return Err(CmdError::Store("the request could not be kept".into()));
+    }
+    merge_block::request_retry(&dir, &account, &repo, pull);
+    Ok(merge_block::load(&dir))
+}
+
+/// "Merge anyway" on a card of a merge held for promises (#3003): the pull request merges on the
+/// head the card is about; a new commit is checked afresh. The forge's own rules stay in force.
+#[tauri::command]
+pub fn merge_block_promise_waive(
+    account: String,
+    repo: String,
+    pull: u64,
+) -> Result<Vec<Entry>, CmdError> {
+    let dir = state_dir()?;
+    let (_, head) = promise_card(&dir, (&account, &repo, pull))?;
+    let key = gitoodo_core::promises::store::key(&account, &repo);
+    if !gitoodo_core::promises::store::waive(&dir, &key, pull, &head) {
+        return Err(CmdError::Store("the decision could not be kept".into()));
+    }
+    merge_block::request_retry(&dir, &account, &repo, pull);
+    Ok(merge_block::load(&dir))
+}
+
 /// Adds the merge account of one refused pull request to the merge allowlist of its rule, then
 /// lets the dispatcher read the rule again at once. A 403 means the person's account has no
 /// admin rights; the card then offers the link to the setting.

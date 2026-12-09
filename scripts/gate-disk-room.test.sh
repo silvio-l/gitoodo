@@ -30,6 +30,8 @@ run $((1 * gb)) "$tmp/repo/target"
 check "fresh target, 1 GB free: stops" "[ $status = 1 ]"
 check "the message names free and needed space" "[[ \"\$out\" == *'1.0 GB free'*'10 GB needed'* ]]"
 check "the message says how to go on" "[[ \"\$out\" == *GATES_MIN_FREE_GB* ]]"
+run $((1 * gb)) "$tmp/repo/target" LC_ALL=de_DE.UTF-8
+check "a German locale keeps the decimal point" "[[ \"\$out\" == *'1.0 GB free'* ]]"
 run $((12 * gb)) "$tmp/repo/target"
 check "fresh target, 12 GB free: passes" "[ $status = 0 ]"
 mkdir -p "$tmp/repo/target"

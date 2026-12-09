@@ -956,15 +956,23 @@ pub fn highest_raise(config: &VersionConfig, issues: &[ReleaseIssue]) -> (Part, 
 }
 
 /// The issues of the next release of a repository: the issues of the next release milestone and
-/// the release scope, open or closed; pulls never.
+/// the release scope, open or closed; pulls never. The next release is the one the release view
+/// shows: an open milestone whose version is among `tags` (with the tag `prefix`) is published
+/// already and never the next one (#3020, #2990). Without `tags` none is skipped.
 #[must_use]
 pub fn release_members<'a>(
     issues: &'a [ManagedIssue],
     milestones: &[Milestone],
+    tags: Option<&[String]>,
+    prefix: &str,
     repo: &crate::model::Repo,
     profile: &Profile,
 ) -> Vec<&'a ManagedIssue> {
-    let next = release::next_release(milestones);
+    let published = tags.map_or_else(Default::default, |t| {
+        super::published::tagged_releases(t, prefix, milestones)
+    });
+    let upcoming = super::published::upcoming(milestones, &published);
+    let next = release::next_release(&upcoming);
     let scope = release::scope(&release::inputs_of(issues, repo, profile), next);
     issues
         .iter()
@@ -1540,7 +1548,7 @@ pub fn service_title(
     profile: &Profile,
     today: Date,
 ) -> Result<String, String> {
-    let members = release_members(issues, milestones, repo, profile);
+    let members = release_members(issues, milestones, tags, &config.tag_prefix, repo, profile);
     let members = release_issues(config, &members);
     match plan(config, members, milestones, tags, today) {
         Ok(Planned::Ready(suggestion)) => Ok(suggestion.version),
@@ -1704,7 +1712,14 @@ async fn suggest_for(
     let mut milestones = forge(adapter, read).await?;
     // Tags only add to the milestones: a forge that refuses them still gets a suggestion.
     let tags = adapter.tag_names(repo).await.ok();
-    let mut members = release_members(&issues, &milestones, repo, profile);
+    let mut members = release_members(
+        &issues,
+        &milestones,
+        tags.as_deref(),
+        &config.tag_prefix,
+        repo,
+        profile,
+    );
     let mut today = today;
     if new && let Some(after) = after_open_releases(&milestones) {
         milestones = after;

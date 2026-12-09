@@ -415,12 +415,13 @@ pub async fn run_within(
         command.creation_flags(CREATE_SUSPENDED);
         gitoodo_pipe_security::ChildJob::kill_on_close().map_err(cannot_run_git)?
     };
-    let child = tokio::process::Command::from(command)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true)
-        .spawn()
-        .map_err(cannot_run_git)?;
+    command.stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut command = tokio::process::Command::from(command);
+    command.kill_on_drop(true);
+    #[cfg(unix)]
+    let (child, group) = spawn_group(|| command.spawn(), tokio::process::Child::id)?;
+    #[cfg(not(unix))]
+    let child = command.spawn().map_err(cannot_run_git)?;
     #[cfg(windows)]
     {
         let pid = child
@@ -428,21 +429,17 @@ pub async fn run_within(
             .ok_or_else(|| cannot_run_git(std::io::Error::other("missing child PID")))?;
         job.assign_and_resume(pid).map_err(cannot_run_git)?;
     }
-    #[cfg(unix)]
-    let pid = child.id();
     let output = child.wait_with_output();
     tokio::pin!(output);
     // Drop the group guard before the output future drops the direct child.
     #[cfg(unix)]
-    let mut group = GitProcessGroup(pid);
+    let group = group;
     let output = tokio::time::timeout(limit, &mut output)
         .await
         .map_err(|_| timed_out(limit))?
         .map_err(cannot_run_git)?;
     #[cfg(unix)]
-    {
-        group.0 = None;
-    }
+    group.finished();
     finish(&output, token)
 }
 
@@ -477,7 +474,9 @@ pub fn run_blocking_within(
     let job = gitoodo_pipe_security::ChildJob::kill_on_close().map_err(cannot_run_git)?;
     #[cfg(windows)]
     let mut child = job.spawn(&mut command).map_err(cannot_run_git)?;
-    #[cfg(not(windows))]
+    #[cfg(unix)]
+    let (mut child, group) = spawn_group(|| command.spawn(), |child| Some(child.id()))?;
+    #[cfg(not(any(unix, windows)))]
     let mut child = command.spawn().map_err(cannot_run_git)?;
     let deadline = std::time::Instant::now() + limit;
     // Writer and readers on their own threads: git may wait on a full pipe, and a hung git
@@ -537,12 +536,16 @@ pub fn run_blocking_within(
         }))
     })();
     let error = match waited {
-        Ok(Some(output)) => return finish(&output, token),
+        Ok(Some(output)) => {
+            #[cfg(unix)]
+            group.finished();
+            return finish(&output, token);
+        }
         Ok(None) => timed_out(limit),
         Err(error) => cannot_run_git(error),
     };
     #[cfg(unix)]
-    end_group(child.id());
+    drop(group);
     #[cfg(windows)]
     drop(job);
     let _ = child.kill();
@@ -609,14 +612,65 @@ fn own_group(command: &mut Command) {
     let _ = command;
 }
 
+/// Process groups of the token-carrying git calls that run right now. Their own groups keep
+/// the terminal's Ctrl+C away from them, so the process ends them itself (#2887).
+#[cfg(unix)]
+static RUNNING_GROUPS: std::sync::Mutex<Vec<u32>> = std::sync::Mutex::new(Vec::new());
+
+#[cfg(unix)]
+fn running_groups() -> std::sync::MutexGuard<'static, Vec<u32>> {
+    RUNNING_GROUPS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Ends every running token-carrying git call with its helpers, for a process that is about to
+/// be ended by a signal. While the returned guard lives, no git call starts or returns, so a
+/// caller that exits with the guard held cannot be overtaken by the failure of a killed git.
+#[cfg(unix)]
+#[must_use = "git calls stay held back only while the guard lives"]
+pub fn end_running_git() -> impl Drop {
+    let groups = running_groups();
+    for &pid in groups.iter() {
+        end_group(pid);
+    }
+    groups
+}
+
+/// Starts git (see [`own_group`]) and records its group under the same lock, so
+/// [`end_running_git`] misses none.
+#[cfg(unix)]
+fn spawn_group<C>(
+    spawn: impl FnOnce() -> std::io::Result<C>,
+    id: impl FnOnce(&C) -> Option<u32>,
+) -> Result<(C, GitProcessGroup), WorkerPrError> {
+    let mut groups = running_groups();
+    let child = spawn().map_err(cannot_run_git)?;
+    let pid = id(&child);
+    groups.extend(pid);
+    Ok((child, GitProcessGroup(pid)))
+}
+
+/// Ends the group when dropped, unless the call [`finished`](Self::finished).
 #[cfg(unix)]
 struct GitProcessGroup(Option<u32>);
+
+#[cfg(unix)]
+impl GitProcessGroup {
+    fn finished(mut self) {
+        if let Some(pid) = self.0.take() {
+            running_groups().retain(|&other| other != pid);
+        }
+    }
+}
 
 #[cfg(unix)]
 impl Drop for GitProcessGroup {
     fn drop(&mut self) {
         if let Some(pid) = self.0 {
+            let mut groups = running_groups();
             end_group(pid);
+            groups.retain(|&other| other != pid);
         }
     }
 }

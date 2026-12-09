@@ -9,7 +9,9 @@
 //! same check reported on the base branch's head or on another open pull request
 //! ([`reported_elsewhere`]), it works and merely did not run for this one commit (a CI trigger
 //! that skipped it, say a title edit in the same second as the push). That is
-//! [`BlockCause::CheckNotRun`]: the dispatcher starts CI for the head again
+//! [`BlockCause::CheckNotRun`]. A head behind its base may lack the workflow that reports the
+//! check, and no start helps there: the dispatcher brings the base in first (a conflict goes the
+//! usual conflict way). On a head that has the base it starts CI for the head again
 //! ([`crate::forge::ForgeAdapter::rerun_checks`]) at most [`RERUNS_PER_HEAD`] times, waits
 //! [`RERUN_WAIT`] after each ([`Reruns`]), and only then shows a card, which says what was tried
 //! and offers to start the check again. Only a check that reported nowhere is
@@ -178,6 +180,10 @@ pub struct Block {
     /// pull request, or a new pipeline).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub rerun_failed: bool,
+    /// The head lacks commits of the base, so likely the workflow that reports the check, and the
+    /// house rules keep Gitoodo from bringing the base in ([`BlockCause::CheckNotRun`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub behind: bool,
     /// Approvals the rule requires and the pull request has ([`BlockCause::Approvals`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub required_approvals: Option<u32>,
@@ -202,6 +208,10 @@ pub struct Block {
     /// The promises a [`BlockCause::Promise`] is about, with why each holds the merge.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub promises: Vec<HeldPromise>,
+    /// The head commit the card is about ([`BlockCause::Promise`]): "Merge anyway" and "Run the
+    /// check" apply to it alone (#3003).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub head: String,
 }
 
 /// A promise that holds a merge ([`BlockCause::Promise`]).
@@ -218,6 +228,7 @@ pub fn promise_block(
     forge: ForgeKind,
     html_url: &str,
     (branch, pull): (&str, u64),
+    head: &str,
     unmet: &[(String, crate::promises::Unmet)],
 ) -> Block {
     Block {
@@ -230,6 +241,7 @@ pub fn promise_block(
         looked_elsewhere: false,
         reruns: 0,
         rerun_failed: false,
+        behind: false,
         required_approvals: None,
         approvals: None,
         fixable: false,
@@ -237,6 +249,7 @@ pub fn promise_block(
         message: None,
         fine: Vec::new(),
         pull_url: pull_url(forge, html_url, pull),
+        head: head.to_owned(),
         promises: unmet
             .iter()
             .map(|(promise, unmet)| HeldPromise {
@@ -297,6 +310,7 @@ pub fn server_block(at: Subject<'_>, message: &str) -> Block {
         looked_elsewhere: false,
         reruns: 0,
         rerun_failed: false,
+        behind: false,
         required_approvals: None,
         approvals: None,
         fixable: false,
@@ -305,6 +319,7 @@ pub fn server_block(at: Subject<'_>, message: &str) -> Block {
         fine: Vec::new(),
         pull_url: pull_url(at.forge, &at.repo.html_url, at.pull),
         promises: Vec::new(),
+        head: String::new(),
     }
 }
 
@@ -508,6 +523,8 @@ pub struct Reruns {
     head: String,
     done: u32,
     at: Option<std::time::Instant>,
+    /// Gitoodo itself brought the base into this head.
+    updated: bool,
 }
 
 /// What [`Reruns::next`] decides.
@@ -543,6 +560,24 @@ impl Reruns {
             return RerunStep::Rerun;
         }
         RerunStep::Escalate
+    }
+
+    /// Gitoodo brought the base into the branch, which now ends at `head`, at `now`: CI gets
+    /// [`RERUN_WAIT`] to report before the first start, and being behind a base that moved on
+    /// since is no reason for another update ([`Self::is_updated`]).
+    pub fn updated(&mut self, head: &str, now: std::time::Instant) {
+        *self = Self {
+            head: head.to_owned(),
+            done: 0,
+            at: Some(now),
+            updated: true,
+        };
+    }
+
+    /// Whether `head` is the one [`Self::updated`] named.
+    #[must_use]
+    pub fn is_updated(&self, head: &str) -> bool {
+        self.updated && self.head == head
     }
 
     /// How often CI was started again for the current head.
@@ -649,6 +684,7 @@ pub async fn diagnose(forges: &[&dyn ForgeAdapter], at: Subject<'_>, message: &s
         looked_elsewhere: facts.elsewhere.is_some(),
         reruns: 0,
         rerun_failed: false,
+        behind: false,
         required_approvals: facts.rules.as_ref().and_then(|r| r.required_approvals),
         approvals: facts.approvals,
         fixable: cause == BlockCause::MergeAllowlist
@@ -657,6 +693,7 @@ pub async fn diagnose(forges: &[&dyn ForgeAdapter], at: Subject<'_>, message: &s
         fine: found_fine,
         pull_url: pull_url(at.forge, &at.repo.html_url, at.pull),
         promises: Vec::new(),
+        head: String::new(),
     }
 }
 
@@ -1258,6 +1295,7 @@ mod tests {
                 looked_elsewhere: false,
                 reruns: 0,
                 rerun_failed: false,
+                behind: false,
                 required_approvals: None,
                 approvals: None,
                 fixable: true,
@@ -1266,6 +1304,7 @@ mod tests {
                 fine: Vec::new(),
                 pull_url: String::new(),
                 promises: Vec::new(),
+                head: String::new(),
             },
             since: 100,
             fixed: false,

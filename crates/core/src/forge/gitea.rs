@@ -647,6 +647,10 @@ fn issue_filter(query: &IssueQuery) -> Vec<(&'static str, String)> {
 
 #[async_trait]
 impl ForgeAdapter for GiteaAdapter {
+    async fn is_forgejo(&self) -> Result<bool, ForgeError> {
+        super::runner_api::detect_forgejo(&self.http).await
+    }
+
     async fn recent_threads(
         &self,
         repo: &Repo,
@@ -1702,6 +1706,26 @@ impl ForgeAdapter for GiteaAdapter {
             .get(&["repos", owner, name, "pulls", &number], &[])
             .await?;
         Ok(d.changed_files())
+    }
+
+    async fn pull_files(
+        &self,
+        repo: &Repo,
+        number: u64,
+    ) -> Result<Option<super::pulls::PullFiles>, ForgeError> {
+        let (owner, name) = split_repo(repo)?;
+        let number = number.to_string();
+        let pull: super::pulls::PullDiffDto = self
+            .get(&["repos", owner, name, "pulls", &number], &[])
+            .await?;
+        let entries = self
+            .pages(&["repos", owner, name, "pulls", &number, "files"], &[])
+            .await?;
+        Ok(Some(super::pulls::PullFiles::read(
+            entries,
+            pull.listed_files(),
+            None,
+        )))
     }
 
     async fn merge_options(&self, repo: &Repo) -> Result<MergeOptions, ForgeError> {

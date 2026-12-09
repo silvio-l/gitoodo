@@ -34,6 +34,7 @@ pub mod guard;
 pub mod items;
 pub mod lean_build;
 pub mod remove;
+pub mod run_end;
 pub mod run_tmp;
 pub mod schedule;
 pub mod scratch;

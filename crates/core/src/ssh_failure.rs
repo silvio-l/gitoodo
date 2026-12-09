@@ -253,12 +253,12 @@ mod tests {
             ),
             (
                 FAIL,
-                "ssh: connect to host 192.0.2.10 port 22: Operation timed out",
+                "ssh: connect to host 192.168.50.12 port 22: Operation timed out",
                 Cause::NoAnswer,
             ),
             (
                 FAIL,
-                "ssh: connect to host 192.0.2.10 port 22: Connection timed out",
+                "ssh: connect to host 192.168.50.12 port 22: Connection timed out",
                 Cause::NoAnswer,
             ),
             (

@@ -3,6 +3,8 @@
 // Its tooltip names each machine with its workers and places, and why nothing starts while places
 // are free; a click opens the sessions.
 
+import { sleepingHosts, type SleepWait } from "../../core/hostSleep";
+import { sleepWaitLines } from "../status/hostWaitText";
 import type { DispatcherStatusReply, MachinePlaces } from "../../core/types";
 import { formatCount, t, tp } from "../../i18n";
 
@@ -22,6 +24,7 @@ export type WorkerCount =
       readonly reason: "halted" | "no_autopilot";
       readonly running: number;
       readonly machines: readonly MachinePlaces[];
+      readonly asleep: readonly SleepWait[];
     }
   | {
       readonly kind: "counting";
@@ -29,6 +32,7 @@ export type WorkerCount =
       readonly places: number;
       readonly free: number;
       readonly machines: readonly MachinePlaces[];
+      readonly asleep: readonly SleepWait[];
       /** The total limit, when it is below what the machines offer together. */
       readonly capped: number | null;
       /** Ready issues no machine can take under their labels. */
@@ -56,13 +60,16 @@ export function workerCount(
   if (reply.state === "offline") return { kind: "offline" };
   const status = reply.status;
   if (status === null) return { kind: "hidden" };
-  const machines = status.places ?? [];
-  const known = machines.length > 0;
+  const asleep = sleepingHosts(status.host_sleep);
+  const machines = (status.places ?? []).filter(
+    (machine) => !asleep.some(({ host }) => host === machine.name),
+  );
+  const known = (status.places?.length ?? 0) > 0;
   // Offline machines are unreachable and carry stale counts not shown on the Sessions page.
   const online = machines.filter((m) => m.online);
   const running = known ? sum(online.map((m) => m.running)) : status.workers;
   const stopped = halted ? "halted" : status.stopped;
-  if (stopped !== undefined) return { kind: "stopped", reason: stopped, running, machines };
+  if (stopped !== undefined) return { kind: "stopped", reason: stopped, running, machines, asleep };
   const max = Math.max(status.max_workers, 0);
   const open = online.filter(takesWork);
   const offered = known ? sum(open.map((m) => m.places)) : max;
@@ -77,6 +84,7 @@ export function workerCount(
     places,
     free,
     machines,
+    asleep,
     capped: known && offered > max ? max : null,
     hostWaits: status.host_waits ?? 0,
   };
@@ -117,6 +125,7 @@ export function workerCountTexts(
       const lines = [
         rest === null ? lead : `${lead} · ${rest}`,
         ...machineLine(count.machines),
+        ...sleepWaitLines(count.asleep),
         count.reason === "halted" ? t("halt.bannerText") : t("workerBar.pausedHint"),
         t("workerBar.open"),
       ];
@@ -136,6 +145,7 @@ export function workerCountTexts(
       const lines = [
         rest === null ? lead : `${lead} · ${rest}`,
         ...machineLine(count.machines),
+        ...sleepWaitLines(count.asleep),
         ...(count.capped === null
           ? []
           : [t("workerBar.capped", { max: formatCount(count.capped) })]),

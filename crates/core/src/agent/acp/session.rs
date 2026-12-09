@@ -2,7 +2,7 @@
 //! requests. One reader task owns the agent's stdout; `send` only writes a request and returns,
 //! the turn's events arrive through the callback like for the stream-json transport.
 
-use super::map::{normalize_tool_name, retry_after_ms, turn_done, turn_failure, update_events};
+use super::map::{retry_after_ms, turn_done, turn_failure, update_events};
 use crate::agent::session::{AgentChannel, AgentConfig, McpServer, PromptImage};
 use crate::orchestrator_chat::ChatEvent;
 use async_trait::async_trait;
@@ -244,7 +244,7 @@ struct Task {
     opened: Option<String>,
     /// A worker (#1821): every permission is granted.
     grant_tools: bool,
-    /// Normalized tool names by `toolCallId`, for permission requests that carry only the id.
+    /// Normalized tool names by `toolCallId`, recorded from session updates.
     tool_names: HashMap<String, String>,
     /// Text streamed in the running turn (becomes the turn's result).
     streamed: String,
@@ -401,30 +401,19 @@ impl Task {
             .unwrap_or_else(|| name.to_owned())
     }
 
-    /// Whether a permission request is for a tool of one of the configured MCP servers.
+    /// Whether the call ID in a permission request matches a previously announced MCP tool.
     fn is_mcp_tool(&self, message: &Value) -> bool {
-        let call = message.get("params").and_then(|p| p.get("toolCall"));
-        let by_id = call
-            .and_then(|c| c.get("toolCallId"))
+        let Some(name) = message
+            .pointer("/params/toolCall/toolCallId")
             .and_then(Value::as_str)
-            .and_then(|id| self.tool_names.get(id).cloned());
-        let by_title = || {
-            let named = call
-                .and_then(|c| c.get("name"))
-                .and_then(Value::as_str)
-                .map(str::to_owned);
-            named.or_else(|| {
-                call.and_then(|c| c.get("title"))
-                    .and_then(Value::as_str)
-                    .map(normalize_tool_name)
-            })
-        };
-        let Some(name) = by_id.or_else(by_title).map(|n| self.server_tool(&n)) else {
+            .filter(|id| !id.is_empty())
+            .and_then(|id| self.tool_names.get(id))
+        else {
             return false;
         };
         self.mcp_servers
             .iter()
-            .any(|server| is_tool_of(&name, &server.name))
+            .any(|server| is_tool_of(name, &server.name))
     }
 
     async fn response(&mut self, id: &Value, message: &Value) -> Flow {

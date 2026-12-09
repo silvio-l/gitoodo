@@ -99,9 +99,16 @@ pub trait System: Send + Sync {
     /// Every path the user's processes hold open, their working folders included (G4); `None`:
     /// not known.
     fn open_paths(&self) -> Option<Vec<PathBuf>>;
-    /// The working folder of every process of the user, with its program name (G4 for build
-    /// tools, #1447); `None`: not known.
+    /// The readable working folders of the user's processes, with program names (G4 for build
+    /// tools, #1447). Use `working_dirs_for` for the Windows guard that needs a complete answer
+    /// for specific programs. `None`: no snapshot is available.
     fn working_dirs(&self) -> Option<Vec<(String, PathBuf)>>;
+    /// A fresh working folder snapshot for the named programs. Backends may include other
+    /// programs. Where the backend can identify a named program with an unreadable working
+    /// folder, the answer is unknown.
+    fn working_dirs_for(&self, _names: &[&str]) -> Option<Vec<(String, PathBuf)>> {
+        self.working_dirs()
+    }
     /// Free bytes of the volume holding `path` (a pass for a low disk stops once enough is
     /// free); `None`: not known.
     fn free_bytes(&self, path: &Path) -> Option<u64>;
@@ -147,6 +154,11 @@ impl System for Host {
 
     fn working_dirs(&self) -> Option<Vec<(String, PathBuf)>> {
         working_dirs()
+    }
+
+    #[cfg(windows)]
+    fn working_dirs_for(&self, names: &[&str]) -> Option<Vec<(String, PathBuf)>> {
+        windows_working_dirs(Some(names))
     }
 
     fn free_bytes(&self, path: &Path) -> Option<u64> {
@@ -238,9 +250,58 @@ fn working_dirs() -> Option<Vec<(String, PathBuf)>> {
     Some(out)
 }
 
-/// Windows has no listing of working folders without privileges: the rename probe answers for
-/// the folder itself, and a build holds its files open.
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+#[cfg(windows)]
+fn working_dirs() -> Option<Vec<(String, PathBuf)>> {
+    windows_working_dirs(None)
+}
+
+/// Windows: query owner SIDs separately from working folders, which may be inaccessible.
+#[cfg(windows)]
+fn windows_working_dirs(names: Option<&[&str]>) -> Option<Vec<(String, PathBuf)>> {
+    use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, UpdateKind};
+    let mut system = sysinfo::System::new();
+    let kind = ProcessRefreshKind::nothing()
+        .with_user(UpdateKind::Always)
+        .with_cwd(UpdateKind::Always)
+        .without_tasks();
+    if system.refresh_processes_specifics(ProcessesToUpdate::All, true, kind) == 0 {
+        return None;
+    }
+    let own_user = system
+        .process(Pid::from_u32(std::process::id()))?
+        .user_id()?;
+    windows_working_dirs_snapshot(
+        system.processes().values().map(|p| {
+            let same_user = p.user_id().map(|user| user == own_user);
+            (p.name().to_string_lossy(), p.cwd(), same_user)
+        }),
+        names,
+    )
+}
+
+#[cfg(windows)]
+fn windows_working_dirs_snapshot<'a>(
+    processes: impl Iterator<Item = (std::borrow::Cow<'a, str>, Option<&'a Path>, Option<bool>)>,
+    names: Option<&[&str]>,
+) -> Option<Vec<(String, PathBuf)>> {
+    // Unknown owners may still be this account's processes, including elevated runtimes.
+    let processes = processes.filter(|(_, _, same_user)| *same_user != Some(false));
+    if let Some(names) = names {
+        return processes
+            .filter(|(name, _, _)| names.iter().any(|n| exe_name(name).eq_ignore_ascii_case(n)))
+            .map(|(name, cwd, _)| {
+                let cwd = cwd.filter(|path| path.is_absolute())?;
+                Some((name.into_owned(), cwd.to_path_buf()))
+            })
+            .collect();
+    }
+    let out: Vec<_> = processes
+        .filter_map(|(name, cwd, _)| Some((name.into_owned(), cwd?.to_path_buf())))
+        .collect();
+    (!out.is_empty()).then_some(out)
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 fn working_dirs() -> Option<Vec<(String, PathBuf)>> {
     None
 }
@@ -591,11 +652,12 @@ impl Owner {
     }
 }
 
-fn exe_name(word: &str) -> &str {
+pub(crate) fn exe_name(word: &str) -> &str {
     let name = word.rsplit(['/', '\\']).next().unwrap_or(word);
-    name.strip_suffix(".exe")
-        .or_else(|| name.strip_suffix(".EXE"))
-        .unwrap_or(name)
+    match name.rsplit_once('.') {
+        Some((stem, ext)) if ext.eq_ignore_ascii_case("exe") => stem,
+        _ => name,
+    }
 }
 
 /// The executable name of a command whose program path holds spaces: the part after the last
@@ -721,6 +783,45 @@ pub fn open_inside<'a>(open: &'a [PathBuf], dir: &Path) -> Option<&'a PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn an_unreadable_runtime_cwd_makes_the_runtime_snapshot_unknown() {
+        let cwd = Path::new(r"C:\work");
+        let snapshot = |unreadable| {
+            windows_working_dirs_snapshot(
+                [
+                    ("app.exe".into(), Some(cwd), Some(true)),
+                    (unreadable, None, Some(true)),
+                ]
+                .into_iter(),
+                Some(&["node"]),
+            )
+        };
+        assert_eq!(snapshot("editor.exe".into()), Some(Vec::new()));
+        assert_eq!(snapshot("NODE.EXE".into()), None);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_runtime_owned_by_another_user_does_not_make_cwds_unknown() {
+        let cwd = Path::new(r"C:\work");
+        let snapshot = |same_user| {
+            windows_working_dirs_snapshot(
+                [
+                    ("bun.exe".into(), Some(cwd), Some(true)),
+                    ("node.exe".into(), None, same_user),
+                ]
+                .into_iter(),
+                Some(&["bun", "node"]),
+            )
+        };
+        assert_eq!(
+            snapshot(Some(false)),
+            Some(vec![("bun.exe".to_owned(), cwd.to_path_buf())])
+        );
+        assert_eq!(snapshot(None), None);
+    }
 
     /// `ps` gives the age as `[[dd-]hh:]mm:ss` (#1931).
     #[test]

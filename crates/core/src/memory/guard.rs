@@ -252,7 +252,10 @@ mod tests {
             ("my token ghp_abcdefghijklmnop1234", SecretKind::TokenPrefix),
             ("glpat-abcdefgh12345678", SecretKind::TokenPrefix),
             (
-                "-----REDACTED PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----",
+                concat!(
+                    "--",
+                    "---BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----"
+                ),
                 SecretKind::PrivateKey,
             ),
             // Split so the repository's own secret scan does not take the fixture for a key.

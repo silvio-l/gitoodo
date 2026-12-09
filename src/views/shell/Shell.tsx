@@ -71,6 +71,7 @@ import { lasts } from "../status/persistence";
 import { useHealth } from "../status/useHealth";
 import { usePhoneStatus } from "../status/usePhoneStatus";
 import { useAttentionNotice } from "../status/useAttentionNotice";
+import { useFullDiskHintWatch } from "../questions/useFullDiskHint";
 import {
   dismissHint,
   loadDismissedHints,
@@ -647,6 +648,7 @@ export function Shell({
   const { openSettings, openAbout } = router;
   const status = useHealth();
   useAttentionNotice(status.health, status.loaded);
+  useFullDiskHintWatch();
   const [statusOpen, setStatusOpen] = useState(false);
   const failing = countedFailing(status.health);
   // One source for every "needs you" (#919, docs/counters.md): the repos' marks in the sidebar
@@ -802,7 +804,7 @@ export function Shell({
     [status.workers, status.health, refreshStatus],
   );
   // A click on a notification opens what it is about (#939).
-  const { openDetail, openRepo, openHosts, openStorage } = router;
+  const { openDetail, openRepo, openHosts, openStorage, openSettingsAt } = router;
   useNotificationTargets({
     showTab,
     openDetail,
@@ -810,6 +812,9 @@ export function Shell({
     openHosts,
     openStatus: statusAccess.open,
     openStorage,
+    openPermissions: () => {
+      openSettingsAt("permissions");
+    },
   });
   // The settings sections scroll on their own next to their page (#493); the panel then does not.
   const panes = sideBySide && base.view === "settings";

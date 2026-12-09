@@ -61,6 +61,28 @@ impl Dispatcher {
         }
     }
 
+    /// Counts the end of `meta`'s run into the series of instant exits of its agent on its
+    /// machine (#3013), or ends that series when it was none.
+    pub(super) fn note_early_exit(&self, meta: &Meta) {
+        let host = self
+            .remote_map()
+            .get(&meta.key)
+            .map_or_else(|| LOCAL.to_owned(), |r| r.host.clone());
+        let line = self.hub.early_lines.take(&meta.key, &meta.run_id);
+        let name = self.machine_name(&host);
+        let mut faults = self
+            .hub
+            .faults
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        match line {
+            Some(line) => {
+                faults.early_exit((&host, &name), meta.agent, &meta.repo, &line, now_secs())
+            }
+            None => faults.early_over(&host, meta.agent),
+        }
+    }
+
     /// Whether `host` takes no new start now: it is paused after a failed start and its back-off
     /// is not over (#982).
     pub(super) fn machine_blocked(&self, host: &str) -> bool {

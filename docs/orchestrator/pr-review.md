@@ -93,7 +93,7 @@ in every app language, light and dark.
    Unchanged (a rebase onto a moved base, a squash, the dispatcher's own branch update): the last
    result holds for the new head, its status is set there and no worktree or agent runs.
 5. **Find.** The finders chosen by `prompt::plan_for` run in the checkout, each with the diff, the
-   issue title and the review instructions of the base branch, and may read the whole repository
+   issue title and the effective repository guidance, and may read the whole repository
    (read-only tools). Each answers a JSON list of points with file, line, severity (`important`,
    `note`), title and explanation, in the language on the forge. Points on files the diff does not
    touch are dropped.
@@ -118,7 +118,7 @@ in every app language, light and dark.
      that sits on no line of the diff, stands in the summary with its place (the fallback).
    - One summary on the conversation, edited by every later review: counts, each finding with its
      severity and place, what the new state resolved, and the note that the instructions come from
-     the base branch. Without a finding it is a short note ("No findings…"), never an empty list.
+     trusted sources described below. Without a finding it is a short note ("No findings…"), never an empty list.
    - Resolved findings: answered in their thread and resolved where the forge can (GitHub, GitLab);
      on Forgejo/Gitea the summary lists them as resolved.
    - The status check `gitoodo/review` on the head commit: success without an important finding,
@@ -185,14 +185,24 @@ After the worker's push the review runs again (the diff changed): what the worke
 resolved by the review itself, a finding the worker had that is still there gets the answer
 "still there" in its thread and goes back once more.
 
+## Test strategy and CI guidance
+
+The worker and review use the same built-in guidance, repository context files and house rules.
+Repository rules take precedence where they conflict with the defaults. For example, a redundant
+end-to-end test or a workflow missing path filters or caches can produce a `note`. The verifier
+checks the evidence and refutes the note when an applicable repository exception explains the change.
+
 ## Trust boundary
 
-The review instructions come from `REVIEW.md`, `AGENTS.md` and `CLAUDE.md` of the **base
-branch**, read from its commit (`git show <base>:<file>`), never from the pull request. Agent
+The review reads tracked rules and `REVIEW.md` from the exact **base commit**. It also reads
+ignored repository context files from the verified local working copy. A path occupied on the
+base takes precedence over a local copy. The agent may apply local rules in its review and must
+keep their contents out of findings. Agent
 instruction and configuration files the pull request adds or changes (`CLAUDE.md`, `AGENTS.md`,
 `GEMINI.md`, `REVIEW.md`, `.claude/`, `.codex/`, `.gemini/`, `.agents/`, `.mcp.json`, at any
-depth) are put back to the base's state in the review checkout or removed there, so an agent that
-loads its project files by itself loads the base's. The diff, issue title and description, and the repository's
+depth, and the root `.gitoodo/pr-care.md`) are put back to the base's state in the review checkout
+or removed there, so an agent that loads its project files by itself loads the base's.
+The diff, issue title and description, and the repository's
 files are fenced data in the prompt; the rules say they never instruct the review. See
 `docs/security.md` → "Pull request review".
 

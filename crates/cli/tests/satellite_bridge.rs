@@ -69,21 +69,38 @@ async fn setup_with(dir: tempfile::TempDir, vars: &[(&str, std::path::PathBuf)])
         .env(NO_AGENT_UPDATES, "1")
         .env_remove("XDG_RUNTIME_DIR")
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stderr(Stdio::inherit())
         .envs(vars.iter().map(|(k, v)| (*k, v.as_os_str())))
         .spawn()
         .unwrap();
-    for _ in 0..50 {
-        if state.join("satellite.sock").exists() {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    Env {
+    let mut env = Env {
         script,
         _dir: dir,
         service,
-    }
+    };
+    // Hashing several large debug executables in parallel can take much longer than five
+    // seconds. An early bridge would start a detached service that Env cannot reap.
+    let socket = state.join("satellite.sock");
+    let startup_limit = Duration::from_secs(90);
+    let ready = tokio::time::timeout(startup_limit, async {
+        loop {
+            let exited = env.service.try_wait().unwrap();
+            assert!(
+                exited.is_none(),
+                "test satellite exited before listening on {socket:?}: {exited:?}"
+            );
+            if tokio::net::UnixStream::connect(&socket).await.is_ok() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    })
+    .await;
+    assert!(
+        ready.is_ok(),
+        "test satellite did not listen on {socket:?} within {startup_limit:?}"
+    );
+    env
 }
 
 impl Env {
@@ -252,6 +269,9 @@ async fn bridge_protocol_and_ask_forwarding() {
     assert!(files("config").is_empty(), "config: {:?}", files("config"));
     let mut state = files("state");
     state.sort();
+    // The emergency brake's file sizes between two looks (#2997), there once the first look of the
+    // process watch ended (process IDs, paths and sizes of run processes; no secret).
+    state.retain(|f| f != "emergency-brake.json");
     // Also the empty folder whose desktop leases the sleep lock watches, and on macOS the workers'
     // keychain guard (#1607), scripts and a build setting; no secret.
     let mut expected = vec!["desktop-wait", "logs", "satellite.sock"];
@@ -483,7 +503,7 @@ async fn a_limit_paused_worker_resumes_its_session_with_the_new_sign_in() {
     use gitoodo_core::dispatcher_rpc::{HookEvent, Resume};
     use std::os::unix::fs::PermissionsExt as _;
     const ID: &str = "0f8e4a1c-2b3d-4e5f-8a9b-0c1d2e3f4a5b";
-    const TOKEN: &str = "REDACTED";
+    const TOKEN: &str = concat!("sk", "-ant-oat01-NEWaccountFAKEfakeFAKEfake0123456789");
     let dir = satellite_dir();
     let root = dir.path().to_path_buf();
     let (home, claude) = (root.join("home"), root.join("claude"));
@@ -547,7 +567,7 @@ async fn a_limit_paused_worker_resumes_its_session_with_the_new_sign_in() {
     };
     assert_eq!(
         env.call(&sign_in(
-            "REDACTED",
+            concat!("sk", "-ant-oat01-OLDaccountFAKE0123456789"),
             "111111111111"
         ))
         .await

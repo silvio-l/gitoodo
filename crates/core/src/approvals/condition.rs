@@ -363,8 +363,8 @@ mod tests {
     fn facts(review: Option<bool>) -> Facts {
         Facts {
             files: vec![
-                FileChange::new("internal-notes", 120, 4),
-                FileChange::new("internal-notes", 3, 1),
+                FileChange::new("manual/a.md", 120, 4),
+                FileChange::new("manual/b.md", 3, 1),
             ],
             authors: vec!["alice".into()],
             branch: "main".into(),
@@ -407,7 +407,7 @@ mod tests {
         assert_eq!(eval("author not in [@bob]", None), Some(true));
         assert_eq!(eval("branch = main", None), Some(true));
         assert_eq!(eval("branch != release/*", None), Some(true));
-        assert_eq!(eval("path = internal-notes", None), Some(true));
+        assert_eq!(eval("path = manual/b.md", None), Some(true));
         assert_eq!(eval("path != *.md", None), Some(false));
     }
 

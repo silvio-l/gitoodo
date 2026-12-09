@@ -256,6 +256,19 @@
   color: var(--color-text-muted);
 }
 
+.settings-permission-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
+
+.settings-permission-row > :last-child {
+  color: var(--color-text-muted);
+}
+
 /* Log entry: label and hint, then its two actions; not a row that opens a page. */
 .settings-log {
   display: flex;

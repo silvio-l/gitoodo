@@ -973,7 +973,10 @@ mod tests {
 
     #[test]
     fn secrets_never_show_in_debug_and_are_redacted_in_logs() {
-        let token = "REDACTED";
+        let token = concat!(
+            "sk",
+            "-ant-oat01-abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG"
+        );
         let grant = Grant::new(AgentKind::ClaudeCode, Secret::new(token), None);
         let debug = format!("{grant:?}");
         assert!(!debug.contains("abcdefghij"), "{debug}");

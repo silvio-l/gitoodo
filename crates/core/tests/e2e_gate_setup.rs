@@ -53,6 +53,7 @@ async fn commit_on_new_branch(url: &str, token: &str, repo: &Repo, from: &str, b
 }
 
 async fn check(url: &str, token: &str, forge: &GiteaAdapter, repo: &Repo) {
+    seed_project(forge, repo).await;
     let profile = SetupProfile::recommended("dev", None, Vec::new());
     let target = Target {
         full_name: repo.full_name.clone(),
@@ -148,6 +149,17 @@ async fn check(url: &str, token: &str, forge: &GiteaAdapter, repo: &Repo) {
 
 /// The base branch locked before the setup: the workflow arrives as a pull request.
 async fn check_locked(forge: &GiteaAdapter, repo: &Repo) {
+    seed_project(forge, repo).await;
+    forge
+        .put_repo_file(
+            repo,
+            "AGENTS.md",
+            "dev",
+            "# Project instructions\n",
+            "Add context",
+        )
+        .await
+        .unwrap();
     let profile = SetupProfile::recommended("dev", None, Vec::new());
     let target = Target {
         full_name: repo.full_name.clone(),
@@ -218,6 +230,19 @@ async fn check_locked(forge: &GiteaAdapter, repo: &Repo) {
             .iter()
             .any(|s| s.kind == StepKind::RequireGateCheck)
     );
+}
+
+async fn seed_project(forge: &GiteaAdapter, repo: &Repo) {
+    forge
+        .put_repo_file(
+            repo,
+            "package.json",
+            "dev",
+            r#"{"name":"gate-fixture","version":"1.0.0","scripts":{"test:unit":"node --test"}}"#,
+            "Add Node.js project",
+        )
+        .await
+        .unwrap();
 }
 
 async fn delete_repo(url: &str, token: &str, repo: &Repo) {

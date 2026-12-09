@@ -534,3 +534,19 @@ export function AgentStatusList({
     </div>
   );
 }
+
+export function WakeHostButton({
+  busy,
+  onWake,
+  testId,
+}: {
+  readonly busy: boolean;
+  readonly onWake: () => void;
+  readonly testId: string;
+}) {
+  return (
+    <Button variant="secondary" busy={busy} onClick={onWake} data-testid={`${testId}-wake`}>
+      {t("hosts.wakeNow")}
+    </Button>
+  );
+}

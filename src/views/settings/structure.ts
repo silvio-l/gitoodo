@@ -4,6 +4,7 @@
 // repository have their own page with its sections (#926); the app settings hold only what is
 // the same for every repository and the defaults.
 
+import type { BuildInfo } from "../../core/api";
 import type { AppMode } from "../../core/types";
 import type { MessageKey } from "../../i18n";
 
@@ -12,6 +13,7 @@ export const DETAIL_PAGES = [
   "repos",
   "views",
   "notifications",
+  "permissions",
   "skill",
   "chat",
   "mobile",
@@ -89,6 +91,7 @@ export const LAYOUT: Readonly<Record<SettingsGroup, GroupLayout>> = {
       "docked",
       "autostart",
       "quitServices",
+      "permissions",
       "usage",
       "backup",
       "storage",
@@ -113,7 +116,12 @@ const ORCHESTRATOR_ONLY: Readonly<Partial<Record<SettingsEntry, "hide" | "note">
 };
 
 /** Whether `entry` is shown in `mode`; files from before the setting mean direct mode. */
-export function entryShown(entry: SettingsEntry, mode: AppMode | undefined): boolean {
+export function entryShown(
+  entry: SettingsEntry,
+  mode: AppMode | undefined,
+  os?: BuildInfo["os"],
+): boolean {
+  if (entry === "permissions") return os === "macos";
   return mode === "orchestrator" || ORCHESTRATOR_ONLY[entry] !== "hide";
 }
 
@@ -163,6 +171,7 @@ export const ENTRY_LABELS: Readonly<Record<SettingsEntry, MessageKey>> = {
   wakeDevices: "wakeDevices.row",
   leitstand: "settings.leitstand",
   notifications: "settings.notifications",
+  permissions: "permissions.title",
   rating: "settings.rating",
   weeklyReview: "review.setting",
   usage: "usage.row",
@@ -304,6 +313,12 @@ export function parseEntryLink(
  * shown language and in English.
  */
 export const SEARCH_TERMS: Readonly<Partial<Record<SettingsEntry, readonly MessageKey[]>>> = {
+  permissions: [
+    "permissions.localNetwork",
+    "permissions.notifications",
+    "permissions.openSettings",
+    "permissions.synPermissions",
+  ],
   accounts: ["settings.accountRenew", "settingsNav.synAccounts"],
   worker: ["workerAccount.sectionTitle", "workerAccount.sectionHint", "settingsNav.synWorker"],
   repos: [
@@ -586,8 +601,18 @@ export function searchTerms(
   entry: SettingsEntry,
   translate: (key: MessageKey) => string,
   english: (key: MessageKey) => string,
+  store = false,
 ): string {
-  const keys = SEARCH_TERMS[entry] ?? [];
+  const common = SEARCH_TERMS[entry] ?? [];
+  const keys: readonly MessageKey[] =
+    entry === "permissions" && !store
+      ? [
+          ...common,
+          "permissions.fullDiskAccess",
+          "skills.permAccessibility",
+          "permissions.synFullDiskAccess",
+        ]
+      : common;
   // Placeholders of a label ("Model for {step}") are no words anyone searches for.
   const words = [...keys.map(translate), ...keys.map(english)].flatMap((text) =>
     text

@@ -12,7 +12,7 @@ use super::{Dispatcher, home, now_secs};
 use gitoodo_core::autoclean::decide::Pulls;
 use gitoodo_core::autoclean::schedule::CHECK_EVERY_SECS;
 use gitoodo_core::autoclean::status::{self, State};
-use gitoodo_core::autoclean::{Cancel, Mode, Reason, run_tmp, service};
+use gitoodo_core::autoclean::{Cancel, Mode, Reason, service};
 use gitoodo_core::orchestration::config::Config;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
@@ -136,18 +136,6 @@ async fn read_pulls(config: &Config, config_dir: &Path) -> Pulls {
         }
     }
     pulls
-}
-
-/// The temp variables of a local worker of `key`; empty when its folder cannot be made (the
-/// worker then uses the system's temp folder, as before).
-pub(super) fn run_temp_env(key: &str) -> Vec<(String, String)> {
-    match run_tmp::create(key) {
-        Ok(dir) => run_tmp::env(&dir),
-        Err(e) => {
-            tracing::warn!(event = "autoclean.run_temp_failed", item = "A4", error = %e, "worker uses the system temp folder");
-            Vec::new()
-        }
-    }
 }
 
 /// The second half of the disk guard's pass for a low disk: tier B with its low-disk rules, in

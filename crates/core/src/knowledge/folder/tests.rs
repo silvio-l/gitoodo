@@ -28,7 +28,10 @@ fn notes() -> tempfile::TempDir {
     fs::write(root.join("run.sh"), "echo hi\n").unwrap();
     fs::write(
         root.join("leaked.md"),
-        "# Leak\n-----REDACTED PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----\n",
+        concat!(
+            "# Leak\n--",
+            "---BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----\n"
+        ),
     )
     .unwrap();
     dir

@@ -25,9 +25,6 @@ use crate::repo_setup::GATE_CHECK;
 /// Repository-relative path of the generated GitLab CI configuration file.
 pub const GITLAB_CI_PATH: &str = ".gitlab-ci.yml";
 
-/// Default target branch when none is specified.
-pub const DEFAULT_TARGET_BRANCH: &str = "main";
-
 /// Default parent gate bridge job name on the head pipeline.
 pub const DEFAULT_GATE_JOB: &str = GATE_CHECK;
 
@@ -130,7 +127,7 @@ impl GitLabStack {
 /// Parameters for rendering a GitLab CI template.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GitLabCiConfig {
-    /// Target branch for post-merge full runs (falls back to `"main"` when blank).
+    /// Target branch for post-merge full runs (uses the forge default when blank).
     pub target_branch: String,
     /// Name of the parent gate bridge job on the head pipeline (falls back to `"gate"` when blank
     /// or reserved).
@@ -142,7 +139,7 @@ pub struct GitLabCiConfig {
 impl Default for GitLabCiConfig {
     fn default() -> Self {
         Self {
-            target_branch: DEFAULT_TARGET_BRANCH.to_owned(),
+            target_branch: String::new(),
             gate_job: DEFAULT_GATE_JOB.to_owned(),
             runner_tags: Vec::new(),
         }
@@ -150,7 +147,7 @@ impl Default for GitLabCiConfig {
 }
 
 impl GitLabCiConfig {
-    /// Default configuration (`main`, `gate`, untagged shared runners).
+    /// Default configuration (forge default branch, `gate`, untagged shared runners).
     #[must_use]
     pub fn new() -> Self {
         Self::default()
@@ -188,15 +185,10 @@ impl GitLabCiConfig {
         self
     }
 
-    /// Cleaned target branch, falling back to [`DEFAULT_TARGET_BRANCH`] when empty.
+    /// Cleaned target branch. An empty value selects the forge default in the generated CI.
     #[must_use]
     pub fn effective_target_branch(&self) -> String {
-        let cleaned = clean_scalar(&self.target_branch);
-        if cleaned.is_empty() {
-            DEFAULT_TARGET_BRANCH.to_owned()
-        } else {
-            cleaned
-        }
+        clean_scalar(&self.target_branch)
     }
 
     /// Cleaned gate job name, falling back to [`DEFAULT_GATE_JOB`] when empty, hidden (leading
@@ -328,6 +320,11 @@ pub fn detect_stack_in_dir(dir: &Path) -> Option<GitLabStack> {
 #[must_use]
 pub fn render_gitlab_ci(stack: GitLabStack, config: &GitLabCiConfig) -> String {
     let branch = config.effective_target_branch();
+    let target_variable = if branch.is_empty() {
+        "$CI_DEFAULT_BRANCH"
+    } else {
+        &branch
+    };
     let gate_job = config.effective_gate_job();
     let tags = config.effective_runner_tags();
 
@@ -338,7 +335,10 @@ pub fn render_gitlab_ci(stack: GitLabStack, config: &GitLabCiConfig) -> String {
 
     with_docs
         .replace("{{push_target_rule_if}}", &render_push_target_if(&branch))
-        .replace("{{target_branch_yaml}}", &yaml_double_quote(&branch))
+        .replace(
+            "{{target_branch_yaml}}",
+            &yaml_double_quote(target_variable),
+        )
         .replace("{{gate_job_key}}", &yaml_double_quote(&gate_job))
         .replace("{{runner_tags_block}}", &render_runner_tags_block(&tags))
 }
@@ -390,6 +390,10 @@ fn yaml_double_quote(value: &str) -> String {
 }
 
 fn render_push_target_if(branch: &str) -> String {
+    if branch.is_empty() {
+        return r#"'$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'"#
+            .to_owned();
+    }
     let mut branch_lit = String::with_capacity(branch.len() + 2);
     branch_lit.push('"');
     for ch in branch.chars() {

@@ -1319,12 +1319,15 @@ pub async fn run(run: PiRun) -> ExitCode {
 
 fn run_blocking(run: &PiRun) -> ExitCode {
     let (flags, initial_prompt) = rpc_args(&run.args);
-    let mut command = Command::new(&run.program);
+    let shim = gitoodo_core::agent::win_shim::direct(std::path::Path::new(&run.program));
+    let mut command = Command::new(&shim.program);
     command
+        .args(&shim.args)
         .args(&flags)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit());
+    shim.set_path(&mut command);
     #[cfg(windows)]
     let (mut child, _job) = {
         let job = match gitoodo_pipe_security::ChildJob::kill_on_close() {

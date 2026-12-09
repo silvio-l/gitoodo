@@ -5,6 +5,7 @@ use crate::accounts::{Accounts, map_forge};
 use crate::answer::adapter_of;
 use crate::commands::AppState;
 use crate::error::CmdError;
+use crate::labels::orchestration;
 use crate::orchestrator::error;
 use crate::sync::SyncHub;
 use gitoodo_core::orchestration::findings::{self, ApplyError, Kind};
@@ -35,13 +36,23 @@ pub async fn apply_finding(
         .into_iter()
         .find(|r| r.full_name == repo)
         .ok_or(CmdError::NotFound)?;
-    let changed = findings::apply(adapter.as_ref(), &found, kind, &fingerprint, &option)
-        .await
-        .map_err(|e| match e {
-            ApplyError::Stale => error("stale", e.to_string()),
-            ApplyError::UnknownOption => error("unknown_option", e.to_string()),
-            ApplyError::Forge(inner) => map_forge(inner),
-        })?;
+    let prefix = orchestration(&state)?
+        .version_config(&account, &repo)
+        .tag_prefix;
+    let changed = findings::apply(
+        adapter.as_ref(),
+        &found,
+        kind,
+        &fingerprint,
+        &option,
+        &prefix,
+    )
+    .await
+    .map_err(|e| match e {
+        ApplyError::Stale => error("stale", e.to_string()),
+        ApplyError::UnknownOption => error("unknown_option", e.to_string()),
+        ApplyError::Forge(inner) => map_forge(inner),
+    })?;
     hub.changed(&account).await;
     Ok(changed)
 }

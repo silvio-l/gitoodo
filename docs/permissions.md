@@ -137,6 +137,39 @@ when Gitoodo's window is the active one, so the prompt is shown as a dialog. A l
 Open: without a notification-center delegate a banner is still held back while Gitoodo's own window
 is in front (needs `unsafe`, which the crate forbids).
 
+## Full Disk Access on macOS (#2788)
+
+Direct build only; the sandboxed App Store build cannot use it. Gitoodo never needs it to run.
+
+- Detection: the app, the classifier and the dispatcher each try to open the privacy database
+  (`~/Library/Application Support/com.apple.TCC/TCC.db`). macOS refuses without it and shows no
+  prompt (`gitoodo_core::full_disk_access`). The classifier reports its state in the ping reply, the
+  dispatcher in its status; the app command `full_disk_access_status` returns all three.
+- Need: only when the clone folder, the worktree folder, a checkouts folder or a repository's working
+  copy lies on a volume below `/Volumes`, in Desktop, Documents, Downloads, iCloud Drive or a cloud
+  storage folder, or when a folder prompt of the checkout search was
+  declined (kept in `folder-access-refused.json` until that folder is readable).
+- Settings page: Settings › Permissions shows the state of all three and opens System Settings ›
+  Privacy & Security › Full Disk Access (`open_system_settings` with `full_disk_access`).
+
+The hint (#2790, `src/views/questions/fullDiskHint.ts`) appears only while the need rule holds and
+the app or a service reports the access as missing (not while a state is unknown or a service does
+not answer), never off macOS or in the App Store build:
+
+- a card in "Asked of me" with one action, "View permissions", and "Don't ask again". It is not
+  counted as something that needs you, and goes by itself once the access is given or the need ends.
+- one system notification ever, sent once notifications are allowed; a click opens the permissions
+  page.
+- "Don't ask again" removes both for good. The settings page stays.
+
+The window checks at start, on focus and every ten minutes.
+
+When access is refused or not given: Gitoodo keeps running and asks for nothing more. macOS asks
+for each guarded folder by itself ([Folder access](#folder-access-and-background-items-on-macos-1250));
+a declined folder stays unreadable for that process, so checkouts there are not found and work in
+repositories there fails. The way out is Full Disk Access, or System Settings › Privacy & Security ›
+Files and Folders, or a folder macOS does not guard.
+
 ## Folder access and background items on macOS (#1250)
 
 macOS guards some folders of the home folder with a privacy prompt ("Gitoodo would like to access

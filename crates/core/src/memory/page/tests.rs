@@ -196,7 +196,7 @@ fn refusals_name_the_reason_never_the_text() {
             max: MAX_TEXT_CHARS
         })
     );
-    let secret = "the token is REDACTED";
+    let secret = concat!("the token is gh", "p_abcdefghijklmnopqrstuvwxyz0123456789");
     let reply = add(&config, &state, secret);
     assert!(matches!(reply.refused, Some(Refusal::Secret { .. })));
     let json = serde_json::to_string(&reply).unwrap();

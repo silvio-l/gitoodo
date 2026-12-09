@@ -164,7 +164,7 @@ mod tests {
         let mut d = Detector::default();
         for n in 0..10 {
             assert_eq!(
-                d.observe(at(n * 5, 1_000 + 5 * n as i64, &["192.0.2.10"])),
+                d.observe(at(n * 5, 1_000 + 5 * n as i64, &["192.168.50.5"])),
                 None
             );
         }
@@ -174,13 +174,13 @@ mod tests {
     fn a_wall_clock_jump_with_a_stopped_monotonic_clock_is_a_wake() {
         // Linux and macOS stop the monotonic clock while asleep: only the wall clock moved.
         let mut d = Detector::default();
-        assert_eq!(d.observe(at(0, 1_000, &["192.0.2.10"])), None);
-        assert_eq!(d.observe(at(5, 1_005, &["192.0.2.10"])), None);
+        assert_eq!(d.observe(at(0, 1_000, &["192.168.50.5"])), None);
+        assert_eq!(d.observe(at(5, 1_005, &["192.168.50.5"])), None);
         assert_eq!(
-            d.observe(at(10, 1_605, &["192.0.2.10"])),
+            d.observe(at(10, 1_605, &["192.168.50.5"])),
             Some(Reason::Woke)
         );
-        assert_eq!(d.observe(at(15, 1_610, &["192.0.2.10"])), None);
+        assert_eq!(d.observe(at(15, 1_610, &["192.168.50.5"])), None);
     }
 
     #[test]
@@ -202,15 +202,15 @@ mod tests {
     #[test]
     fn a_new_address_is_a_network_change_a_lost_one_is_not() {
         let mut d = Detector::default();
-        assert_eq!(d.observe(at(0, 1_000, &["192.0.2.10"])), None);
+        assert_eq!(d.observe(at(0, 1_000, &["192.168.50.5"])), None);
         assert_eq!(d.observe(at(5, 1_005, &[])), None, "address lost");
         assert_eq!(
-            d.observe(at(10, 1_010, &["192.0.2.10"])),
+            d.observe(at(10, 1_010, &["192.168.50.5"])),
             Some(Reason::Network),
             "back on the network"
         );
         assert_eq!(
-            d.observe(at(15, 1_015, &["192.0.2.10", "10.0.0.7"])),
+            d.observe(at(15, 1_015, &["192.168.50.5", "10.0.0.7"])),
             Some(Reason::Network)
         );
         assert_eq!(d.observe(at(20, 1_020, &["10.0.0.7"])), None);
@@ -219,19 +219,19 @@ mod tests {
     #[test]
     fn unreadable_addresses_keep_the_last_known_ones() {
         let mut d = Detector::default();
-        assert_eq!(d.observe(at(0, 1_000, &["192.0.2.10"])), None);
+        assert_eq!(d.observe(at(0, 1_000, &["192.168.50.5"])), None);
         let unreadable = Sample {
             addresses: None,
             ..at(5, 1_005, &[])
         };
         assert_eq!(d.observe(unreadable), None);
-        assert_eq!(d.observe(at(10, 1_010, &["192.0.2.10"])), None);
+        assert_eq!(d.observe(at(10, 1_010, &["192.168.50.5"])), None);
     }
 
     #[test]
     fn a_wake_wins_over_a_network_change() {
         let mut d = Detector::default();
-        assert_eq!(d.observe(at(0, 1_000, &["192.0.2.10"])), None);
+        assert_eq!(d.observe(at(0, 1_000, &["192.168.50.5"])), None);
         assert_eq!(d.observe(at(5, 2_000, &["10.0.0.7"])), Some(Reason::Woke));
     }
 

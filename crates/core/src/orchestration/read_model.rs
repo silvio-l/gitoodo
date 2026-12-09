@@ -240,6 +240,14 @@ pub struct IssueModel {
         deserialize_with = "crate::lenient::or_default"
     )]
     pub desktop_moved: Option<String>,
+    /// The emergency brake ended a process of this run (#2997): a finished note on the card,
+    /// without a question. Filled from the watchdog's record when the model is served.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::lenient::or_default"
+    )]
+    pub emergency_stop: Option<crate::emergency_stop::EmergencyStop>,
     /// The open pull request of an issue in review (#583); `None` when there is none or the
     /// forge did not list it.
     #[serde(
@@ -466,6 +474,20 @@ impl RepoModel {
     #[must_use]
     pub fn key(&self) -> String {
         format!("{}/{}", self.account_id, self.full_name)
+    }
+
+    /// The `ready` issues the release focus holds back, with the release it holds them for (its
+    /// version, or `next` for a release without one); `None` when none waits.
+    #[must_use]
+    pub fn focus_held(&self) -> Option<(&str, Vec<u64>)> {
+        let held: Vec<u64> = self
+            .issues
+            .iter()
+            .filter(|i| i.readiness == Readiness::Ready && i.outside_focus)
+            .map(|i| i.number)
+            .collect();
+        let release = self.release.focus.title.as_deref().unwrap_or("next");
+        (!held.is_empty()).then_some((release, held))
     }
 }
 
@@ -696,6 +718,7 @@ fn scopes(
         out[index].release.focus = if enabled {
             let open: Vec<(u64, String)> = milestones.planned[index]
                 .iter()
+                .filter(|m| !milestones.published[index].contains(&m.id))
                 .map(|m| (m.id, m.title.clone()))
                 .collect();
             release::focus(
@@ -705,6 +728,7 @@ fn scopes(
                 milestones.read[index].then_some(open.as_slice()),
             )
             .allowing_overflow(rule.is_some_and(|c| c.release_focus_overflow))
+            .admitting(rule.map_or(&[][..], |c| &c.release_focus_admitted), &inputs)
         } else {
             release::Focus {
                 choice,
@@ -1015,27 +1039,41 @@ async fn dependency_graph(
 
 /// Each repository's next release milestone and its open releases in planning order (next
 /// first); also sets the milestone findings in `out`. A failed read shows no finding and no
-/// release; it never blocks the model, but a release focus then starts nothing (`read`).
+/// release; it never blocks the model, but a release focus then starts nothing (`read`). A
+/// release published already ([`super::published`], #2990) is neither next nor a focus; the view
+/// lists it after the others while its milestone is open.
 async fn read_milestones(
     adapter: &dyn ForgeAdapter,
+    account_id: &str,
     repos: &[(Repo, RepoState)],
+    config: &Config,
     out: &mut [RepoModel],
 ) -> MilestoneRead {
     let mut read = MilestoneRead {
         next: vec![None; repos.len()],
         planned: vec![Vec::new(); repos.len()],
+        published: vec![BTreeSet::new(); repos.len()],
+        all: vec![Vec::new(); repos.len()],
         closed: vec![Vec::new(); repos.len()],
         read: vec![false; repos.len()],
     };
     for (index, (repo, _)) in repos.iter().enumerate() {
         if let Ok(milestones) = adapter.milestones(repo).await {
             out[index].findings = super::findings::detect(&milestones);
-            read.next[index] = release::next_release(&milestones);
-            read.planned[index] = release::planning_order(&milestones)
+            let prefix = config
+                .version_config(account_id, &repo.full_name)
+                .tag_prefix;
+            let published = super::published::published(adapter, repo, &prefix, &milestones).await;
+            let upcoming = super::published::upcoming(&milestones, &published);
+            read.next[index] = release::next_release(&upcoming);
+            read.planned[index] = release::planning_order(&upcoming)
                 .into_iter()
+                .chain(release::open_releases(&milestones).filter(|m| published.contains(&m.id)))
                 .cloned()
                 .collect();
+            read.published[index] = published;
             read.closed[index] = release::closed_releases(&milestones);
+            read.all[index] = milestones;
             read.read[index] = true;
         }
     }
@@ -1048,6 +1086,10 @@ struct MilestoneRead {
     next: Vec<Option<u64>>,
     /// The open releases in planning order.
     planned: Vec<Vec<Milestone>>,
+    /// The open releases that are published already.
+    published: Vec<BTreeSet<u64>>,
+    /// Every milestone as read, for the published releases' findings (#2994).
+    all: Vec<Vec<Milestone>>,
     /// The closed releases, highest version first (#1419).
     closed: Vec<Vec<release::ClosedRelease>>,
     /// The milestones could be read.
@@ -1278,7 +1320,7 @@ pub async fn collect(
         trusted_authors: &trusted,
     };
     let mut out = empty_models(account_id, repos);
-    let milestones = read_milestones(adapter, repos, &mut out).await;
+    let milestones = read_milestones(adapter, account_id, repos, config, &mut out).await;
     let scopes = scopes(
         repos,
         (&items, &closed),
@@ -1287,6 +1329,22 @@ pub async fn collect(
         &milestones,
         &mut out,
     );
+    // A published release that still holds open issues (#2994): one card to move them on.
+    for (index, repo) in out.iter_mut().enumerate() {
+        if !repo.release.enabled {
+            continue;
+        }
+        let open: Vec<(u64, u64)> = items
+            .iter()
+            .filter(|i| i.repo == index)
+            .filter_map(|i| Some((i.milestone_id?, i.issue.number)))
+            .collect();
+        repo.findings.extend(super::findings::published_releases(
+            &milestones.all[index],
+            &milestones.published[index],
+            &open,
+        ));
+    }
     let (next, mut planned) = (milestones.next, milestones.planned);
     for (index, list) in planned.iter_mut().enumerate() {
         if !out[index].release.enabled {
@@ -1468,6 +1526,7 @@ pub async fn collect(
             resolved_by: None,
             triage_waiting: None,
             desktop_moved: None,
+            emergency_stop: None,
             ready: None,
             release: reason,
             next_release,

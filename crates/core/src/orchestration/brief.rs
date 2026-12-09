@@ -436,9 +436,15 @@ pub fn tools_present_rule(hints: &[(String, Option<String>)]) -> String {
 /// removal of build output never touches a worktree a worker runs in, so the worker keeps its
 /// own small. Generic for every toolchain; Gitoodo reminds it at a turn end when it piles up
 /// (`hygiene::nudge`).
-pub const BUILD_OUTPUT_RULE: &str = "Keep your worktree's build output small: when you no \
-     longer need regenerable, git-ignored build output (build folders, test output) before you finish, remove it. Never delete sources, anything git \
-     tracks, or caches outside your worktree.";
+pub const BUILD_OUTPUT_RULE: &str = "Before you finish, remove git-ignored build \
+     output (build folders, test output) you no longer need; never delete sources, tracked files \
+     or caches outside your worktree.";
+
+/// The worker's rule on temp files and test servers (#2987): a database cluster an agent made
+/// with `mktemp -d /tmp/…` outlived its run. The run's temp folder (`autoclean::run_tmp`) goes
+/// with the run; a server whose folder is deleted under it keeps running.
+pub const TEMP_FILES_RULE: &str = "Temp files, test databases and servers go under `$TMPDIR` \
+     (`mktemp -d \"$TMPDIR/XXXXXX\"`), never `/tmp`; stop a server before you delete its folder.";
 
 /// The worker's rule on checks over ssh (#1680, `docs/orchestrator/storage-cleanup.md`): a
 /// checkout or build on another computer goes into the run's scratch folder there
@@ -448,10 +454,9 @@ pub const BUILD_OUTPUT_RULE: &str = "Keep your worktree's build output small: wh
 pub fn scratch_rule(name: &str) -> String {
     let dir = crate::autoclean::scratch::DIR;
     format!(
-        "Checks on another computer: when you check your work over ssh (a test machine the \
-         repository names), put every checkout, build and test file there into `~/{dir}/{name}` \
-         (on Windows `%USERPROFILE%\\{dir}\\{name}`), never elsewhere in its home folder, and \
-         remove that folder when you are done."
+        "Checks over ssh on a test machine: keep every checkout, build and test file there in \
+         `~/{dir}/{name}` (Windows `%USERPROFILE%\\{dir}\\{name}`), nothing elsewhere in its \
+         home folder; remove it when done."
     )
 }
 
@@ -683,6 +688,7 @@ pub fn rule_texts() -> Vec<(&'static str, String)> {
         ("agents", agent_rule(false).to_owned()),
         ("agents_allowed", agent_rule(true).to_owned()),
         ("build_output", BUILD_OUTPUT_RULE.to_owned()),
+        ("temp_files", TEMP_FILES_RULE.to_owned()),
         ("scratch", scratch_rule("<run>")),
         ("signing", SIGNING_RULE.to_owned()),
         ("inputs", INPUTS_RULE.to_owned()),
@@ -800,6 +806,10 @@ impl Rules {
     #[must_use]
     pub fn build_output(&self) -> String {
         self.pick("build_output", BUILD_OUTPUT_RULE.to_owned())
+    }
+    #[must_use]
+    pub fn temp_files(&self) -> String {
+        self.pick("temp_files", TEMP_FILES_RULE.to_owned())
     }
     #[must_use]
     pub fn signing(&self) -> String {
@@ -1056,7 +1066,7 @@ mod desktop_tests {
         let rule = scratch_rule("0123456789ab");
         assert!(rule.contains("`~/.gitoodo-scratch/0123456789ab`"));
         assert!(rule.contains(r"`%USERPROFILE%\.gitoodo-scratch\0123456789ab`"));
-        assert!(rule.contains("remove that folder when you are done"));
+        assert!(rule.contains("remove it when done"));
     }
 
     #[test]

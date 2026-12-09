@@ -631,6 +631,32 @@ export const es: Translation = {
       "El repositorio ha cambiado entretanto. Revisa el nuevo estado e inténtalo de nuevo.",
     findingFailed: "El cambio ha fallado.",
     findingForgeError: "El forge rechazó el cambio: {detail}",
+    findingPublishedTitle: "{title} está publicada, pero aún tiene issues abiertos",
+    findingPublishedText: {
+      one: "1 issue sigue en {title}. La versión no se publicará de nuevo, así que se quedaría ahí. Muévelo; una versión aún abierta se cierra de paso.",
+      many: "{count} issues siguen en {title}. La versión no se publicará de nuevo, así que se quedarían ahí. Muévelos; una versión aún abierta se cierra de paso.",
+      other:
+        "{count} issues siguen en {title}. La versión no se publicará de nuevo, así que se quedarían ahí. Muévelos; una versión aún abierta se cierra de paso.",
+    },
+    findingMoveTo: "Mover a «{title}»",
+    findingMoveNone: "Dejar sin versión",
+    findingMoveConfirm: {
+      one: "¿Mover 1 issue a «{title}» y dar por terminada {from}?",
+      many: "¿Mover {count} issues a «{title}» y dar por terminada {from}?",
+      other: "¿Mover {count} issues a «{title}» y dar por terminada {from}?",
+    },
+    findingMoveNoneConfirm: {
+      one: "¿Sacar 1 issue de {from} y dar por terminada {from}?",
+      many: "¿Sacar {count} issues de {from} y dar por terminada {from}?",
+      other: "¿Sacar {count} issues de {from} y dar por terminada {from}?",
+    },
+    findingMoveApply: "Mover",
+    findingMoveBusy: "Moviendo issues …",
+    findingMoved: {
+      one: "Hecho: 1 issue movido.",
+      many: "Hecho: {count} issues movidos.",
+      other: "Hecho: {count} issues movidos.",
+    },
     orchCliMissing:
       "No se encontró la herramienta de línea de comandos de Gitoodo. Instala «gitoodo» y vuelve a intentarlo.",
     orchStartFailed: "No se pudo iniciar el clasificador.",
@@ -1774,6 +1800,28 @@ export const es: Translation = {
       "Reglas fijas: primero las preguntas vencidas, luego las abiertas y al final las respondidas (salvo «Por proyecto»). La lista sigue agrupada por repositorio, preguntas antes que tareas; el orden se aplica dentro de estas reglas.",
   },
   permissions: {
+    title: "Permisos",
+    fullDiskAccess: "Acceso total al disco",
+    fullDiskAccessHint:
+      "Permite a Gitoodo y a Gitoodo Service acceder a repositorios y copias de trabajo en carpetas protegidas y en unidades extraíbles o de red.",
+    app: "Aplicación Gitoodo",
+    classifier: "Servicio (clasificador)",
+    dispatcher: "Servicio (dispatcher)",
+    accessibilityOverview: "Permite a los workers manejar ventanas, menús y el teclado.",
+    localNetwork: "Red local",
+    localNetworkOverview:
+      "Permite a Gitoodo acceder a servidores de la red local. Puedes consultar el estado en Ajustes del Sistema.",
+    notifications: "Notificaciones",
+    unknown: "Desconocido",
+    unavailable: "No disponible",
+    checking: "Comprobando…",
+    diskHintTitle: "Falta el acceso total al disco",
+    diskHintText:
+      "Gitoodo usa carpetas que macOS protege. Sin acceso total al disco, macOS puede preguntar o denegar el acceso.",
+    diskHintShow: "Ver permisos",
+    diskHintDismiss: "No volver a preguntar",
+    synPermissions: "privacidad seguridad autorización",
+    synFullDiskAccess: "FDA acceso a archivos unidades extraíbles unidades de red",
     openSettings: "Abrir Ajustes del Sistema",
     openFailed: "No se pudieron abrir los Ajustes del Sistema.",
 
@@ -2826,6 +2874,9 @@ export const es: Translation = {
     stepProtectRelease: "Proteger la rama de versión",
     stepLabels: "Etiquetas",
     stepCi: "Flujo de CI de control",
+    stepTestGuidance: "Pautas de pruebas",
+    fileSuggestion: "Sugerencia para {path}",
+    resultGuidancePull: "Propuesto en la solicitud de incorporación #{number}.",
     detailCreateRepo: "{detail} · visibilidad: {visibility}",
     detailMergeStyle: "Se permitirá {detail}.",
     detailDeleteBranch: "Las ramas fusionadas se borran automáticamente.",
@@ -2837,7 +2888,9 @@ export const es: Translation = {
     skipUnsupported: "Esta forja no lo ofrece.",
     skipDenied: "El token no puede leer esto.",
     skipNoCi: "La CI está desactivada en este repositorio o falta la rama base.",
-    skipNoTemplate: "No hay plantilla para esta forja.",
+    skipNoTemplate: "No hay una plantilla de CI para la tecnología detectada.",
+    skipGuidancePullOpen:
+      "Ya hay una solicitud de incorporación abierta con las pautas de pruebas.",
     skipNoRunner:
       "La forja no lista ningún runner que pueda ejecutar el flujo. Sin él, la comprobación no pasa a ser obligatoria.",
     skipNoBranch:
@@ -3304,6 +3357,12 @@ export const es: Translation = {
     testListHint:
       "En estos equipos nunca trabajan agentes de IA. Los workers de otros equipos usan sus escritorios para pruebas de escritorio; las sesiones y la configuración de los agentes no se envían allí.",
 
+    stateSleeping: "En reposo",
+    stateWaking: "Activándose…",
+    wakeNow: "Activar ahora",
+    errWakeFailed: "No se pudo activar el equipo.",
+    machineSleeping: "{host} está en reposo.",
+    machineWaking: "{host} se está activando…",
     stateChecking: "Comprobando",
     stateOnline: "Actualizado",
     stateMismatch: "Requiere actualización",

@@ -14,7 +14,54 @@ pub struct PullDiffDto {
     deletions: Option<u64>,
 }
 
+/// One entry of a pull request's file list: Forgejo/Gitea and GitHub name `filename`, GitLab
+/// `new_path`; a rename also names the old path.
+#[derive(Debug, Default, serde::Deserialize)]
+pub struct PullFileDto {
+    #[serde(default, alias = "new_path")]
+    filename: Option<String>,
+    #[serde(default, alias = "old_path")]
+    previous_filename: Option<String>,
+}
+
+/// The net change of a pull request ([`super::ForgeAdapter::pull_files`]).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PullFiles {
+    pub paths: Vec<String>,
+    /// `false` when the forge cut the list: files are missing from `paths`.
+    pub complete: bool,
+}
+
+impl PullFiles {
+    /// The list of `entries`; `total` is the file count the forge gives for the pull request,
+    /// `cap` the most entries it ever lists.
+    #[must_use]
+    pub fn read(entries: Vec<PullFileDto>, total: Option<u64>, cap: Option<usize>) -> Self {
+        let listed = entries.len();
+        let complete = total.map_or_else(
+            || cap.is_none_or(|cap| listed < cap),
+            |total| listed as u64 >= total,
+        );
+        let paths: std::collections::BTreeSet<String> = entries
+            .into_iter()
+            .flat_map(|e| [e.filename, e.previous_filename])
+            .flatten()
+            .filter(|p| !p.is_empty())
+            .collect();
+        Self {
+            paths: paths.into_iter().collect(),
+            complete,
+        }
+    }
+}
+
 impl PullDiffDto {
+    /// The file count as the forge gives it, to tell a cut file list.
+    #[must_use]
+    pub fn listed_files(&self) -> Option<u64> {
+        self.changed_files
+    }
+
     /// The changed files; `None` when the forge left them out, or when it says no file changed
     /// but counts changed lines (the two disagree, so "nothing" is not trusted).
     #[must_use]
@@ -292,6 +339,21 @@ pub fn gitlab_mergeable(detailed: Option<&str>, merge_status: Option<&str>) -> M
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pull_file_list_names_both_rename_paths_and_says_when_it_is_cut() {
+        let entries = |raw: &str| serde_json::from_str::<Vec<PullFileDto>>(raw).unwrap();
+        let gitea = r#"[{"filename":"b","previous_filename":"a"},{"filename":"c"}]"#;
+        let gitlab = r#"[{"new_path":"b","old_path":"a"},{"new_path":"c","old_path":"c"}]"#;
+        for raw in [gitea, gitlab] {
+            let read = PullFiles::read(entries(raw), Some(2), None);
+            assert_eq!(read.paths, ["a", "b", "c"]);
+            assert!(read.complete);
+        }
+        assert!(!PullFiles::read(entries(gitea), Some(3), None).complete);
+        assert!(!PullFiles::read(entries(gitea), None, Some(2)).complete);
+        assert!(PullFiles::read(entries(gitea), None, Some(3)).complete);
+    }
 
     #[test]
     fn deleted_accounts_are_told_by_the_forges_placeholder() {

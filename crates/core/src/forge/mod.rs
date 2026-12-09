@@ -54,6 +54,11 @@ use crate::model::{
 /// [`ForgeError::Rejected`] with the forge's reason.
 #[async_trait]
 pub trait ForgeAdapter: Send + Sync {
+    /// Distinguish the two servers that share the Gitea API.
+    async fn is_forgejo(&self) -> Result<bool, ForgeError> {
+        Ok(false)
+    }
+
     /// Complete issue history and milestone membership for daemon reconciliation.
     async fn managed_issues(
         &self,
@@ -374,8 +379,9 @@ pub trait ForgeAdapter: Send + Sync {
         Err(unsupported())
     }
 
-    /// The paths `head` changes against its merge base with `base` (both SHAs); `None` when the
-    /// forge cannot compare them (#1576).
+    /// The paths of a forge comparison of `base...head` (both SHAs); `None` when the forge
+    /// cannot compare them (#1576). Not the net change on every forge, see
+    /// [`release::ReleaseApi::changed_files`]; for a pull request use [`Self::pull_files`].
     async fn changed_files(
         &self,
         repo: &Repo,
@@ -851,6 +857,18 @@ pub trait ForgeAdapter: Send + Sync {
     ) -> Result<Option<u64>, ForgeError> {
         let _ = (repo, number);
         Ok(None)
+    }
+
+    /// The files pull request `number` changes in net (against its merge base, renames with
+    /// both paths), all pages: the list every decision about a pull request uses (#3001).
+    /// `None` while the forge has not computed it yet.
+    async fn pull_files(
+        &self,
+        repo: &Repo,
+        number: u64,
+    ) -> Result<Option<pulls::PullFiles>, ForgeError> {
+        let _ = (repo, number);
+        Err(unsupported())
     }
 
     /// Merge methods the repo allows and whether the forge has its own auto-merge.

@@ -535,10 +535,10 @@ async fn a_delivery_the_forge_is_ahead_of_is_refused_and_its_commits_reach_the_w
 async fn local_inputs_reach_the_worktree_on_the_satellite_and_stay_out_of_git() {
     use gitoodo_core::inputs;
     let s = setup();
-    commit(&s.work, ".gitignore", "/internal-notes\n");
+    commit(&s.work, ".gitignore", "/.work/\n");
     git(&s.work, &["push", "-q", "origin", "dev"]);
     git(&s.main, &["pull", "-q", "origin", "dev"]);
-    let data = s.main.join("internal-notes");
+    let data = s.main.join(".work/research/data");
     std::fs::create_dir_all(data.join("txt")).unwrap();
     std::fs::write(data.join("txt/a.txt"), "transcript\n").unwrap();
     std::fs::write(data.join("meta.tsv"), "id\n").unwrap();
@@ -549,7 +549,7 @@ async fn local_inputs_reach_the_worktree_on_the_satellite_and_stay_out_of_git() 
     std::fs::create_dir_all(session.parent().unwrap()).unwrap();
     std::fs::write(&session, "{}\n").unwrap();
     let body = format!(
-        "Data in `internal-notes` and `data/meta.tsv`, `internal-notes`, \
+        "Data in `.work/research/data/txt/` and `data/meta.tsv`, `.work/research/data/.env`, \
          notes in `~/.claude/projects/-x/{id}.jsonl`."
     );
     let resolved = inputs::resolve(
@@ -560,7 +560,7 @@ async fn local_inputs_reach_the_worktree_on_the_satellite_and_stay_out_of_git() 
         &|_| None,
     );
     assert_eq!(resolved.entries.len(), 3, "{:?}", resolved.entries);
-    assert_eq!(resolved.secret, ["internal-notes"]);
+    assert_eq!(resolved.secret, [".work/research/data/.env"]);
 
     let branch = "gitoodo/9-in";
     send(&s, branch, false, MAX_BUNDLE_BYTES).await.unwrap();
@@ -587,11 +587,11 @@ async fn local_inputs_reach_the_worktree_on_the_satellite_and_stay_out_of_git() 
     prepare(&s, branch, &cwd).unwrap();
     state.place_inputs(&cwd, "acc/acme/app#9");
     assert_eq!(
-        std::fs::read_to_string(cwd.join("internal-notes")).unwrap(),
+        std::fs::read_to_string(cwd.join(".work/research/data/txt/a.txt")).unwrap(),
         "transcript\n"
     );
-    assert!(cwd.join("internal-notes").is_file());
-    assert!(!cwd.join("internal-notes").exists());
+    assert!(cwd.join(".work/research/data/meta.tsv").is_file());
+    assert!(!cwd.join(".work/research/data/.env").exists());
     assert!(
         cwd.join(format!(".gitoodo-inputs/sessions/{id}.jsonl"))
             .is_file()

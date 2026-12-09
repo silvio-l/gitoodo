@@ -1155,6 +1155,7 @@ mod tests {
             looked_elsewhere: true,
             reruns: 2,
             rerun_failed: false,
+            behind: false,
             required_approvals: Some(2),
             approvals: Some(1),
             fixable: true,
@@ -1163,6 +1164,7 @@ mod tests {
             fine: Vec::new(),
             pull_url: "https://forge.example/acme/garden/pulls/9".into(),
             promises: Vec::new(),
+            head: String::new(),
         };
         let alert = |cause| Alert {
             id: 1,

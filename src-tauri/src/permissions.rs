@@ -3,10 +3,15 @@
 //!
 //! The mapping functions are pure so they can be tested; the commands only call them.
 
+use crate::commands::AppState;
 use crate::error::CmdError;
+use crate::labels::orchestration;
+use gitoodo_core::full_disk_access::{self, FullDiskAccess};
+use gitoodo_core::service_rpc;
 use serde::{Deserialize, Serialize};
 use std::net::IpAddr;
-use tauri::AppHandle;
+use std::time::Duration;
+use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt as _;
 use url::{Host, Url};
 
@@ -46,11 +51,14 @@ pub enum Pane {
     Notifications,
     LoginItems,
     LocalNetwork,
+    Accessibility,
+    /// macOS direct build only; see [`pane_url`].
+    FullDiskAccess,
 }
 
 /// Deep link to the pane; `None` when the platform has no such page.
 #[must_use]
-pub const fn settings_url(os: Platform, pane: Pane) -> Option<&'static str> {
+pub fn settings_url(os: Platform, pane: Pane) -> Option<&'static str> {
     match (os, pane) {
         (Platform::Mac, Pane::Notifications) => {
             Some("x-apple.systempreferences:com.apple.Notifications-Settings.extension")
@@ -61,11 +69,94 @@ pub const fn settings_url(os: Platform, pane: Pane) -> Option<&'static str> {
         (Platform::Mac, Pane::LocalNetwork) => {
             Some("x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork")
         }
+        (Platform::Mac, Pane::Accessibility) => {
+            gitoodo_core::desktop_access::settings_url("accessibility")
+        }
         (Platform::Windows, Pane::Notifications) => Some("ms-settings:notifications"),
         (Platform::Windows, Pane::LoginItems) => Some("ms-settings:startupapps"),
+        (Platform::Mac, Pane::FullDiskAccess) => {
+            Some("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")
+        }
         // Windows asks nothing for the local network; the firewall prompt is the system's own.
-        (Platform::Windows, Pane::LocalNetwork) | (Platform::Other, _) => None,
+        (Platform::Windows, Pane::LocalNetwork | Pane::FullDiskAccess | Pane::Accessibility)
+        | (Platform::Other, _) => None,
     }
+}
+
+/// [`settings_url`] for this build: the sandboxed store build cannot use Full Disk Access.
+#[must_use]
+pub fn pane_url(os: Platform, pane: Pane, store: bool) -> Option<&'static str> {
+    if store && matches!(pane, Pane::FullDiskAccess) {
+        return None;
+    }
+    settings_url(os, pane)
+}
+
+/// Full Disk Access of the app and the background services, and whether it is needed.
+#[derive(Clone, Copy, Debug, Default, Serialize, PartialEq, Eq)]
+pub struct FullDiskStatus {
+    /// macOS direct build; everything else is empty otherwise.
+    pub supported: bool,
+    pub app: Option<FullDiskAccess>,
+    /// `None` while the service does not answer (or is too old to report).
+    pub classifier: Option<FullDiskAccess>,
+    pub dispatcher: Option<FullDiskAccess>,
+    pub needed: bool,
+}
+
+/// How long a service may take to answer.
+const SERVICE_WAIT: Duration = Duration::from_secs(3);
+
+async fn dispatcher_access() -> Option<FullDiskAccess> {
+    let socket = gitoodo_core::dispatcher_rpc::socket_path().ok()?;
+    let status = gitoodo_core::dispatcher_client::status(&socket);
+    let status = tokio::time::timeout(SERVICE_WAIT, status).await.ok()?;
+    status.ok()?.full_disk_access
+}
+
+/// The app's own state. The store build cannot be given the access, so it is not even probed and
+/// the app reports nothing to show or to hint at.
+fn own_access(
+    store: bool,
+    probe: impl FnOnce() -> Option<FullDiskAccess>,
+) -> Option<FullDiskAccess> {
+    if store { None } else { probe() }
+}
+
+/// What the app knows about Full Disk Access; asks the system nothing.
+///
+/// # Errors
+/// The settings or the app's config folder cannot be read.
+#[tauri::command]
+pub async fn full_disk_access_status(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<FullDiskStatus, CmdError> {
+    let Some(own) = own_access(cfg!(feature = "store"), full_disk_access::probe) else {
+        return Ok(FullDiskStatus::default());
+    };
+    let config = orchestration(&state)?;
+    let dir = crate::app_dirs::config_dir(&app).map_err(|err| CmdError::Window(err.to_string()))?;
+    // Following links may wait for a network volume.
+    let needed = tokio::task::spawn_blocking(move || {
+        let home = crate::copies::home();
+        full_disk_access::needed(
+            &full_disk_access::configured_folders(&config, &home),
+            &home,
+            !full_disk_access::refused_folders(&dir).is_empty(),
+        )
+    })
+    .await
+    .map_err(|err| CmdError::Window(err.to_string()))?;
+    let classifier = tokio::time::timeout(SERVICE_WAIT, service_rpc::full_disk_access());
+    let (classifier, dispatcher) = tokio::join!(classifier, dispatcher_access());
+    Ok(FullDiskStatus {
+        supported: true,
+        app: Some(own),
+        classifier: classifier.ok().and_then(Result::ok).flatten(),
+        dispatcher,
+        needed,
+    })
 }
 
 /// True for hosts the system treats as local network: private and link-local addresses (also
@@ -160,7 +251,7 @@ pub fn local_network_hint(base_url: String) -> bool {
 /// No such page on this platform, or the system could not open it.
 #[tauri::command]
 pub fn open_system_settings(app: AppHandle, pane: Pane) -> Result<(), CmdError> {
-    let url = settings_url(Platform::current(), pane)
+    let url = pane_url(Platform::current(), pane, cfg!(feature = "store"))
         .ok_or_else(|| CmdError::Window("no settings page on this platform".to_owned()))?;
     app.opener().open_url(url, None::<&str>).map_err(|err| {
         tracing::warn!(
@@ -203,6 +294,37 @@ mod tests {
     }
 
     #[test]
+    fn accessibility_opens_the_mac_pane() {
+        let pane: Pane = serde_json::from_str("\"accessibility\"").unwrap();
+        assert_eq!(
+            pane_url(Platform::Mac, pane, false),
+            Some("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+        );
+        assert_eq!(pane_url(Platform::Windows, pane, false), None);
+    }
+
+    #[test]
+    fn full_disk_access_opens_only_in_the_mac_direct_build() {
+        let pane = Pane::FullDiskAccess;
+        assert_eq!(
+            pane_url(Platform::Mac, pane, false),
+            Some("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")
+        );
+        assert_eq!(pane_url(Platform::Mac, pane, true), None);
+        assert_eq!(pane_url(Platform::Windows, pane, false), None);
+        assert_eq!(pane_url(Platform::Other, pane, false), None);
+        let named: Pane = serde_json::from_str("\"full_disk_access\"").unwrap();
+        assert_eq!(named, pane);
+    }
+
+    #[test]
+    fn the_store_build_never_probes_full_disk_access() {
+        let missing = || Some(FullDiskAccess::Missing);
+        assert_eq!(own_access(true, missing), None);
+        assert_eq!(own_access(false, missing), Some(FullDiskAccess::Missing));
+    }
+
+    #[test]
     fn hint_only_on_mac_for_local_hosts() {
         assert!(hint(Platform::Mac, "http://192.168.1.20:3000"));
         assert!(hint(Platform::Mac, "https://10.1.2.3"));
@@ -217,19 +339,19 @@ mod tests {
     #[test]
     fn local_addresses_are_recognised() {
         for url in [
-            "http://nas.local:3300",
+            "http://nas-4800.local:3300",
             "http://forge.local.:3300",
             "https://Forge.LOCAL",
             "http://git.lan",
             "http://git.home.arpa",
             "http://git.corp.internal",
-            "http://192.0.2.10:3300",
+            "http://192.168.50.222:3300",
             "http://169.254.10.1",
             "http://[fe80::1]:3000",
             "http://[fc00::5]",
-            "http://[::ffff:192.0.2.10]:3300",
-            "nas.local:3300",
-            " 192.0.2.10 ",
+            "http://[::ffff:192.168.50.222]:3300",
+            "nas-4800.local:3300",
+            " 192.168.50.222 ",
         ] {
             assert!(hint(Platform::Mac, url), "{url} is local");
         }

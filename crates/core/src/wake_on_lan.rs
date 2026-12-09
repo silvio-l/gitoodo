@@ -327,20 +327,62 @@ const PAUSE: Duration = Duration::from_secs(15 * 60);
 #[cfg(test)]
 const PAUSE: Duration = Duration::from_secs(3600);
 
-static ROUNDS: Mutex<Option<HashMap<String, Instant>>> = Mutex::new(None);
+#[derive(Clone, Copy)]
+struct RoundState {
+    started: Instant,
+    running: bool,
+}
+
+static ROUNDS: Mutex<Option<HashMap<String, RoundState>>> = Mutex::new(None);
+
+/// Active Wake-on-LAN round for one key; clears `running` on drop while keeping the timestamp.
+pub struct RoundGuard {
+    key: String,
+}
+
+impl Drop for RoundGuard {
+    fn drop(&mut self) {
+        if let Some(rounds) = ROUNDS
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_mut()
+            && let Some(state) = rounds.get_mut(&self.key)
+        {
+            state.running = false;
+        }
+    }
+}
+
+/// Starts a wake round for `key`. Unless `force` is set (an explicit manual or desktop retry),
+/// returns `None` while an earlier round started less than [`PAUSE`] ago; an in-flight round is
+/// never overlapped even with `force`.
+#[must_use]
+pub fn start_round(key: &str, force: bool) -> Option<RoundGuard> {
+    let mut rounds = ROUNDS.lock().unwrap_or_else(PoisonError::into_inner);
+    let rounds = rounds.get_or_insert_with(HashMap::new);
+    if let Some(state) = rounds.get(key)
+        && (state.running || (!force && state.started.elapsed() < PAUSE))
+    {
+        return None;
+    }
+    rounds.insert(
+        key.to_owned(),
+        RoundState {
+            started: Instant::now(),
+            running: true,
+        },
+    );
+    Some(RoundGuard {
+        key: key.to_owned(),
+    })
+}
 
 /// Starts a wake round for the machine filed under `key`: `false` when one started less than
 /// [`PAUSE`] ago (it runs, or it did not wake the machine), so connections at the same time
 /// send no second round.
 #[must_use]
 pub fn begin_round(key: &str) -> bool {
-    let mut rounds = ROUNDS.lock().unwrap_or_else(PoisonError::into_inner);
-    let rounds = rounds.get_or_insert_with(HashMap::new);
-    if rounds.get(key).is_some_and(|at| at.elapsed() < PAUSE) {
-        return false;
-    }
-    rounds.insert(key.to_owned(), Instant::now());
-    true
+    start_round(key, false).is_some()
 }
 
 /// The machine filed under `key` was reached: its next outage may wake it at once.
@@ -410,41 +452,47 @@ mod tests {
         assert_eq!(mask(32), Ipv4Addr::BROADCAST);
         assert_eq!(prefix_of(Ipv4Addr::new(255, 255, 252, 0)), 22);
         assert_eq!(
-            net("192.0.2.10", 24).broadcast(),
-            Ipv4Addr::new(192, 168, 0, 255)
+            net("192.168.50.10", 24).broadcast(),
+            Ipv4Addr::new(192, 168, 50, 255)
         );
     }
 
     /// #2539: a packet only with a known MAC address and from the same network.
     #[test]
     fn a_wake_needs_the_mac_and_the_same_network() {
-        let own = [net("10.8.0.2", 24), net("192.0.2.10", 24)];
-        let worker = nic("192.0.2.10", 24, "aa:bb:cc:dd:ee:f0");
+        let own = [net("10.8.0.2", 24), net("192.168.50.10", 24)];
+        let worker = nic("192.168.50.42", 24, "aa:bb:cc:dd:ee:f0");
         let plan = plan(Some(&worker), &own).expect("same network, MAC known");
         assert_eq!(plan.mac, [0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xF0]);
-        assert_eq!(plan.from, Ipv4Addr::new(192, 168, 0, 10));
+        assert_eq!(plan.from, Ipv4Addr::new(192, 168, 50, 10));
         assert_eq!(
             plan.to,
             [
                 SocketAddrV4::new(Ipv4Addr::BROADCAST, PORT),
-                SocketAddrV4::new(Ipv4Addr::new(192, 168, 0, 255), PORT)
+                SocketAddrV4::new(Ipv4Addr::new(192, 168, 50, 255), PORT)
             ]
         );
         // No MAC known.
         assert_eq!(super::plan(None, &own), None);
-        assert_eq!(super::plan(Some(&nic("192.0.2.10", 24, "")), &own), None);
+        assert_eq!(super::plan(Some(&nic("192.168.50.42", 24, "")), &own), None);
         assert_eq!(
-            super::plan(Some(&nic("192.0.2.10", 24, "00:00:00:00:00:00")), &own),
+            super::plan(Some(&nic("192.168.50.42", 24, "00:00:00:00:00:00")), &own),
             None
         );
         // Another network: elsewhere, or the same numbers with another prefix.
         assert_eq!(super::plan(Some(&worker), &[net("192.168.1.10", 24)]), None);
-        assert_eq!(super::plan(Some(&worker), &[net("192.0.2.10", 16)]), None);
+        assert_eq!(
+            super::plan(Some(&worker), &[net("192.168.50.10", 16)]),
+            None
+        );
         assert_eq!(super::plan(Some(&worker), &[]), None);
         // Its own address here is no other machine; a point-to-point link has no broadcast.
-        assert_eq!(super::plan(Some(&worker), &[net("192.0.2.10", 24)]), None);
         assert_eq!(
-            super::plan(Some(&nic("192.0.2.10", 32, "aa:bb:cc:dd:ee:f0")), &own),
+            super::plan(Some(&worker), &[net("192.168.50.42", 24)]),
+            None
+        );
+        assert_eq!(
+            super::plan(Some(&nic("192.168.50.42", 32, "aa:bb:cc:dd:ee:f0")), &own),
             None
         );
     }
@@ -498,6 +546,11 @@ mod tests {
         let key = "round-test.invalid";
         assert!(begin_round(key));
         assert!(!begin_round(key));
+        // An explicit retry may start a new round once the first ended, without overlapping one.
+        let active = start_round(key, true).expect("explicit retry after finished round");
+        assert!(start_round(key, true).is_none(), "no overlap while running");
+        drop(active);
+        assert!(start_round(key, true).is_some());
         reached(key);
         assert!(begin_round(key));
         reached(key);

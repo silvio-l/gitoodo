@@ -2470,13 +2470,13 @@ mod tests {
             parse(&[
                 "needs",
                 "--data",
-                "internal-notes",
+                ".work/data/",
                 "--reason",
                 "the transcripts"
             ]),
             Ok(WorkerCommand::Needs {
                 tools: String::new(),
-                data: "internal-notes".into(),
+                data: ".work/data/".into(),
                 desktop: String::new(),
                 resource: None,
                 reason: "the transcripts".into()
@@ -2571,9 +2571,9 @@ mod tests {
             assert!(parse(wrong).is_err(), "{wrong:?}");
         }
         assert_eq!(
-            parse(&["input", "internal-notes"]),
+            parse(&["input", ".work/data/meta.tsv"]),
             Ok(WorkerCommand::Input {
-                path: "internal-notes".into()
+                path: ".work/data/meta.tsv".into()
             })
         );
         assert!(parse(&["input"]).is_err());

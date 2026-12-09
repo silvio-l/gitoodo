@@ -271,6 +271,72 @@ pub const fn backoff_secs(failures: u32) -> i64 {
     }
 }
 
+/// A failed exit sooner than this after the process started counts as instant (#3013).
+pub const EARLY_EXIT_SECS: i64 = 30;
+
+/// Most characters of a log line the status carries.
+const ERROR_LINE_CHARS: usize = 200;
+
+/// How long a series of instant exits is shown without a new one: longer than any back-off.
+pub const EARLY_EXITS_FORGET_SECS: i64 = 60 * 60;
+
+/// `line` as it may be shown: no control or invisible direction characters, no credentials,
+/// at most [`ERROR_LINE_CHARS`]. `None` when nothing is left.
+#[must_use]
+pub fn shown_line(line: &str) -> Option<String> {
+    let plain: String = line
+        .chars()
+        .map(|c| if c == '\t' { ' ' } else { c })
+        .filter(|c| {
+            !c.is_control() && !matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+        })
+        .collect();
+    let text = crate::logging::redact::scrub(plain.trim());
+    if text.is_empty() {
+        return None;
+    }
+    Some(match text.char_indices().nth(ERROR_LINE_CHARS) {
+        Some((end, _)) => format!("{}…", &text[..end]),
+        None => text,
+    })
+}
+
+/// The first error line of a worker's terminal output (#3013), for a process that ran `ran`
+/// seconds and ended with `code`: the first line that names an error, else the first line.
+/// `None` unless it failed within [`EARLY_EXIT_SECS`] and said something. A clean exit, an end
+/// without a code and `EX_TEMPFAIL` (75, the provider's own backoff) are no failure.
+#[must_use]
+pub fn early_exit_line(code: Option<u32>, ran: i64, output: &[u8]) -> Option<String> {
+    if code.is_none_or(|c| c == 0 || c == 75) || !(0..EARLY_EXIT_SECS).contains(&ran) {
+        return None;
+    }
+    let mut plain = crate::logging::transcript::Plain::default();
+    let mut text = Vec::new();
+    plain.feed(output, &mut |line| text.extend_from_slice(line));
+    plain.finish(&mut |line| text.extend_from_slice(line));
+    let text = String::from_utf8_lossy(&text);
+    let named = text.lines().find(|line| {
+        let line = line.to_ascii_lowercase();
+        ["error", "fatal", "panic", "fehler"]
+            .iter()
+            .any(|word| line.contains(word))
+    });
+    named
+        .and_then(shown_line)
+        .or_else(|| text.lines().find_map(shown_line))
+}
+
+/// Instant exits in a row of one agent on one machine, all with the same first error line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct EarlyExits {
+    name: String,
+    line: String,
+    count: u32,
+    since: i64,
+    last_at: i64,
+    repo: String,
+}
+
 /// A machine paused for new starts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HostFault {
@@ -334,6 +400,10 @@ pub struct MachineFault {
     /// reason itself is English and shown only on request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cause: Option<String>,
+    /// The first error line of the worker log, when the agent there exits right after every
+    /// start with the same one (#3013): cleaned, shortened and without credentials.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub log_line: Option<String>,
 }
 
 /// What [`Faults::record`] made of a failure.
@@ -354,6 +424,9 @@ pub struct Faults {
     /// comes from the repository's own settings (pre-approved tools, its own hooks) stops every
     /// worker of that repository there, but not the others, so only the repository waits.
     repos: BTreeMap<(String, String), RepoHold>,
+    /// Series of instant exits by host id and agent (#3013). Apart from `hosts`: an accepted
+    /// start ends a pause, but says nothing about a process that dies a second later.
+    early: BTreeMap<(String, &'static str), (crate::agent::AgentKind, EarlyExits)>,
 }
 
 /// How long after a repository's hold ran out without a new start confirmation it is forgotten,
@@ -405,6 +478,70 @@ impl Faults {
                 );
                 Noted::Paused
             }
+        }
+    }
+
+    /// A worker of `agent` for `repo` on `host` (shown as `name`) failed right after its start
+    /// at `now`, its log beginning with `line` ([`early_exit_line`]).
+    pub fn early_exit(
+        &mut self,
+        (host, name): (&str, &str),
+        agent: crate::agent::AgentKind,
+        repo: &str,
+        line: &str,
+        now: i64,
+    ) {
+        let Some(line) = shown_line(line) else {
+            return;
+        };
+        let (_, seen) = self
+            .early
+            .entry((host.to_owned(), agent.program()))
+            .or_insert_with(|| {
+                (
+                    agent,
+                    EarlyExits {
+                        name: name.to_owned(),
+                        line: line.clone(),
+                        count: 0,
+                        since: now,
+                        last_at: now,
+                        repo: repo.to_owned(),
+                    },
+                )
+            });
+        if seen.line != line {
+            seen.line = line;
+            seen.count = 0;
+            seen.since = now;
+        }
+        seen.count = seen.count.saturating_add(1);
+        seen.last_at = now;
+        repo.clone_into(&mut seen.repo);
+    }
+
+    /// A worker of `agent` on `host` ran or ended in another way: the series is over.
+    pub fn early_over(&mut self, host: &str, agent: crate::agent::AgentKind) {
+        self.early.remove(&(host.to_owned(), agent.program()));
+    }
+
+    /// A worker of `agent` started on `host` at `started` still runs at `now`: past
+    /// [`EARLY_EXIT_SECS`] it ends a series that is older than its start.
+    pub fn still_running(
+        &mut self,
+        host: &str,
+        agent: crate::agent::AgentKind,
+        started: i64,
+        now: i64,
+    ) {
+        let key = (host.to_owned(), agent.program());
+        if now.saturating_sub(started) >= EARLY_EXIT_SECS
+            && self
+                .early
+                .get(&key)
+                .is_some_and(|(_, seen)| started >= seen.last_at)
+        {
+            self.early.remove(&key);
         }
     }
 
@@ -512,6 +649,8 @@ impl Faults {
     /// does not end a hold: the confirmation shows only after the start, so the retry counts in
     /// a row until a quiet stretch shows the repository passes it there.
     pub fn forget_repo_holds(&mut self, now: i64) {
+        self.early
+            .retain(|_, (_, seen)| now < seen.last_at + EARLY_EXITS_FORGET_SECS);
         self.repos
             .retain(|_, hold| now < hold.retry_at + REPO_HOLD_FORGET_SECS);
     }
@@ -554,24 +693,60 @@ impl Faults {
         self.hosts.iter()
     }
 
-    /// The paused machines for the status; `local` is this machine's host id.
+    /// The paused machines for the status; `local` is this machine's host id. A machine whose
+    /// agent exited [`NOTICED_FAILURES`] times in a row right after its start with the same
+    /// error line is listed with that line, paused right now or not.
     #[must_use]
     pub fn views(&self, local: &str) -> Vec<MachineFault> {
-        self.hosts
+        let mut views: BTreeMap<&str, MachineFault> = self
+            .hosts
             .iter()
-            .map(|(id, f)| MachineFault {
-                host: f.name.clone(),
-                local: id == local,
-                kind: f.kind,
-                reason: f.reason.clone(),
-                since: f.since,
-                failures: f.failures,
-                retry_at: f.retry_at,
-                agent: f.agent,
-                repo: f.repo.clone(),
-                cause: cause_of(&f.reason).map(str::to_owned),
+            .map(|(id, f)| {
+                let view = MachineFault {
+                    host: f.name.clone(),
+                    local: id == local,
+                    kind: f.kind,
+                    reason: f.reason.clone(),
+                    since: f.since,
+                    failures: f.failures,
+                    retry_at: f.retry_at,
+                    agent: f.agent,
+                    repo: f.repo.clone(),
+                    cause: cause_of(&f.reason).map(str::to_owned),
+                    log_line: None,
+                };
+                (id.as_str(), view)
             })
-            .collect()
+            .collect();
+        for ((id, _), (agent, seen)) in &self.early {
+            if seen.count < NOTICED_FAILURES {
+                continue;
+            }
+            let view = MachineFault {
+                host: seen.name.clone(),
+                local: id == local,
+                kind: FaultKind::StartFailed,
+                reason: seen.line.clone(),
+                since: seen.since,
+                failures: seen.count,
+                retry_at: self.hosts.get(id).map_or(seen.last_at, |f| f.retry_at),
+                agent: Some(*agent),
+                repo: Some(seen.repo.clone()),
+                cause: None,
+                log_line: Some(seen.line.clone()),
+            };
+            // A pause that says more (agent missing, a start confirmation, offline) stays.
+            match views.get(id.as_str()) {
+                Some(other)
+                    if other.kind != FaultKind::StartFailed
+                        || other.cause.is_some()
+                        || (other.log_line.is_some() && other.failures >= view.failures) => {}
+                _ => {
+                    views.insert(id.as_str(), view);
+                }
+            }
+        }
+        views.into_values().collect()
     }
 }
 
@@ -705,12 +880,79 @@ impl Ledger {
 mod tests {
     use super::*;
 
+    #[test]
+    fn the_first_error_line_is_clean_short_and_without_credentials() {
+        let windows = "\x1b[2J\x1b]0;claude\x07The syntax is wrong.\r\nmore\r\n";
+        assert_eq!(
+            early_exit_line(Some(255), 1, windows.as_bytes()).as_deref(),
+            Some("The syntax is wrong.")
+        );
+        let secret = "starting\r\n\x1b[31mError:\x1b[0m Authorization: Bearer abcdef0123456789abcdef\u{202e}\r\n";
+        let line = early_exit_line(Some(1), 0, secret.as_bytes()).unwrap();
+        assert!(line.starts_with("Error:"), "{line}");
+        assert!(
+            !line.contains("abcdef0123456789") && !line.chars().any(char::is_control),
+            "{line}"
+        );
+        assert!(!line.contains('\u{202e}'));
+        let long = early_exit_line(Some(1), 0, "ä".repeat(900).as_bytes()).unwrap();
+        assert_eq!(long.chars().count(), ERROR_LINE_CHARS + 1);
+        for (code, ran) in [
+            (Some(0), 1),
+            (Some(75), 1),
+            (None, 1),
+            (Some(1), EARLY_EXIT_SECS),
+        ] {
+            assert_eq!(early_exit_line(code, ran, b"boom"), None, "{code:?} {ran}");
+        }
+        assert_eq!(early_exit_line(Some(1), 1, b"\r\n  \r\n"), None);
+    }
+
+    #[test]
+    fn repeated_instant_exits_with_one_line_are_listed_with_it() {
+        use crate::agent::AgentKind::{ClaudeCode, Codex};
+        let mut faults = Faults::default();
+        let die = |faults: &mut Faults, line: &str, now| {
+            faults.early_exit(("win", "winbox"), ClaudeCode, "o/r", line, now);
+        };
+        die(&mut faults, "syntax", 10);
+        die(&mut faults, "syntax", 20);
+        assert!(faults.views("local").is_empty(), "too few to say");
+        // An accepted start ends the pause, not the series; another agent's run neither.
+        faults.record("win", "winbox", FaultKind::StartFailed, "exit 255", 20);
+        faults.resume("win");
+        faults.early_over("win", Codex);
+        faults.still_running("win", ClaudeCode, 25, 30);
+        die(&mut faults, "syntax", 30);
+        let view = faults.views("local").remove(0);
+        assert_eq!((view.host.as_str(), view.local), ("winbox", false));
+        assert_eq!(view.log_line.as_deref(), Some("syntax"));
+        assert_eq!((view.failures, view.kind), (3, FaultKind::StartFailed));
+        // A worker that stays up ends it; another line starts over; a late end clears it.
+        faults.still_running("win", ClaudeCode, 40, 40 + EARLY_EXIT_SECS);
+        assert!(faults.views("local").is_empty());
+        for now in [50, 51, 52] {
+            die(&mut faults, "a", now);
+        }
+        die(&mut faults, "b", 53);
+        assert!(faults.views("local").is_empty());
+        die(&mut faults, "b", 54);
+        die(&mut faults, "b", 55);
+        faults.early_over("win", ClaudeCode);
+        assert!(faults.views("local").is_empty());
+        for now in [60, 61, 62] {
+            die(&mut faults, "c", now);
+        }
+        faults.forget_repo_holds(62 + EARLY_EXITS_FORGET_SECS);
+        assert!(faults.views("local").is_empty());
+    }
+
     /// #2068: git here was refused the network before it reached the forge.
     #[test]
     fn a_local_network_error_of_git_is_this_computers() {
         for local in [
-            "git fetch failed: fatal: unable to access 'http://192.0.2.10:3300/o/r.git/': \
-             Failed to connect to 192.0.2.10 port 3300 after 0 ms: Couldn't connect to server",
+            "git fetch failed: fatal: unable to access 'http://192.168.50.222:3300/o/r.git/': \
+             Failed to connect to 192.168.50.222 port 3300 after 0 ms: Couldn't connect to server",
             "fatal: unable to access 'http://forge.local:3300/o/r.git/': Failed to connect to \
              forge.local port 3300 after 1 ms: No route to host",
             "connect: Network is unreachable",

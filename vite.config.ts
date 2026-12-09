@@ -46,7 +46,7 @@ export default defineConfig(({ mode }) => ({
     port: 1420,
     strictPort: true,
     host: host ?? false,
-    ...(host === undefined ? {} : { hmr: { protocol: "ws", host, port: 1421 } }),
+    ...(host === undefined ? {} : { ws: { protocol: "ws", host, port: 1421 } }),
     watch: {
       // Agent worktrees under the root's .claude/ contain their own index.html/tsconfig and would trigger reloads.
       ignored: ["**/src-tauri/**", "**/crates/**", "**/target/**", isRootClaudePath],
@@ -58,9 +58,9 @@ export default defineConfig(({ mode }) => ({
     // The phone web app (#1687) is a second page of the same build; the desktop's phone access
     // serves it from the app's embedded files (src-tauri/src/mobile.rs).
     ...(mode === "mobile-app"
-      ? { outDir: "dist-mobile", rollupOptions: { input: { mobile: "mobile.html" } } }
+      ? { outDir: "dist-mobile", rolldownOptions: { input: { mobile: "mobile.html" } } }
       : {
-          rollupOptions: {
+          rolldownOptions: {
             input: { main: "index.html", mobile: "mobile.html" } as Record<string, string>,
           },
         }),

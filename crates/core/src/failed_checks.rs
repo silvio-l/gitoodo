@@ -420,13 +420,16 @@ mod tests {
     /// redacted: no escape sequences, timestamps, tokens, credential values or private keys.
     #[test]
     fn an_excerpt_is_plain_redacted_and_small() {
+        // Split so the fixtures never read as real secrets in the source.
+        const AWS: &str = concat!("AKIA", "IOSFODNN7EXAMPLE");
+        const PEM: &str = concat!("-----BEGIN OPENSSH ", "PRIVATE KEY-----");
         let raw = format!(
             "\u{feff}2026-11-23T08:01:02.1234567Z \x1b[32mok\x1b[0m step one\n\
              2026-11-23T08:01:03.0000000Z push to https://ci:{TOKEN}@git.example.org/o/r\n\
              export API_TOKEN={TOKEN}\n\
              DB_PASSWORD: \"hunter2-long\"\n\
-             key REDACTED used\n\
-             -----REDACTED PRIVATE KEY-----\nb3BlbnNzaC1rZXk\n-----END OPENSSH PRIVATE KEY-----\n\
+             key {AWS} used\n\
+             {PEM}\nb3BlbnNzaC1rZXk\n-----END OPENSSH PRIVATE KEY-----\n\
              progress 10%\rprogress 100%\n\n\n\
              assert token == expected\n\
              error: test failed"
@@ -435,7 +438,7 @@ mod tests {
         for secret in [
             TOKEN,
             "hunter2",
-            "REDACTED",
+            concat!("AK", "IAIOSFODNN7EXAMPLE"),
             "b3BlbnNzaC1rZXk",
             "\x1b",
             "2026-11-23T",

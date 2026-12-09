@@ -271,11 +271,30 @@ pub(super) fn hook_reason(hooks: &HookState) -> Option<(NoResultReason, Option<S
 
 /// Failed starts read off the last lines of agents that exited before their session came up,
 /// keyed by issue, for `after_no_result`.
-#[derive(Debug, Default)]
-pub(super) struct StartFailures(Mutex<HashMap<String, (String, StartFailure)>>);
+#[derive(Debug)]
+pub(super) struct StartFailures<T = StartFailure>(Mutex<HashMap<String, (String, T)>>);
 
-impl StartFailures {
-    pub(super) fn put(&self, key: &str, run_id: &str, failure: StartFailure) {
+impl<T> Default for StartFailures<T> {
+    fn default() -> Self {
+        Self(Mutex::new(HashMap::new()))
+    }
+}
+
+impl<T> StartFailures<T> {
+    /// Notes what the newest end of `key`'s run says; nothing forgets an earlier note.
+    pub(super) fn set(&self, key: &str, run_id: &str, said: Option<T>) {
+        match said {
+            Some(said) => self.put(key, run_id, said),
+            None => {
+                self.0
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .remove(key);
+            }
+        }
+    }
+
+    pub(super) fn put(&self, key: &str, run_id: &str, failure: T) {
         self.0
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -283,7 +302,7 @@ impl StartFailures {
     }
 
     /// The failure noted for `key`'s run `run_id`, forgotten once taken.
-    pub(super) fn take(&self, key: &str, run_id: &str) -> Option<StartFailure> {
+    pub(super) fn take(&self, key: &str, run_id: &str) -> Option<T> {
         let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         match all.remove(key) {
             Some((id, failure)) if id == run_id => Some(failure),

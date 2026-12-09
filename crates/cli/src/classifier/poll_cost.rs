@@ -120,6 +120,7 @@ async fn steady_forge() -> MockServer {
             json!([{"id": 1, "title": "v1.0", "state": "open", "due_on": null}]),
         )
         .await;
+        get(&server, &format!("{base}/tags"), json!([])).await;
         get(&server, &format!("{base}/labels"), json!(labels)).await;
         get(
             &server,
@@ -270,8 +271,14 @@ async fn a_poll_reads_each_repo_once_and_later_polls_less() {
     // after the first, whatever the repository's size; before #1456 one request per 50 issues.
     // The comments edited since the last poll are one more read per repository (f60d3a042): it
     // lets kept comments last two hours instead of rereading every issue's every ten minutes.
-    assert!(first <= REPOS * 16, "first poll: {first_routes:#?}");
+    // The tags of a repository with an open release are one more read, then kept for ten
+    // minutes (#2990).
+    assert!(first <= REPOS * 17, "first poll: {first_routes:#?}");
     assert!(second <= REPOS * 10, "later poll: {second_routes:#?}");
+    assert!(
+        second_routes.keys().all(|r| !r.ends_with("/tags")),
+        "kept tags are not read again: {second_routes:#?}"
+    );
     let whole: Vec<String> = server.received_requests().await.unwrap_or_default()[seen..]
         .iter()
         .filter(|r| r.url.path().ends_with("/issues"))

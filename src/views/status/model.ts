@@ -14,6 +14,7 @@
 // A message is shown only while it holds; an error older than the part's last success is gone.
 // A fault Gitoodo retries by itself shows only once it lasts (#1491, `persistence.ts`).
 
+import { sleepState, type SleepWait } from "../../core/hostSleep";
 import { AGENT_NAME } from "../../core/aiModels";
 import type {
   ActivityCause,
@@ -155,6 +156,7 @@ export type FixAction =
 export type Note =
   /** Ready issues wait for a worker machine with their system; they start once one is there. */
   | { readonly kind: "machine_wait"; readonly count: number }
+  | { readonly kind: "sleep_wait"; readonly waits: readonly SleepWait[] }
   /** The usage limit holds new workers back until `until` (epoch ms, `null` unknown). */
   | { readonly kind: "usage_limit"; readonly until: number | null }
   /** The orchestrator switch is off: nothing new starts. */
@@ -212,6 +214,8 @@ export interface MachineParams {
   readonly since?: number;
   /** What the fault's reason says beyond its kind (`fault::cause_of`), e.g. `start_confirmation`. */
   readonly cause?: string;
+  /** The first error line of a worker that dies at once there, and its machine (#3013). */
+  readonly exit?: { readonly machine: string; readonly line: string };
 }
 
 export interface LastError {
@@ -798,7 +802,10 @@ function workerList(input: HealthInput): ComponentHealth {
   }
   // Desktop work waits for a permission only the person can grant (#1451), also while other
   // workers run; the one action asks the system for it.
-  const access = input.paused === true ? null : desktopAccessProblem(input.desktopAccess ?? null);
+  const access =
+    input.paused === true
+      ? null
+      : desktopAccessProblem(activeDesktopAccess(input.desktopAccess, status));
   if (access !== null) return part("needs_you", { lastError: access });
   const disk =
     input.paused === true || input.hygiene?.unlinked_files === undefined
@@ -826,8 +833,12 @@ function workerList(input: HealthInput): ComponentHealth {
       },
     });
   }
+  const sleepNote =
+    waiting?.sleepWaits === undefined
+      ? null
+      : ({ kind: "sleep_wait", waits: waiting.sleepWaits } as const);
   if (list.length > 0 && summary === null) {
-    return part("running", low ? { note: lowNote } : {});
+    return part("running", { note: low ? lowNote : sleepNote });
   }
   // Without a running dispatcher the dispatcher's own row says why; no worker can start.
   if (input.workers?.state !== "running") return part("stopped");
@@ -863,6 +874,7 @@ function workerList(input: HealthInput): ComponentHealth {
   }
   const cleaning = buildCleaningCount(status);
   if (cleaning > 0) return part("idle", { note: { kind: "build_cleaning", count: cleaning } });
+  if (sleepNote !== null) return part("idle", { note: sleepNote });
   const machineWaits = status?.host_wait_reasons?.no_platform ?? 0;
   // Ready issues that wait for a machine with their system say so (#871); issues waiting for a free
   // slot start by themselves and need no word (#924).
@@ -873,6 +885,20 @@ function workerList(input: HealthInput): ComponentHealth {
 
 /** The states of a worker machine's session that only a person there can end (Windows). */
 export const SESSION_FAULTS: readonly string[] = ["session_stuck", "interactive_session"];
+
+function activeDesktopAccess(
+  access: readonly MachineAccess[] | null | undefined,
+  status: DispatcherStatus | null,
+): readonly MachineAccess[] | null {
+  if (access === null || access === undefined) return null;
+  return access.flatMap((entry) => {
+    if (entry.host === undefined || sleepState(status?.host_sleep?.[entry.host]) === undefined) {
+      return [entry];
+    }
+    const missing = entry.missing.filter((name) => !SESSION_FAULTS.includes(name));
+    return missing.length === 0 ? [] : [{ ...entry, missing }];
+  });
+}
 
 /**
  * The first missing desktop permission of the workers (#1451): a worker machine whose desktop
@@ -988,7 +1014,9 @@ function machineFault(status: DispatcherStatus | null, now: number): LastError |
   if (fault === undefined) {
     // A worker machine left without any signed-in agent (#1259): said before a start fails
     // there, with the way to its transfer and sign-in actions.
-    const host = status?.stranded?.[0];
+    const host = status?.stranded?.find(
+      (name) => sleepState(status.host_sleep?.[name]) === undefined,
+    );
     if (host === undefined) return null;
     return {
       problem: "host_signed_out",
@@ -1034,7 +1062,12 @@ function isOutdated(fault: MachineFault): boolean {
  * confirmation need the user at once.
  */
 function faultNeedsYou(fault: MachineFault, status: DispatcherStatus | null): boolean {
-  if (!fault.local && fault.kind === "unreachable") return false;
+  if (
+    !fault.local &&
+    (fault.kind === "unreachable" || sleepState(status?.host_sleep?.[fault.host]) !== undefined)
+  ) {
+    return false;
+  }
   if (isOutdated(fault)) {
     const update = status?.machine_updates?.find((u) => u.host === fault.host);
     return update !== undefined && !UPDATING.has(update.phase);
@@ -1074,6 +1107,9 @@ export function machineFaultParts(fault: MachineFault): {
     ...(fault.repo === undefined ? {} : { repo: fault.repo }),
     ...(fault.cause === undefined ? {} : { cause: fault.cause }),
     reason: readableReason(fault.reason),
+    ...(fault.log_line === undefined
+      ? {}
+      : { exit: { machine: fault.host, line: fault.log_line } }),
   };
   return { problem, params };
 }

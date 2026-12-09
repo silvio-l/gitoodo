@@ -3,6 +3,7 @@
 
 import { CHANGE_COMMANDS, noteChange } from "../core/changes";
 import { TRIAGE_RULES_MAX } from "../core/triage";
+import { applyDemoFinding, withDemoFinding } from "./demo/findings";
 import { demoPollNow, demoPollTimes } from "./demo/pollClock";
 import { copiesHandlers } from "./demo/copies";
 import { promptHandlers } from "./demo/prompts";
@@ -393,22 +394,25 @@ function demoModel(
       : undefined;
   return {
     ...resolved,
-    repos: resolved.repos.map((repo) => ({
-      ...repo,
-      state:
-        demoStates.get(stateKey(repo.account_id, repo.full_name)) ??
-        (demoFresh() ? "observed" : repo.state),
-      ...(repo.full_name === broken
-        ? {
-            poll_error: "not found (404)",
-            poll_problem: {
-              kind: "worker_access" as const,
-              account_id: DEMO_BOT.id,
-              login: DEMO_BOT.login,
-            },
-          }
-        : {}),
-    })),
+    repos: resolved.repos.map((plain, index) => {
+      const repo = withDemoFinding(plain, index === 0);
+      return {
+        ...repo,
+        state:
+          demoStates.get(stateKey(repo.account_id, repo.full_name)) ??
+          (demoFresh() ? "observed" : repo.state),
+        ...(repo.full_name === broken
+          ? {
+              poll_error: "not found (404)",
+              poll_problem: {
+                kind: "worker_access" as const,
+                account_id: DEMO_BOT.id,
+                login: DEMO_BOT.login,
+              },
+            }
+          : {}),
+      };
+    }),
   };
 }
 
@@ -3015,6 +3019,13 @@ export const handlers: Readonly<Record<string, Handler>> = {
     arch: "aarch64",
   }),
   build_variant: () => ({ store: false, os: "other" }),
+  full_disk_access_status: () => ({
+    supported: false,
+    app: null,
+    classifier: null,
+    dispatcher: null,
+    needed: false,
+  }),
   get_window_mode: () => "detached",
   notification_permission: () => "unknown",
   notification_status: () => "unknown",
@@ -3451,6 +3462,7 @@ export const handlers: Readonly<Record<string, Handler>> = {
     demoLabels = demoLabels.filter((l) => l !== hit);
     return { removed: hit?.count ?? 0, failed: [] };
   },
+  hosts_wake: unsupported,
   host_probe: () => ({
     state: "online",
     version: "0.0.0-demo",
@@ -3660,7 +3672,11 @@ export const handlers: Readonly<Record<string, Handler>> = {
   choose_claude_dir: unsupported,
   choose_folder: unsupported,
   setup_create_labels: () => 0,
-  apply_finding: unsupported,
+  apply_finding: (args) => {
+    const moved = applyDemoFinding(args);
+    demoRepublish();
+    return moved;
+  },
   change_issue_labels: (args) => args["change"],
   priority_labels: () => DEFAULT_PRIORITY_NAMES,
   set_issue_priority: demoSetPriority,

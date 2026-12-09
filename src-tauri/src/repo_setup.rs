@@ -752,8 +752,8 @@ mod tests {
             }
         );
         assert_eq!(
-            author_of("me", "http://192.0.2.10:3300").email,
-            "me@users.noreply.192.0.2.10"
+            author_of("me", "http://192.168.50.2:3300").email,
+            "me@users.noreply.192.168.50.2"
         );
     }
 

@@ -1,7 +1,18 @@
-import { describe, expect, it } from "vitest";
-import type { HostState } from "../../core/hostsApi";
-import type { DispatcherStatus, DispatcherStatusReply } from "../../core/types";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
 import {
+  hostProbe,
+  hostsWake,
+  type HostEntry,
+  type HostState,
+  type LocalHost,
+} from "../../core/hostsApi";
+import { tauriPlatform } from "../../platform/tauri";
+import type { DispatcherStatus, DispatcherStatusReply } from "../../core/types";
+import { HostRow } from "./HostsPage";
+import {
+  afterFailedWakeCall,
   chipOf,
   errorTitle,
   failureOf,
@@ -66,6 +77,291 @@ describe("hosts", () => {
     expect(chipOf({ phase: "done", state: waiting })).toBe("updating");
     expect(chipOf({ phase: "checking" })).toBe("checking");
     expect(chipOf({ phase: "failed", reason: null, message: "x" })).toBe("error");
+  });
+
+  it("puts the fleet sleep state ahead of stale checks", () => {
+    const probe = { phase: "failed", reason: "unreachable", message: "timeout" } as const;
+    expect(chipOf(probe, undefined, "sleeping")).toBe("sleeping");
+    expect(chipOf(probe, undefined, "waking")).toBe("waking");
+    expect(chipOf(probe)).toBe("error");
+  });
+
+  it("uses the passive command for a check and wakes only the selected machine", async () => {
+    const invoke = vi.spyOn(tauriPlatform, "invoke").mockResolvedValue({ state: "sleeping" });
+    try {
+      await expect(hostProbe("lab")).resolves.toEqual({ state: "sleeping" });
+      invoke.mockResolvedValue(online);
+      await expect(hostsWake("lab")).resolves.toEqual(online);
+      expect(invoke.mock.calls).toEqual([
+        ["host_probe", { name: "lab" }],
+        ["hosts_wake", { name: "lab" }],
+      ]);
+    } finally {
+      invoke.mockRestore();
+    }
+  });
+
+  it("hides passive reachability errors while sleeping, yet shows manual action failures", () => {
+    const noop = () => undefined;
+    const host: HostEntry = {
+      name: "lab",
+      ssh: "me@lab",
+      max_workers: null,
+      agents_off: [],
+      checked: null,
+      desktop: { at: 1, error: "desktop rollout stale" },
+      desktop_use: { mode: "always" },
+      role: "test",
+    };
+    const local: LocalHost = {
+      name: "studio",
+      aliases: [],
+      os: "macos",
+      max_workers: null,
+      auto_workers: 4,
+      desktop_use: { mode: "off" },
+    };
+    const unreachable: HostState = {
+      state: "unreachable",
+      message: "ssh: connect to host lab port 22: Operation timed out",
+      cause: "no_answer",
+    };
+    const renderRow = (overrides: Partial<Parameters<typeof HostRow>[0]>) =>
+      renderToStaticMarkup(
+        createElement(HostRow, {
+          host,
+          appVersion: "1.2.3",
+          probe: { phase: "done", state: unreachable },
+          upkeep: { kind: "manual" },
+          sleep: "sleeping",
+          onWake: noop,
+          work: null,
+          problem: null,
+          fault: null,
+          signedOut: [],
+          dispatcher: null,
+          onLoginTransfer: noop,
+          onCarry: noop,
+          onCarryRetry: noop,
+          accounts: [],
+          onCiRunnerChanged: noop,
+          confirming: false,
+          edit: {
+            open: false,
+            hosts: [host],
+            local,
+            onOpen: noop,
+            onClose: noop,
+            onSave: () => Promise.resolve(null),
+          },
+          aliases: [],
+          relabelling: null,
+          relabelProblem: null,
+          onRelabel: noop,
+          coresPerWorker: 2,
+          onMaxWorkers: noop,
+          onRole: noop,
+          onOpenWorkerAgents: noop,
+          onDesktopUse: noop,
+          onInstall: noop,
+          onRecheck: noop,
+          onDesktopApproved: noop,
+          onAskRemove: noop,
+          onCancelRemove: noop,
+          onRemove: noop,
+          ...overrides,
+        }),
+      );
+
+    // Quiet while sleeping: passive probe/desktop problems stay hidden, Wake now is offered.
+    const sleepingHtml = renderRow({});
+    expect(sleepingHtml).not.toContain('data-testid="settings-hosts-host-lab-problem"');
+    expect(sleepingHtml).toContain('data-testid="settings-hosts-host-lab-wake"');
+
+    // Manual action failure on a sleeping row (saving settings or removing) must still show.
+    const actionFailedHtml = renderRow({
+      problem: { reason: null, message: "orchestration.json: permission denied" },
+    });
+    expect(actionFailedHtml).toContain('data-testid="settings-hosts-host-lab-problem"');
+    expect(actionFailedHtml).toContain("orchestration.json: permission denied");
+  });
+
+  it("keeps Wake now available after a failed wake attempt until the host answers", () => {
+    const noop = () => undefined;
+    const host: HostEntry = {
+      name: "lab",
+      ssh: "me@lab",
+      max_workers: null,
+      agents_off: [],
+      checked: null,
+      desktop: null,
+      desktop_use: { mode: "always" },
+      role: "test",
+    };
+    const local: LocalHost = {
+      name: "studio",
+      aliases: [],
+      os: "macos",
+      max_workers: null,
+      auto_workers: 4,
+      desktop_use: { mode: "off" },
+    };
+    const unreachable: HostState = {
+      state: "unreachable",
+      message: "ssh: connect to host lab port 22: Operation timed out",
+      cause: "no_answer",
+    };
+    const renderRow = (overrides: Partial<Parameters<typeof HostRow>[0]>) =>
+      renderToStaticMarkup(
+        createElement(HostRow, {
+          host,
+          appVersion: "1.2.3",
+          probe: { phase: "done", state: unreachable },
+          upkeep: { kind: "manual" },
+          sleep: undefined,
+          onWake: noop,
+          work: null,
+          problem: null,
+          fault: null,
+          signedOut: [],
+          dispatcher: null,
+          onLoginTransfer: noop,
+          onCarry: noop,
+          onCarryRetry: noop,
+          accounts: [],
+          onCiRunnerChanged: noop,
+          confirming: false,
+          edit: {
+            open: false,
+            hosts: [host],
+            local,
+            onOpen: noop,
+            onClose: noop,
+            onSave: () => Promise.resolve(null),
+          },
+          aliases: [],
+          relabelling: null,
+          relabelProblem: null,
+          onRelabel: noop,
+          coresPerWorker: 2,
+          onMaxWorkers: noop,
+          onRole: noop,
+          onOpenWorkerAgents: noop,
+          onDesktopUse: noop,
+          onInstall: noop,
+          onRecheck: noop,
+          onDesktopApproved: noop,
+          onAskRemove: noop,
+          onCancelRemove: noop,
+          onRemove: noop,
+          ...overrides,
+        }),
+      );
+
+    // After a failed wake attempt (dispatcher or standalone), the row is offline AND still offers Wake now.
+    const dispatcherRetryHtml = renderRow({
+      fleetSleep: { sleeping: false, waking: false, wake_failed: true },
+    });
+    expect(dispatcherRetryHtml).toContain('data-testid="settings-hosts-host-lab-problem"');
+    expect(dispatcherRetryHtml).toContain('data-testid="settings-hosts-host-lab-wake"');
+
+    const standaloneRetryHtml = renderRow({
+      wakeFailed: true,
+    });
+    expect(standaloneRetryHtml).toContain('data-testid="settings-hosts-host-lab-wake"');
+
+    // An ordinary unreachable machine that never slept or failed login does not offer Wake now.
+    const loginRefusedHtml = renderRow({
+      fleetSleep: { sleeping: false, waking: false, wake_failed: true },
+      probe: {
+        phase: "done",
+        state: { state: "unreachable", message: "Permission denied", cause: "login_refused" },
+      },
+    });
+    expect(loginRefusedHtml).not.toContain('data-testid="settings-hosts-host-lab-wake"');
+
+    // A sleeping machine without a usable Wake-on-LAN plan shows Asleep calmly without Wake now.
+    const unwakeableSleepingHtml = renderRow({
+      sleep: "sleeping",
+      probe: { phase: "sleeping", wakeable: false },
+    });
+    expect(unwakeableSleepingHtml).toContain('data-state="sleeping"');
+    expect(unwakeableSleepingHtml).not.toContain('data-testid="settings-hosts-host-lab-wake"');
+  });
+
+  it("drops a stale wake_failed row problem once the host answers online", () => {
+    const noop = () => undefined;
+    const host: HostEntry = {
+      name: "lab",
+      ssh: "me@lab",
+      max_workers: null,
+      agents_off: [],
+      checked: null,
+      desktop: null,
+      desktop_use: { mode: "always" },
+      role: "test",
+    };
+    const local: LocalHost = {
+      name: "studio",
+      aliases: [],
+      os: "macos",
+      max_workers: null,
+      auto_workers: 4,
+      desktop_use: { mode: "off" },
+    };
+    const html = renderToStaticMarkup(
+      createElement(HostRow, {
+        host,
+        appVersion: "1.2.3",
+        probe: { phase: "done", state: online },
+        upkeep: { kind: "manual" },
+        sleep: undefined,
+        onWake: noop,
+        work: null,
+        problem: { reason: "wake_failed", message: "timed out" },
+        fault: null,
+        signedOut: [],
+        dispatcher: null,
+        onLoginTransfer: noop,
+        onCarry: noop,
+        onCarryRetry: noop,
+        accounts: [],
+        onCiRunnerChanged: noop,
+        confirming: false,
+        edit: {
+          open: false,
+          hosts: [host],
+          local,
+          onOpen: noop,
+          onClose: noop,
+          onSave: () => Promise.resolve(null),
+        },
+        aliases: [],
+        relabelling: null,
+        relabelProblem: null,
+        onRelabel: noop,
+        coresPerWorker: 2,
+        onMaxWorkers: noop,
+        onRole: noop,
+        onOpenWorkerAgents: noop,
+        onDesktopUse: noop,
+        onInstall: noop,
+        onRecheck: noop,
+        onDesktopApproved: noop,
+        onAskRemove: noop,
+        onCancelRemove: noop,
+        onRemove: noop,
+      }),
+    );
+    expect(html).toContain('data-state="online"');
+    expect(html).not.toContain('data-testid="settings-hosts-host-lab-problem"');
+    expect(
+      afterFailedWakeCall({ message: "wake timed out" }, { phase: "done", state: online }),
+    ).toEqual({
+      probe: { phase: "done", state: online },
+      wakeFailed: false,
+      problem: null,
+    });
   });
 
   it("says whether a machine is current; the version is only a detail", () => {

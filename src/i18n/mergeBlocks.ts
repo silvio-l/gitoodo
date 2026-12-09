@@ -40,6 +40,10 @@ export const mergeBlocks = defineMessages({
       "Gitoodo hat die Prüfung für diesen Commit neu angestoßen (Versuche: {reruns}), ein Ergebnis kam trotzdem nicht.",
     notRunFailed:
       "Gitoodo konnte die Prüfung für diesen Commit nicht neu anstoßen: Die Forge hat es abgelehnt.",
+    causeCheckBehind:
+      "Der Pflicht-Check {checks} lief nicht, weil der Branch dieser PR hinter {branch} liegt und vermutlich älter ist als der Workflow. Deine Hausregeln verbieten Gitoodo, ihn nachzuziehen.",
+    hintCheckBehind:
+      "Hole {branch} in den Branch der PR (Rebase oder Merge) und pushe ihn. Sobald der Check grün ist, mergt Gitoodo.",
     hintCheckNotRun:
       "Stoße die Prüfung noch einmal an oder sieh in der PR nach, warum die Pipeline für diesen Commit nicht lief. Ein neuer Push startet sie ebenfalls. Sobald sie grün ist, mergt Gitoodo.",
     rerun: "Prüfung neu anstoßen",
@@ -54,7 +58,10 @@ export const mergeBlocks = defineMessages({
     promiseNotRun: "{promise}: nicht gelaufen",
     promiseFailed: "{promise}: fehlgeschlagen",
     hintPromise:
-      "Gib das Issue mit einer Anweisung an den Worker zurück, damit er die Prüfung ausführt, oder merge selbst auf der Forge. Mit „- merge: allow“ in .gitoodo/promises.md wartet der Merge nicht auf die Zusagen.",
+      "Gitoodo hat die Prüfung für diesen Stand nicht erfolgreich abgeschlossen. „Prüfung ausführen lassen“ schickt den Worker noch einmal los. „Trotzdem mergen“ gilt nur für diesen Commit; ein neuer Commit wird neu geprüft.",
+    promiseRerun: "Prüfung ausführen lassen",
+    promiseWaive: "Trotzdem mergen",
+    promiseRequested: "Gitoodo setzt das gleich um.",
     hintServer:
       "Gitoodo versucht es weiter, in wachsenden Abständen. Hält der Fehler an, öffne die PR und sieh nach, ob die Forge sie mergen kann.",
     fineTitle: "Geprüft und in Ordnung:",
@@ -110,6 +117,10 @@ export const mergeBlocks = defineMessages({
     notRunTried:
       "Gitoodo started the check again for this commit (attempts: {reruns}); still no result came.",
     notRunFailed: "Gitoodo could not start the check again for this commit: the forge refused.",
+    causeCheckBehind:
+      "The required check {checks} did not run because the branch of this pull request is behind {branch} and probably older than the workflow. Your house rules keep Gitoodo from updating it.",
+    hintCheckBehind:
+      "Bring {branch} into the pull request branch (rebase or merge) and push it. Once the check is green, Gitoodo merges.",
     hintCheckNotRun:
       "Start the check again, or look in the pull request why the pipeline did not run for this commit. A new push starts it too. Once it is green, Gitoodo merges.",
     rerun: "Start the check again",
@@ -124,7 +135,10 @@ export const mergeBlocks = defineMessages({
     promiseNotRun: "{promise}: not run",
     promiseFailed: "{promise}: failed",
     hintPromise:
-      "Hand the issue back to the worker with an instruction to run the check, or merge it yourself on the forge. With “- merge: allow” in .gitoodo/promises.md the merge does not wait for the promises.",
+      "Gitoodo could not get the check done for this commit on its own. “Run the check” sends the worker back once more. “Merge anyway” holds for this commit only; a new commit is checked again.",
+    promiseRerun: "Run the check",
+    promiseWaive: "Merge anyway",
+    promiseRequested: "Gitoodo acts on it shortly.",
     hintServer:
       "Gitoodo keeps trying, at growing intervals. If the error stays, open the pull request and see whether the forge can merge it.",
     fineTitle: "Checked and fine:",
@@ -184,6 +198,10 @@ export const mergeBlocksEs: Texts = {
     "Gitoodo volvió a lanzar la comprobación para este commit (intentos: {reruns}); aun así no llegó ningún resultado.",
   notRunFailed:
     "Gitoodo no pudo volver a lanzar la comprobación para este commit: la forja lo rechazó.",
+  causeCheckBehind:
+    "El check obligatorio {checks} no se ejecutó porque la rama de este pull request está por detrás de {branch} y probablemente es más antigua que el workflow. Las reglas de tu repositorio impiden que Gitoodo la actualice.",
+  hintCheckBehind:
+    "Incorpora {branch} a la rama del pull request (rebase o merge) y haz push. En cuanto el check esté en verde, Gitoodo fusiona.",
   hintCheckNotRun:
     "Vuelve a lanzar la comprobación o mira en el pull request por qué la pipeline no se ejecutó para este commit. Un nuevo push también la inicia. En cuanto esté en verde, Gitoodo fusiona.",
   rerun: "Volver a lanzar la comprobación",
@@ -198,7 +216,10 @@ export const mergeBlocksEs: Texts = {
   promiseNotRun: "{promise}: no ejecutada",
   promiseFailed: "{promise}: fallida",
   hintPromise:
-    "Devuelve el issue al worker con la instrucción de ejecutar la comprobación, o fusiónala tú en la forja. Con «- merge: allow» en .gitoodo/promises.md la fusión no espera a los compromisos.",
+    "Gitoodo no logró completar la comprobación de este commit por sí solo. «Ejecutar la comprobación» vuelve a enviar al worker. «Fusionar igualmente» vale solo para este commit; un commit nuevo se comprueba de nuevo.",
+  promiseRerun: "Ejecutar la comprobación",
+  promiseWaive: "Fusionar igualmente",
+  promiseRequested: "Gitoodo lo aplica en breve.",
   hintServer:
     "Gitoodo sigue intentándolo, con intervalos cada vez mayores. Si el error persiste, abre el pull request y comprueba si la forja puede fusionarlo.",
   fineTitle: "Comprobado y correcto:",
@@ -250,6 +271,10 @@ export const mergeBlocksZhHans: Texts = {
     "必需检查 {checks} 在其他提交上会报告，但没有针对此拉取请求的最新提交运行。设置没有问题。",
   notRunTried: "Gitoodo 已为此提交重新启动检查（尝试次数：{reruns}），但仍然没有结果。",
   notRunFailed: "Gitoodo 无法为此提交重新启动检查：代码托管平台拒绝了。",
+  causeCheckBehind:
+    "必需检查 {checks} 未运行，因为此拉取请求的分支落后于 {branch}，很可能比工作流还旧。Repo 的内部规则不允许 Gitoodo 更新它。",
+  hintCheckBehind:
+    "将 {branch} 合入拉取请求分支（变基或合并）并推送。检查通过后，Gitoodo 就会合并。",
   hintCheckNotRun:
     "再次启动检查，或在拉取请求中查看流水线为何没有为此提交运行。新的推送也会启动它。一旦通过，Gitoodo 就会合并。",
   rerun: "重新启动检查",
@@ -263,7 +288,10 @@ export const mergeBlocksZhHans: Texts = {
   promiseNotRun: "{promise}：未运行",
   promiseFailed: "{promise}：失败",
   hintPromise:
-    "把 Issue 连同运行检查的指示交还给 Worker，或在代码托管平台上自行合并。在 .gitoodo/promises.md 中写入“- merge: allow”后，合并不再等待承诺。",
+    "Gitoodo 自己未能完成此提交的检查。“运行检查”会再次让 Worker 去执行。“仍然合并”只对此提交有效，新的提交会重新检查。",
+  promiseRerun: "运行检查",
+  promiseWaive: "仍然合并",
+  promiseRequested: "Gitoodo 很快会处理。",
   hintServer:
     "Gitoodo 会以逐渐拉长的间隔继续尝试。如果错误持续，请打开拉取请求，查看代码托管平台能否合并它。",
   fineTitle: "已检查且正常：",
@@ -318,6 +346,10 @@ export const mergeBlocksHi: Texts = {
   notRunTried:
     "Gitoodo ने इस कमिट के लिए जाँच फिर से शुरू की (प्रयास: {reruns}), फिर भी कोई परिणाम नहीं आया।",
   notRunFailed: "Gitoodo इस कमिट के लिए जाँच फिर से शुरू नहीं कर सका: फ़ोर्ज ने मना कर दिया।",
+  causeCheckBehind:
+    "आवश्यक जाँच {checks} नहीं चली, क्योंकि इस पुल रिक्वेस्ट की ब्रांच {branch} से पीछे है और शायद वर्कफ़्लो से पुरानी है। आपके रिपॉज़िटरी के नियम Gitoodo को इसे अपडेट करने से रोकते हैं।",
+  hintCheckBehind:
+    "{branch} को पुल रिक्वेस्ट की ब्रांच में लाएँ (rebase या merge) और पुश करें। जाँच पास होते ही Gitoodo मर्ज करेगा।",
   hintCheckNotRun:
     "जाँच फिर से शुरू करें, या पुल रिक्वेस्ट में देखें कि पाइपलाइन इस कमिट के लिए क्यों नहीं चली। नया पुश भी इसे शुरू करता है। सफल होते ही Gitoodo मर्ज करता है।",
   rerun: "जाँच फिर से शुरू करें",
@@ -332,7 +364,10 @@ export const mergeBlocksHi: Texts = {
   promiseNotRun: "{promise}: नहीं चली",
   promiseFailed: "{promise}: विफल",
   hintPromise:
-    "इशू को जाँच चलाने के निर्देश के साथ वर्कर को लौटाएँ, या फ़ोर्ज पर ख़ुद मर्ज करें। .gitoodo/promises.md में „- merge: allow“ होने पर मर्ज वादों का इंतज़ार नहीं करता।",
+    "Gitoodo इस कमिट की जाँच ख़ुद पूरी नहीं कर सका। „जाँच चलवाएँ“ वर्कर को एक बार फिर भेजता है। „फिर भी मर्ज करें“ सिर्फ़ इसी कमिट पर लागू होता है; नया कमिट दोबारा जाँचा जाता है।",
+  promiseRerun: "जाँच चलवाएँ",
+  promiseWaive: "फिर भी मर्ज करें",
+  promiseRequested: "Gitoodo जल्द ही इसे लागू करेगा।",
   hintServer:
     "Gitoodo बढ़ते अंतराल पर प्रयास करता रहता है। अगर त्रुटि बनी रहे, तो पुल रिक्वेस्ट खोलें और देखें कि फ़ोर्ज उसे मर्ज कर सकता है या नहीं।",
   fineTitle: "जाँचा गया और ठीक है:",
@@ -384,6 +419,10 @@ export const mergeBlocksAr: Texts = {
   notRunTried:
     "أعاد Gitoodo تشغيل الفحص لهذا الإيداع (المحاولات: {reruns})، ومع ذلك لم تصل أي نتيجة.",
   notRunFailed: "تعذّر على Gitoodo إعادة تشغيل الفحص لهذا الإيداع: رفضت المنصة ذلك.",
+  causeCheckBehind:
+    "لم يعمل الفحص المطلوب {checks} لأن فرع طلب السحب هذا متأخر عن {branch} وربما أقدم من سير العمل. قواعد المستودع تمنع Gitoodo من تحديثه.",
+  hintCheckBehind:
+    "أدخل {branch} في فرع طلب السحب (rebase أو merge) ثم ادفعه. عندما ينجح الفحص سيدمج Gitoodo.",
   hintCheckNotRun:
     "أعد تشغيل الفحص، أو انظر في طلب السحب لماذا لم يعمل خط المعالجة لهذا الإيداع. الدفع الجديد يشغّله أيضًا. وبمجرد نجاحه يدمج Gitoodo.",
   rerun: "إعادة تشغيل الفحص",
@@ -397,7 +436,10 @@ export const mergeBlocksAr: Texts = {
   promiseNotRun: "{promise}: لم يُشغَّل",
   promiseFailed: "{promise}: فشل",
   hintPromise:
-    "أعد المشكلة إلى العامل مع تعليمات بتشغيل الفحص، أو ادمجها بنفسك على المنصة. مع «- merge: allow» في .gitoodo/promises.md لا ينتظر الدمج التعهدات.",
+    "لم يتمكن Gitoodo من إتمام فحص هذا الإيداع بنفسه. «تشغيل الفحص» يعيد العامل مرة أخرى. «الدمج على أي حال» يسري على هذا الإيداع فقط؛ ويُفحص أي إيداع جديد من جديد.",
+  promiseRerun: "تشغيل الفحص",
+  promiseWaive: "الدمج على أي حال",
+  promiseRequested: "سينفّذ Gitoodo ذلك قريبًا.",
   hintServer:
     "يواصل Gitoodo المحاولة على فترات متزايدة. إن استمر الخطأ، افتح طلب السحب وتحقّق مما إذا كانت المنصة تستطيع دمجه.",
   fineTitle: "تم فحصه وهو سليم:",

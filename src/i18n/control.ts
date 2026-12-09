@@ -97,6 +97,7 @@ export const control = defineMessages({
       "Wartet auf „{target}“: Der Rechner zeigt einen anderen Host-Schlüssel als den bestätigten. Wurde er neu eingerichtet, entferne ihn unter Einstellungen → Worker-Rechner und füge ihn wieder hinzu.",
     waitOfflineSatellite:
       "Wartet auf „{target}“: Der Rechner ist erreichbar, aber Gitoodo startet dort nicht. Gitoodo versucht es selbst erneut; bleibt es so, starte den Rechner neu.",
+    waitSleeping: "Warten darauf, dass „{target}“ aufwacht.",
     waitMachinePaused:
       "Wartet auf „{target}“: Der Rechner ist nach einem fehlgeschlagenen Start pausiert und versucht es bald von selbst wieder.",
     waitDiskLow:
@@ -133,6 +134,9 @@ export const control = defineMessages({
     waitDesktopHolder: "Gerade belegt von {holder}",
     waitDesktopNoOther: "Kein anderer Rechner kann die Desktop-Tests gerade übernehmen.",
     desktopMoved: "Für Desktop-Tests nach „{target}“ verschoben.",
+    emergencyStopFreed:
+      "Gitoodo hat „{program}“ aus diesem Lauf beendet (zu viel Speicher belegt), {freed} frei.",
+    emergencyStop: "Gitoodo hat „{program}“ aus diesem Lauf beendet (zu viel Speicher belegt).",
   },
   en: {
     mergeTitle: "Merge control",
@@ -228,6 +232,7 @@ export const control = defineMessages({
       "Waits for “{target}”: the machine presents another host key than the confirmed one. If it was set up again, remove it under Settings → Worker machines and add it again.",
     waitOfflineSatellite:
       "Waits for “{target}”: the machine is reachable, but Gitoodo does not start there. Gitoodo tries again by itself; if it stays this way, restart the machine.",
+    waitSleeping: "Waiting for “{target}” to wake up.",
     waitMachinePaused:
       "Waits for “{target}”: the machine is paused after a failed start and tries again by itself soon.",
     waitDiskLow:
@@ -263,6 +268,8 @@ export const control = defineMessages({
     waitDesktopHolder: "Currently used by {holder}",
     waitDesktopNoOther: "No other machine can take the desktop tests right now.",
     desktopMoved: "Moved to “{target}” for desktop tests.",
+    emergencyStopFreed: "Gitoodo ended “{program}” of this run (too much disk used), {freed} free.",
+    emergencyStop: "Gitoodo ended “{program}” of this run (too much disk used).",
   },
 });
 
@@ -357,6 +364,7 @@ export const controlZhHans: Texts = {
     "正在等待“{target}”：该机器出示的主机密钥与已确认的不同。如果它已重新安装，请在“设置 → 工作机和测试机”中移除它并重新添加。",
   waitOfflineSatellite:
     "正在等待“{target}”：该机器可以访问，但 Gitoodo 无法在那里启动。Gitoodo 会自动重试；如果一直如此，请重启该机器。",
+  waitSleeping: "正在等待“{target}”唤醒。",
   waitMachinePaused: "正在等待“{target}”：该机器在一次启动失败后已暂停，稍后会自动重试。",
   waitDiskLow: "正在等待“{target}”：该机器的磁盘几乎已满。请释放空间，之后会继续。",
   waitBuildBudget:
@@ -384,6 +392,8 @@ export const controlZhHans: Texts = {
   waitDesktopHolder: "当前由 {holder} 使用",
   waitDesktopNoOther: "目前没有其他计算机可以接手桌面测试。",
   desktopMoved: "为进行桌面测试已移至“{target}”。",
+  emergencyStopFreed: "Gitoodo 已结束此运行中的“{program}”（占用磁盘过多），已释放 {freed}。",
+  emergencyStop: "Gitoodo 已结束此运行中的“{program}”（占用磁盘过多）。",
 };
 
 export const controlHi: Texts = {
@@ -479,6 +489,7 @@ export const controlHi: Texts = {
     "“{target}” का इंतज़ार है: मशीन पुष्टि की गई होस्ट कुंजी से अलग कुंजी दिखाती है। अगर उसे फिर से सेट किया गया था, तो सेटिंग्स → वर्कर और टेस्ट मशीनें में उसे हटाएँ और दोबारा जोड़ें।",
   waitOfflineSatellite:
     "“{target}” का इंतज़ार है: मशीन पहुँच में है, लेकिन वहाँ Gitoodo शुरू नहीं होता। Gitoodo अपने आप फिर कोशिश करता है; अगर ऐसा ही रहे, तो मशीन को रीस्टार्ट करें।",
+  waitSleeping: "“{target}” के सक्रिय होने की प्रतीक्षा है।",
   waitMachinePaused:
     "“{target}” का इंतज़ार: एक विफल शुरुआत के बाद मशीन रुकी हुई है और जल्द ही अपने आप फिर कोशिश करेगी।",
   waitDiskLow:
@@ -512,6 +523,9 @@ export const controlHi: Texts = {
   waitDesktopHolder: "अभी {holder} इस्तेमाल कर रहा है",
   waitDesktopNoOther: "अभी कोई दूसरा कंप्यूटर डेस्कटॉप टेस्ट नहीं ले सकता।",
   desktopMoved: "डेस्कटॉप टेस्ट के लिए “{target}” पर भेजा गया।",
+  emergencyStopFreed:
+    "Gitoodo ने इस रन का “{program}” रोक दिया (डिस्क बहुत ज़्यादा भर रही थी), {freed} खाली हुआ।",
+  emergencyStop: "Gitoodo ने इस रन का “{program}” रोक दिया (डिस्क बहुत ज़्यादा भर रही थी)।",
 };
 
 export const controlEs: Texts = {
@@ -608,6 +622,7 @@ export const controlEs: Texts = {
     "Espera a «{target}»: el equipo presenta otra clave de host distinta de la confirmada. Si se reinstaló, quítalo en Ajustes → Equipos de workers y vuelve a añadirlo.",
   waitOfflineSatellite:
     "Espera a «{target}»: el equipo es accesible, pero Gitoodo no se inicia allí. Gitoodo lo vuelve a intentar por sí solo; si sigue así, reinicia el equipo.",
+  waitSleeping: "Esperando a que «{target}» salga del modo de suspensión.",
   waitMachinePaused:
     "Espera a «{target}»: el equipo está en pausa tras un inicio fallido y volverá a intentarlo solo en breve.",
   waitDiskLow: "Espera a «{target}»: su disco está casi lleno. Libera espacio allí y seguirá.",
@@ -642,6 +657,9 @@ export const controlEs: Texts = {
   waitDesktopHolder: "Ahora lo usa {holder}",
   waitDesktopNoOther: "Ningún otro ordenador puede encargarse ahora de las pruebas de escritorio.",
   desktopMoved: "Movido a «{target}» para las pruebas de escritorio.",
+  emergencyStopFreed:
+    "Gitoodo terminó «{program}» de esta ejecución (usaba demasiado disco), {freed} libres.",
+  emergencyStop: "Gitoodo terminó «{program}» de esta ejecución (usaba demasiado disco).",
 };
 
 export const controlAr: Texts = {
@@ -735,6 +753,7 @@ export const controlAr: Texts = {
     "ينتظر «{target}»: الجهاز يقدّم مفتاح مضيف غير المفتاح المؤكَّد. إذا أُعيد إعداده، فأزله من الإعدادات ← أجهزة العمل والاختبار وأضفه من جديد.",
   waitOfflineSatellite:
     "ينتظر «{target}»: الجهاز متاح، لكن Gitoodo لا يبدأ هناك. يعيد Gitoodo المحاولة تلقائيًا؛ وإذا استمر الأمر، فأعد تشغيل الجهاز.",
+  waitSleeping: "بانتظار خروج «{target}» من وضع السكون.",
   waitMachinePaused:
     "ينتظر «{target}»: الجهاز متوقف مؤقتًا بعد بدء فاشل وسيعيد المحاولة تلقائيًا قريبًا.",
   waitDiskLow: "ينتظر «{target}»: القرص هناك ممتلئ تقريبًا. حرّر مساحة ليتابع العمل.",
@@ -769,4 +788,7 @@ export const controlAr: Texts = {
   waitDesktopHolder: "يستخدمه الآن {holder}",
   waitDesktopNoOther: "لا يستطيع أي حاسوب آخر تولّي اختبارات سطح المكتب الآن.",
   desktopMoved: "نُقل إلى «{target}» لاختبارات سطح المكتب.",
+  emergencyStopFreed:
+    "أنهى Gitoodo «{program}» من هذا التشغيل (استهلك مساحة قرص كبيرة)، وتحرّر {freed}.",
+  emergencyStop: "أنهى Gitoodo «{program}» من هذا التشغيل (استهلك مساحة قرص كبيرة).",
 };

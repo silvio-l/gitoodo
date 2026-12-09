@@ -716,3 +716,39 @@ fn a_pass_keeps_the_app_s_dismissal_written_meanwhile() {
     assert_eq!(left, [2, 3]);
     assert_eq!(memory.removals.len(), 1);
 }
+
+/// #3009: a published release is no rule's target, neither as the next one, by name nor as the
+/// release of a follow-up's parent.
+#[test]
+fn no_rule_targets_a_published_release() {
+    let milestones = [milestone(7, "v1.0", true), milestone(8, "v1.1", true)];
+    let releases = Releases::new(&milestones).without_published(&[7].into());
+    let mut parent = item(1, &[]);
+    parent.milestone = Some(7);
+    let mut follow = item(2, &[]);
+    follow.issue.body = "Follow-up of #1".into();
+    let mut named = Template::Urgent.rule();
+    named.target = Target::Named {
+        title: "v1.0".into(),
+    };
+    let urgent = item(3, &["priority:p0"]);
+    let targets = |rules: &[AssignmentRule]| {
+        plan(
+            rules,
+            &[parent.clone(), follow.clone(), urgent.clone()],
+            &releases,
+            &Profile::default(),
+            &RepoMemory::default(),
+            NOW,
+        )
+    };
+    let places: Vec<_> = targets(&[Template::FollowUps.rule(), Template::Urgent.rule()])
+        .planned
+        .iter()
+        .map(|p| (p.issue, p.place))
+        .collect();
+    assert_eq!(places, [(3, Place::Milestone { id: 8 })]);
+    let by_name = targets(&[named]);
+    assert!(by_name.planned.is_empty());
+    assert_eq!(by_name.skipped[0].code, "unknown_release");
+}

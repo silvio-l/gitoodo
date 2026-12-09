@@ -30,6 +30,7 @@ import {
   waitMessage,
   waitReasonKey,
   writeRepos,
+  emergencyStopLine,
 } from "./control";
 import { setLanguage, t } from "../../i18n";
 import type { DiskReport, DispatcherStatus, HostWaitReasonKind } from "../../core/types";
@@ -46,6 +47,37 @@ const counters = (over: Partial<DispatcherStatus> = {}): DispatcherStatus => ({
 });
 
 describe("hostWaitSummary (#750)", () => {
+  it("keeps a sleeping wait out of the intervention count", () => {
+    const status = counters({
+      host_waits: 1,
+      host_wait_reasons: { sleeping: 1 },
+      host_wait_machines: { sleeping: { lab: 1 } },
+      host_sleep: { lab: { sleeping: true, waking: true } },
+    });
+    const summary = hostWaitSummary(status);
+    expect(summary?.sleepWaits).toEqual([{ host: "lab", state: "waking" }]);
+    expect(needsUser(summary)).toBe(false);
+  });
+
+  it("reclassifies an offline wait count once live fleet sleep marks that machine asleep", () => {
+    const status = counters({
+      host_waits: 2,
+      host_wait_reasons: { offline: 2 },
+      host_wait_machines: { offline: { lab: 2 } },
+      host_wait_offline_causes: { lab: "no_answer" },
+      host_sleep: { lab: { sleeping: true, waking: false, wakeable: true } },
+    });
+    const summary = hostWaitSummary(status);
+    expect(summary).toMatchObject({
+      offline: 0,
+      offlineMachines: [],
+      offlineCauses: {},
+      sleepWaits: [{ host: "lab", state: "sleeping" }],
+    });
+    expect(needsUser(summary)).toBe(false);
+    expect(summary === null ? -1 : statusWaitCount(summary)).toBe(0);
+  });
+
   it("groups unknown host labels, the largest first", () => {
     const summary = hostWaitSummary(
       counters({
@@ -398,6 +430,7 @@ describe("human control", () => {
       ["os_mismatch", true],
       ["test_machine", true],
       ["offline", true],
+      ["sleeping", false],
       ["machine_paused", false],
       ["disk_low", true],
       ["build_budget", true],
@@ -442,6 +475,10 @@ describe("human control", () => {
       values: { target: "mac" },
     });
     expect(waitMessage({ host: "mac", reason: "offline" })?.values).toEqual({ target: "mac" });
+    expect(waitMessage({ host: "mac", reason: "sleeping" })).toEqual({
+      key: "waitSleeping",
+      values: { target: "mac" },
+    });
     // The machine itself, not the label, when the dispatcher names it (#1643).
     expect(waitMessage({ os: "windows", reason: "disk_low", held_by: ["hpbox"] })).toEqual({
       key: "waitDiskLow",
@@ -630,6 +667,30 @@ describe("waitNoPlatform", () => {
         expect(text, lang).toContain("os:");
         expect(text, lang).toContain("Gitoodo");
       }
+    } finally {
+      setLanguage("de");
+    }
+  });
+});
+
+describe("emergencyStopLine (#2997)", () => {
+  it("says in every language which program Gitoodo ended and how much space is free", () => {
+    try {
+      for (const lang of ["de", "en", "zh-Hans", "hi", "es", "ar"] as const) {
+        setLanguage(lang);
+        const freed = emergencyStopLine({ program: "vite", freed: 65_000_000_000 });
+        expect(freed, lang).toContain("vite");
+        expect(freed, lang).toContain("Gitoodo");
+        expect(freed, lang).not.toContain("{");
+        expect(freed, lang).toMatch(/65/);
+        const plain = emergencyStopLine({ program: "vite", freed: 0 });
+        expect(plain, lang).toContain("vite");
+        expect(plain, lang).not.toMatch(/65|\{/);
+      }
+      setLanguage("de");
+      expect(
+        emergencyStopLine({ program: "vite", freed: 65_000_000_000 }).replace(/\s/g, " "),
+      ).toBe("Gitoodo hat „vite“ aus diesem Lauf beendet (zu viel Speicher belegt), 65 GB frei.");
     } finally {
       setLanguage("de");
     }

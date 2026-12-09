@@ -346,7 +346,7 @@ fn realistic_entries() -> Vec<Entry> {
 fn context_filter_drops_unrelated_memories_on_macos_codex_run() {
     let entries = realistic_entries();
     let ctx = MemoryContext {
-        repo: "internal-repo",
+        repo: "acme/gitoodo",
         issue_title: "Tighten triage prompt for small verifiable slices",
         issue_body: "Keep triage rules lean so workers split oversized issues cleanly.",
         labels: &["area:triage".into()],
@@ -363,7 +363,7 @@ fn context_filter_drops_unrelated_memories_on_macos_codex_run() {
 fn context_filter_selects_host_and_os_matching_entry_on_hpbox() {
     let entries = realistic_entries();
     let ctx = MemoryContext {
-        repo: "internal-repo",
+        repo: "acme/gitoodo",
         issue_title: "Fix cargo build linking on Windows",
         issue_body: "Ensure Rust builds find the MSVC linker cleanly.",
         labels: &[],
@@ -380,7 +380,7 @@ fn context_filter_selects_host_and_os_matching_entry_on_hpbox() {
 fn context_filter_selects_windows_desktop_entries_when_issue_mentions_them() {
     let entries = realistic_entries();
     let ctx = MemoryContext {
-        repo: "internal-repo",
+        repo: "acme/gitoodo",
         issue_title: "Verify Windows browser link in agent-desktop GUI test",
         issue_body: "Open external URL from desktop app on Windows and verify browser opens.",
         labels: &["windows".into(), "agent-desktop".into()],
@@ -402,7 +402,7 @@ fn context_filter_matches_tool_and_agent_and_always_keeps_pinned() {
     entries.push(pinned);
 
     let yt_ctx = MemoryContext {
-        repo: "internal-repo",
+        repo: "acme/tools",
         issue_title: "Fetch captions with yt-dlp",
         issue_body: "Download YouTube transcript without hitting rate limits.",
         labels: &[],
@@ -414,7 +414,7 @@ fn context_filter_matches_tool_and_agent_and_always_keeps_pinned() {
     assert_eq!(yt_ids, vec![99, 52]);
 
     let pi_ctx = MemoryContext {
-        repo: "internal-repo",
+        repo: "acme/gitoodo",
         issue_title: "Small refactoring in brief builder",
         issue_body: "Clean up helper formatting.",
         labels: &[],
@@ -445,7 +445,7 @@ fn context_filtered_out_entries_are_not_marked_used() {
     drop(store);
 
     let ctx = MemoryContext {
-        repo: "internal-repo",
+        repo: "acme/gitoodo",
         issue_title: "Add yt-dlp subtitle retry",
         issue_body: "Retry YouTube transcript fetch on transient errors.",
         labels: &[],
@@ -467,7 +467,7 @@ fn context_filtered_out_entries_are_not_marked_used() {
 fn context_filter_ignores_generic_german_and_english_filler_words() {
     let entries = realistic_entries();
     let ctx = MemoryContext {
-        repo: "internal-repo",
+        repo: "acme/hellerio",
         issue_title: "Export braucht einen normal lesbaren Request-Path für Share-Links",
         issue_body: "Weitere Daten werden direkt ohne extra Version geschrieben; normaler Status reicht.",
         labels: &[],

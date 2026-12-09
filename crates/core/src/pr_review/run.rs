@@ -182,8 +182,10 @@ impl Reviewer for CliReviewer {
     ) -> Result<Reply, CallError> {
         let program = self.locate(kind).ok_or(CallError::Missing)?;
         let dir_text = dir.to_string_lossy().into_owned();
-        let mut command = tokio::process::Command::new(&program);
+        let shim = crate::agent::win_shim::direct(&program);
+        let mut command = tokio::process::Command::new(&shim.program);
         command
+            .args(&shim.args)
             .args(args(kind, model, system, &dir_text))
             .current_dir(dir)
             .stdin(std::process::Stdio::piped())
@@ -199,6 +201,7 @@ impl Reviewer for CliReviewer {
         {
             command.env("NODE_EXTRA_CA_CERTS", ca);
         }
+        shim.set_path(command.as_std_mut());
         #[cfg(windows)]
         {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -646,10 +649,85 @@ pub(crate) mod tests {
     }
 
     #[tokio::test]
+    async fn test_and_ci_guidance_reports_notes_and_respects_a_local_exception() {
+        use crate::forge_language::Locale;
+        use crate::repository_instructions::{Instructions, Source};
+
+        let diff = "diff --git a/tests/e2e/cart.spec.ts b/tests/e2e/cart.spec.ts\n\
+--- a/tests/e2e/cart.spec.ts\n+++ b/tests/e2e/cart.spec.ts\n@@ -1 +1,2 @@\n existingTest();\n\
++test('rejects negative quantities', () => checkout(-1));\n\
+diff --git a/.github/workflows/check.yml b/.github/workflows/check.yml\n\
+--- /dev/null\n+++ b/.github/workflows/check.yml\n@@ -0,0 +1,7 @@\n\
++on: push\n+jobs:\n+  check:\n+    runs-on: ubuntu-latest\n+    steps:\n+      - run: npm ci\n+      - run: npm test\n";
+        let candidates = r#"[
+            {"path":"tests/e2e/cart.spec.ts","line":2,"severity":"important","guidance":true,
+             "title":"Duplicate E2E coverage","detail":"cart.unit.ts already checks negative quantities."},
+            {"path":".github/workflows/check.yml","line":1,"severity":"important","guidance":true,
+             "title":"Missing path filters","detail":"Documentation-only pushes run npm test."},
+            {"path":".github/workflows/check.yml","line":6,"severity":"important","guidance":true,
+             "title":"Missing dependency cache","detail":"Each run downloads the dependencies again."}
+        ]"#;
+        let exception =
+            "Run check.yml for documentation pushes because npm test validates the docs examples.";
+        let reviewer = Scripted {
+            finder: Box::new(move |prompt| {
+                assert!(prompt.contains("Cover each behaviour at the lowest suitable level"));
+                assert!(prompt.contains("redundant end-to-end coverage"));
+                assert!(prompt.contains("missing path filters or caches"));
+                assert!(prompt.contains("on: push"));
+                assert!(prompt.contains("checkout(-1)"));
+                Ok(candidates.to_owned())
+            }),
+            checker: Box::new(move |prompt| {
+                assert!(
+                    prompt.contains("refute guidance findings covered by a repository exception")
+                );
+                Ok(prompt
+                    .split("\nCandidate ")
+                    .skip(1)
+                    .map(|block| {
+                        let (index, _) = block.split_once(" at `").unwrap();
+                        serde_json::json!({
+                            "index": index.parse::<usize>().unwrap(),
+                            "verdict": if prompt.contains(exception) && block.contains("Missing path filters") {
+                                "refuted"
+                            } else {
+                                "confirmed"
+                            },
+                            "severity": "important"
+                        })
+                    })
+                    .collect::<serde_json::Value>()
+                    .to_string())
+            }),
+            calls: Mutex::new(Vec::new()),
+        };
+        let parsed = Diff::parse(diff);
+        let mut instructions = Instructions::default();
+        for expected in [3, 2] {
+            let subject = Subject {
+                diff: diff.into(),
+                repository_guidance: instructions.prompt(Locale::En),
+                ..subject()
+            };
+            let ran = review(&reviewer, job(Level::Quick, &subject, &parsed))
+                .await
+                .unwrap();
+            assert_eq!(ran.confirmed.len(), expected);
+            assert!(ran.confirmed.iter().all(|c| c.severity == Severity::Note));
+            instructions.sources = vec![Source {
+                path: "CLAUDE.local.md".into(),
+                text: exception.into(),
+                local: true,
+            }];
+        }
+    }
+
+    #[tokio::test]
     async fn docs_diff_skips_irrelevant_lenses_and_high_risk_keeps_full_depth() {
-        let docs_diff_text = "diff --git a/internal-notes b/internal-notes\n\
---- a/internal-notes\n\
-+++ b/internal-notes\n\
+        let docs_diff_text = "diff --git a/manual/guide.md b/manual/guide.md\n\
+--- a/manual/guide.md\n\
++++ b/manual/guide.md\n\
 @@ -1,1 +1,3 @@\n\
  # Guide\n\
 +Updated text\n\

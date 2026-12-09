@@ -226,6 +226,25 @@ async fn a_plain_folder_becomes_the_first_commit_on_the_base_branch() {
     push(&dir, &url, false).await.unwrap();
     assert_eq!(git(&bare, &["rev-parse", "refs/heads/dev"]), pushed);
     assert_eq!(git(&dir, &["rev-list", "--count", "HEAD"]), "1");
+
+    // Setup can add files on the forge after the first push. The local folder's commit
+    // is already published even though the branch has advanced.
+    let setup = git(
+        &bare,
+        &[
+            "commit-tree",
+            "dev^{tree}",
+            "-p",
+            "dev",
+            "-m",
+            "Set up baseline CI",
+        ],
+    );
+    git(&bare, &["update-ref", "refs/heads/dev", &setup]);
+    push(&dir, &url, false).await.unwrap();
+    assert_eq!(git(&bare, &["rev-parse", "refs/heads/dev"]), setup);
+    assert_eq!(git(&dir, &["rev-parse", "refs/remotes/origin/dev"]), setup);
+    assert_eq!(git(&dir, &["rev-parse", "HEAD"]), pushed);
 }
 
 #[tokio::test]

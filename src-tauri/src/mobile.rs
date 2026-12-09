@@ -222,6 +222,49 @@ fn phone_memory(state: &crate::commands::AppState) -> Option<serde_json::Value> 
         .flatten()
 }
 
+/// The cards of merges held back that wait for a person, for the phone (#3032): what the
+/// desktop's "Asked of me" shows and counts (not an outdated branch or a failed check, which the
+/// orchestrator fixes itself, and not a card whose fix only waits to be confirmed). `None` when
+/// none waits.
+fn phone_merge_blocks(entries: Vec<gitoodo_core::merge_block::Entry>) -> Option<serde_json::Value> {
+    use gitoodo_core::merge_block::BlockCause;
+    let cards: Vec<_> = entries
+        .into_iter()
+        .filter(|e| {
+            !e.fixed
+                && !matches!(
+                    e.block.cause,
+                    BlockCause::Outdated | BlockCause::CheckFailing
+                )
+        })
+        .collect();
+    (!cards.is_empty())
+        .then(|| serde_json::to_value(cards).ok())
+        .flatten()
+}
+
+/// The merge-block cards read from the state folder.
+fn read_merge_blocks() -> Option<serde_json::Value> {
+    crate::merge_blocks::merge_blocks()
+        .ok()
+        .and_then(phone_merge_blocks)
+}
+
+/// A person's action on the card of a merge held back (#3032), as the window's card makes it:
+/// the reply is the cards afterwards (empty when none waits).
+fn merge_block_reply(args: &mobile::MergeBlockArgs) -> Result<serde_json::Value, CallError> {
+    use mobile::MergeBlockAction as Action;
+    let (account, repo, pull) = (args.account.clone(), args.repo.clone(), args.pull);
+    let entries = match args.action {
+        Action::Rerun => crate::merge_blocks::merge_block_promise_rerun(account, repo, pull),
+        Action::Waive => crate::merge_blocks::merge_block_promise_waive(account, repo, pull),
+        Action::Retry => crate::merge_blocks::merge_block_retry(account, repo, pull),
+    }
+    .map_err(|err| call_error(&err))?;
+    let cards = phone_merge_blocks(entries).unwrap_or_else(|| serde_json::json!([]));
+    Ok(cards)
+}
+
 /// What a snooze hides, for the phone's "Zurückgestellt" (#2118): the list items with the
 /// wake-up time (`until`, unix seconds) added. `None` when nothing is snoozed.
 fn phone_snoozed(hub: &SyncHub) -> Option<serde_json::Value> {
@@ -503,6 +546,7 @@ impl MobileBackend for AppBackend<tauri::Wry> {
                 let mut reply = mobile::sync_reply(items, args.since.as_deref());
                 reply.snoozed = phone_snoozed(&self.app.state::<SyncHub>());
                 reply.memory = phone_memory(&self.app.state::<crate::commands::AppState>());
+                reply.merge_blocks = read_merge_blocks();
                 reply.orchestrator = sources
                     .orchestrator
                     .then(|| mobile::orchestrator::orchestrator_version(&sources));
@@ -633,6 +677,7 @@ impl MobileBackend for AppBackend<tauri::Wry> {
             // The server answers an unknown op of a newer phone itself.
             Op::Unsupported => Err(CallError::from("unsupported".to_owned())),
             Op::Remember(args) => remember_reply(&self.app, args),
+            Op::MergeBlock(args) => merge_block_reply(&args),
             Op::Unsnooze(args) => {
                 let key = format!("q:{}#{}", args.repo, args.number);
                 self.app
@@ -810,11 +855,14 @@ pub fn push<R: Runtime>(app: &AppHandle<R>, mut notices: Vec<PushNotice>) {
         return;
     }
     // The app icon's badge on a closed app: what the phone's list counts (#1898), with the
-    // "Remember?" cards (#2236).
+    // "Remember?" cards (#2236) and the cards of held merges (#3032).
     let memory = phone_memory(&app.state::<crate::commands::AppState>())
         .and_then(|cards| cards.as_array().map(Vec::len))
         .unwrap_or(0);
-    let waiting = waiting_count(&app.state::<SyncHub>()) + memory;
+    let held = read_merge_blocks()
+        .and_then(|cards| cards.as_array().map(Vec::len))
+        .unwrap_or(0);
+    let waiting = waiting_count(&app.state::<SyncHub>()) + memory + held;
     for notice in &mut notices {
         notice.waiting = Some(waiting);
     }

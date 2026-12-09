@@ -105,6 +105,21 @@ describe("HostWaitHelp (#750)", () => {
     );
   });
 
+  it("shows sleeping and waking waits without a repair action", () => {
+    const summary = {
+      ...none,
+      sleepWaits: [
+        { host: "lab", state: "sleeping" },
+        { host: "mini", state: "waking" },
+      ],
+    } as const;
+    expect(hostWaitStatusText(summary)).toBe("lab schläft. mini wacht auf…");
+    const html = render(summary);
+    expect(html).toContain("lab schläft.");
+    expect(html).toContain("mini wacht auf…");
+    expect(html).not.toContain('data-testid="t-hosts"');
+  });
+
   it("says what to do for a machine that does not answer", () => {
     const html = render({ ...none, offline: 2 });
     expect(html).toContain("2 Issues warten auf einen Worker-Rechner, der nicht antwortet.");

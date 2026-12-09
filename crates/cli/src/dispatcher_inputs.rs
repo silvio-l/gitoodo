@@ -4,12 +4,50 @@
 //! not possible the issue runs on this computer, which has them, instead of a worker asking a
 //! person to copy files.
 
-use super::{Dispatcher, LOCAL, Meta, home};
+use super::{Dispatcher, LOCAL, Meta, Target, home};
+use gitoodo_core::forge_language::Locale;
 use gitoodo_core::inputs::{self, Resolved};
 use gitoodo_core::logging::run::{RunRef, Step};
 use gitoodo_core::orchestration::config::Config;
+use gitoodo_core::repository_instructions::{self, Instructions};
 
 impl Dispatcher {
+    pub(super) async fn repository_guidance(
+        &self,
+        config: &Config,
+        meta: &Meta,
+        target: &Target,
+        pull: Option<u64>,
+        locale: Locale,
+    ) -> String {
+        let instructions = async {
+            let branch = match pull {
+                Some(pull) => Some(self.pull_base(target, pull).await?),
+                None => target.target_branch_of(meta.work()).await,
+            };
+            let copy = self.local_copy(config, &meta.account_id, &meta.repo).await;
+            let adapter = target.adapter.as_ref();
+            let repo = &target.repo;
+            let copy = repository_instructions::verified_working_copy(adapter, repo, copy)
+                .await
+                .map_err(|error| error.to_string())?;
+            repository_instructions::for_branch(adapter, repo, branch.as_deref(), copy.as_ref())
+                .await
+                .map_err(|error| error.to_string())
+        }
+        .await;
+        match instructions {
+            Ok(instructions) => instructions.prompt(locale),
+            Err(error) => {
+                tracing::warn!(issue = %meta.key, %error, "could not read repository guidance");
+                format!(
+                    "{}\nRepository-specific guidance could not be loaded. Check the repository's rules before changing tests or CI.",
+                    Instructions::default().prompt(locale)
+                )
+            }
+        }
+    }
+
     /// The local inputs `body` names and the repository's list of files for every worktree
     /// (#1583), found in this computer's working copy of `meta`'s repository and the agents'
     /// session folders. A worker here gets every file; a worker machine at most

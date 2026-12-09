@@ -535,6 +535,48 @@ describe("one truthful state per part (#735)", () => {
     ...over,
   });
 
+  it("shows a calm wake note when a previous desktop check did not answer", () => {
+    const workers = component(
+      health(
+        input({
+          dispatcher: status({
+            host_waits: 1,
+            host_wait_reasons: { sleeping: 1 },
+            host_wait_machines: { sleeping: { hpbox: 1 } },
+            host_sleep: { hpbox: { sleeping: true, waking: true } },
+          }),
+          desktopAccess: [{ host: "hpbox", missing: ["session_stuck"] }],
+        }),
+      ),
+      "workers",
+    );
+    expect(workers.lastError).toBeNull();
+    expect(workers.note).toEqual({
+      kind: "sleep_wait",
+      waits: [{ host: "hpbox", state: "waking" }],
+    });
+  });
+
+  it("keeps real missing desktop permissions visible on a sleeping machine while hiding session timeouts", () => {
+    const workers = component(
+      health(
+        input({
+          dispatcher: status({
+            host_sleep: { macair: { sleeping: true, waking: false, wakeable: true } },
+          }),
+          desktopAccess: [{ host: "macair", missing: ["session_stuck", "accessibility"] }],
+        }),
+      ),
+      "workers",
+    );
+    expect(workers.state).toBe("needs_you");
+    expect(workers.lastError).toMatchObject({
+      problem: "desktop_permission",
+      params: { host: "macair", permission: "accessibility" },
+      action: { kind: "request_desktop_permission", host: "macair", permission: "accessibility" },
+    });
+  });
+
   it("no worker because nothing is ready is ready, not stopped", () => {
     const result = health(input({ workers: idle, dispatcher: status(), paused: false }));
     const workers = component(result, "workers");

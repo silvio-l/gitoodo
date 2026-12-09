@@ -1129,6 +1129,31 @@ focus)`):
   split parts itself and takes those from comments and the forge from the last read model
   (`Writer::note_focus`, valid for a few polls); an issue noted there that another release holds
   now still stays out (`Focus::admits_noted`).
+- **A published release never holds the focus** (#2990): an open release milestone whose version
+  has a tag (`1.5.0`, or with the repository's tag prefix, `v1.5.0`) is neither the next release
+  nor a focus, for the queue order, the claim and the read model alike. A leftover issue in it
+  counts as in no release, and a focus chosen on it falls back to the next release. The release
+  view still lists it, after the others, until the milestone is closed. A forge release counts
+  through its tag; a draft without a tag does not. Tags are read only while a release is open and
+  reused for ten minutes; while they cannot be read, the milestone alone decides. A release run
+  is not disturbed: it finds its milestone by id and starts only with every issue closed.
+  Nothing picks it as a target either (#3009): the hygiene's `release:next` pass, the assignment
+  rules (also by name and as a follow-up's parent release), dependencies joining a release,
+  approved suggestions and "into the next release" in the app go to the next release that is not
+  published, else to `release:next`. A release a person names explicitly stays their choice.
+  Closing the release (label-only completion) and the version suggestion take the release the
+  view shows as next, so a tagged open milestone is skipped there too (#3020); the closing reads
+  the tags fresh.
+- **Open issues of a published release get a card** (#2994): a release that is published (tagged
+  as above, or its milestone is closed) and still holds open issues shows a card at the repository
+  (finding kind `published_release`, only with release planning on). It offers to move the open
+  issues to the next release (recommended; the next release is the one that is not published), to
+  another open release, or out of every milestone when none is coming up; "So lassen" dismisses it
+  until the state changes. Only the click moves anything: the issues move first, then a milestone
+  that is still open is closed (`findings::apply`), so a failure in between strands nothing and the
+  card offers the rest again. The card disappears once nothing is left in the release; the focus
+  already follows the next release (#2990). The browser demo shows the card at its first
+  repository.
 - A chosen release that is closed or deleted falls back to the next release (`fallback`); a rename
   keeps the choice, it holds the milestone id. When nothing is open any more, the autopilot works
   on every issue again.
@@ -1162,8 +1187,19 @@ focus)`):
   (`Noted::overflow` in `Writer::note_focus`), so one of the release that can start by then goes
   first. Unreadable milestones never overflow.
 
+- **Urgent issues without a release are asked about, never left silently** (#2993). While the
+  focus is `held`, the read model lists the ready `priority:p0`/`p1` issues without a milestone
+  (an unlabelled bug counts as p1) that wait (`urgent`); issues of another release never count.
+  The held card shows them with two choices for all of them: "Add to v1.0" puts them into the
+  focused release (`release_assign`), "Start without a release" lets exactly these start
+  (`release_focus_admit(account, repo, numbers)`, stored as `release_focus_admitted` in the
+  repository's orchestration config). Unlike the option above, this lets in no other issue: only
+  the listed ones and what they depend on, never an issue of another release. The focus stays
+  `held`; while one of them is ready the card says that only these start (`admitted_ready`).
+
 The read model and `release_status` carry the focus as `release.focus` (`choice`, `active`,
-`release_id`, `title`, `fallback`, `unknown`, `held`, `overflow_allowed`, `overflow`) and mark
+`release_id`, `title`, `fallback`, `unknown`, `held`, `overflow_allowed`, `overflow`, `urgent`,
+`admitted_ready`) and mark
 each issue outside it with `outside_focus: true`. Where the app shows it:
 
 - The queue on "Sitzungen" leaves those issues out and says in one line how many wait ("Only

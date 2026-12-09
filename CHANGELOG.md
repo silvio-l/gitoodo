@@ -3,6 +3,45 @@
 All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), versions follow [SemVer](https://semver.org/).
 
+## [0.1.1] - 2026-12-09
+
+### Added
+
+- Full Disk Access hint (macOS direct build, #2790): when Gitoodo's folders need it and the app or a service lacks it, "Asked of me" shows a calm card with "View permissions" and "Don't ask again", and one system notification is sent. See `docs/permissions.md`. In all six languages.
+- Permissions page on macOS: Settings shows which system permissions Gitoodo has (Full Disk Access, Accessibility, notifications), checks them again whenever the window comes to the front, and says plainly when a state cannot be read.
+- Sleeping worker machines: a worker machine that sleeps shows as sleeping instead of failing. Gitoodo wakes it when work needs it (with a saved Wake-on-LAN plan), offers "Wake" by hand only when a plan exists, and does not count sleeping capacity when it decides how many issues start.
+- A repository's test and CI guidance reaches workers and pull request reviews, and repository setup applies a baseline CI and test guidance.
+- Held merges on the phone (#3032): the phone app shows the cards of merges held for promises with "Run the check", "Merge anyway" and "Try again".
+- Urgent issues while a release is in focus (#2993): when the release focus holds back ready p1 issues that belong to no release, a card asks whether they may start; only the ones you let start do, the focus keeps holding the rest.
+- A published release that still holds open issues offers by card to move them to the next release and close its milestone (#2994).
+- `gitoodo status` and the log name the issues the release focus holds back (#2992).
+- Repeated immediate agent exits show the first line of the worker's log and the machine on the card (#3013).
+
+### Changed
+
+- Every worker gets its own temp folder for the run and is told to keep temp files and test servers there and stop servers before it ends (#2998).
+- `ship.sh` closes the version's milestone after it publishes (#2991), and long release notes are shortened to fit the forge's size limit.
+
+### Fixed
+
+- Windows: Claude Code workers no longer die with exit code 255 at start (#3005, #3011). Agents now start without `cmd.exe` reading their arguments, so a `|` in the settings no longer breaks the command line; non-ASCII arguments and the launcher's PATH come along.
+- Windows: the coding agents are updated once a day again instead of every few minutes (#3012).
+- Windows: automation sessions run inside a job that ends their detached processes when the session closes (#2999).
+- Orphaned worker processes are ended reliably on every machine (#2987): a watchdog ends processes a run left behind (#2996), a run folder is removed only after its processes end (#2995), and processes holding large deleted files open or writing fast-growing files are stopped at once (#2997). Verified with a real MySQL test server (#3000).
+- A published release no longer holds the release focus, so new workers start again after a release (#2989, #2990, #3020); the view, its close action and the suggested next release skip tagged milestones. Hygiene, assignment rules and the app no longer write into a published release (#3009).
+- A required check that did not run on a branch behind its base updates the branch first instead of only restarting the check (#2972); a check that did not run goes back to the worker once per head commit (#3002), and the promise card offers "Run the check" and "Merge anyway" (#3003).
+- A comment ends the wait of an issue that waits for a machine only a person can provide (#2964).
+- Build output cleanup keeps release state and packages (#2965), and keeps build output on Windows while a dev server runs there (#2893).
+- Ctrl+C in the CLI on macOS and Linux ends the git processes that carry a token (#2887).
+- Repository names are deduplicated case-insensitively.
+- The disk space message no longer depends on the system language (#2978).
+- Promises count only a pull request's net change (#3001): files that a merge of the base brought into the branch no longer hold a merge or raise a question on Forgejo/Gitea.
+
+### Security
+
+- Dependencies with known vulnerabilities updated: cross-spawn 7.1.2 (command and argument injection on Windows), minimatch 11.0.11.
+- ACP agents may use MCP tools only for the call ID that was recorded for them.
+
 ## [0.1.0] - 2026-12-07
 
 First public release.

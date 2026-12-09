@@ -17,7 +17,7 @@ import { sessionModelText } from "./sessionModel";
 import { AgentIcon } from "../../ui/AgentIcon";
 import { agentIconName } from "../../ui/agentMark";
 import { WorkKindMark, workKindName } from "../../ui/WorkKindMark";
-import { desktopWaitMessage, desktopWaitNote } from "./control";
+import { desktopWaitMessage, desktopWaitNote, emergencyStopLine } from "./control";
 import { ReleaseAssignButton, workerRef } from "./ReleaseAssign";
 import type { FocusTag } from "./releaseFocus";
 import { attachTerminalLinks } from "./terminalLinks";
@@ -106,6 +106,9 @@ function tileWaitLine(tile: WorkerTileModel): string | null {
   }
   if (tile.state === "working" && tile.desktopMoved !== undefined) {
     return t("control.desktopMoved", { target: tile.desktopMoved });
+  }
+  if (tile.state === "working" && tile.emergencyStop !== undefined) {
+    return emergencyStopLine(tile.emergencyStop);
   }
   if (tile.state === "limit") return t("workers.limitLine");
   if (tile.state === "idle") return t("workers.idleLine");

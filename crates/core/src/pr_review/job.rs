@@ -17,6 +17,7 @@ use crate::agent::AgentKind;
 use crate::forge::ForgeAdapter;
 use crate::forge_language::Locale;
 use crate::model::{PullState, Repo};
+use crate::repository_instructions;
 use crate::token_git::Credentials;
 use std::path::Path;
 
@@ -122,6 +123,14 @@ pub async fn run(
             return failed(adapter, req, earlier, (Failure::Checkout, None), now).await;
         }
     };
+    let guidance = match review_guidance(adapter, req, &checkout.base_head).await {
+        Ok(guidance) => guidance,
+        Err(error) => {
+            checkout.remove().await;
+            tracing::warn!(event = "review.guidance_failed", issue = %req.key, %error, "the repository guidance could not be loaded");
+            return failed(adapter, req, earlier, (Failure::Checkout, None), now).await;
+        }
+    };
     let fingerprint = diff::fingerprint(&checkout.diff);
     publish::set_status(
         adapter,
@@ -142,6 +151,7 @@ pub async fn run(
         diff: text,
         cut,
         instructions: checkout.instructions.clone(),
+        repository_guidance: guidance,
         language: req.locale.english_name().to_owned(),
     };
     // The person's reference documents: the glossary and those the pull request names in full.
@@ -189,6 +199,18 @@ pub async fn run(
         now,
     )
     .await
+}
+
+async fn review_guidance(
+    adapter: &dyn ForgeAdapter,
+    req: &Request<'_>,
+    base: &str,
+) -> Result<String, crate::forge::ForgeError> {
+    let copy =
+        repository_instructions::verified_working_copy(adapter, req.repo, req.clone.into()).await?;
+    let instructions =
+        repository_instructions::at_commit(adapter, req.repo, Some(base), copy.as_ref()).await?;
+    Ok(instructions.prompt(req.locale))
 }
 
 /// Reconciles, publishes, logs and stores a completed review run.

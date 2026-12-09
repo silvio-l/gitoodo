@@ -270,6 +270,8 @@ fn rendered_templates_cover_runners_caches_bundling_and_safe_yaml_escaping() {
         );
         assert!(yaml.contains("on_new_commit: interruptible"));
         assert!(yaml.contains("interruptible: true"));
+        assert!(yaml.contains("$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"));
+        assert!(yaml.contains("GITOODO_TARGET_BRANCH: \"$CI_DEFAULT_BRANCH\""));
         assert!(yaml.contains("\"gate\":"));
         assert!(yaml.contains("strategy: depend"));
         assert!(yaml.contains(stack.gate_job_label()));
@@ -333,9 +335,9 @@ fn path_filter_distinguishes_pure_docs_from_code_renames_and_conflicts() {
 
     // Pure docs MR in root and nested folders, including valid Setext `=======` heading.
     std::fs::create_dir_all(repo.join("packages/sub")).expect("sub");
-    std::fs::create_dir_all(repo.join("docs")).expect("docs");
+    std::fs::create_dir_all(repo.join("manual")).expect("docs");
     std::fs::write(
-        repo.join("internal-notes"),
+        repo.join("manual/guide.md"),
         "Main Title\n=======\n\nPure documentation update.\n",
     )
     .expect("guide");
@@ -374,7 +376,7 @@ fn path_filter_distinguishes_pure_docs_from_code_renames_and_conflicts() {
     let (docs_ok, _, docs_err) = run_sh_script(repo, &docs_script, &[]);
     assert!(docs_ok, "Setext heading falsely rejected: {docs_err}");
     std::fs::write(
-        repo.join("internal-notes"),
+        repo.join("manual/guide.md"),
         "<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> branch\n",
     )
     .expect("conflict");
@@ -382,10 +384,10 @@ fn path_filter_distinguishes_pure_docs_from_code_renames_and_conflicts() {
         !run_sh_script(repo, &docs_script, &[]).0,
         "unresolved conflict markers must fail docs check"
     );
-    run_git(repo, &["checkout", "--", "internal-notes"]);
+    run_git(repo, &["checkout", "--", "manual/guide.md"]);
 
-    // Executable script under docs/ AND moving source code into docs/ must trigger code gate.
-    std::fs::write(repo.join("docs/gen.py"), "print('exec')\n").expect("docs script");
+    // Executable script under manual/ AND moving source code into manual/ must trigger code gate.
+    std::fs::write(repo.join("manual/gen.py"), "print('exec')\n").expect("docs script");
     run_git(repo, &["add", "."]);
     run_git(repo, &["commit", "-q", "-m", "script in docs"]);
     let c_doc_script = run_git(repo, &["rev-parse", "HEAD"]);
@@ -403,10 +405,10 @@ fn path_filter_distinguishes_pure_docs_from_code_renames_and_conflicts() {
             .get(GitLabStack::Python.gate_job_label())
             .map(String::as_str),
         Some("on_success"),
-        "executable code inside docs/ must run the code gate"
+        "executable code inside manual/ must run the code gate"
     );
 
-    run_git(repo, &["mv", "src/app.py", "internal-notes"]);
+    run_git(repo, &["mv", "src/app.py", "manual/app.md"]);
     run_git(repo, &["commit", "-q", "-m", "move code into docs"]);
     let c_renamed = run_git(repo, &["rev-parse", "HEAD"]);
     let mut rename_envs = base_envs.to_vec();
@@ -423,7 +425,7 @@ fn path_filter_distinguishes_pure_docs_from_code_renames_and_conflicts() {
             .get(GitLabStack::Python.gate_job_label())
             .map(String::as_str),
         Some("on_success"),
-        "moving source code into docs/ must run the code gate"
+        "moving source code into manual/ must run the code gate"
     );
 }
 

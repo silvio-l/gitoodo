@@ -136,6 +136,8 @@ pub enum Request {
     List,
     /// Usage limits, lock state, worker and queue counts of this host's Claude login.
     Status,
+    /// Main dispatcher only: wait for a sleeping desktop host before opening SSH to it.
+    WakeDesktop { host: String },
     /// The queue waits the dispatcher measured and when it ran (#483), answered with
     /// [`Reply::QueueWaits`]; older dispatchers answer with an error.
     QueueWaits,
@@ -887,6 +889,10 @@ pub struct ExitInfo {
     /// other end and from older satellites.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolved: Option<ResolverReport>,
+    /// The first error line of a worker that failed right after its start
+    /// (`fault::early_exit_line`); absent for every other end and from older satellites.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_line: Option<String>,
 }
 
 /// What one run on a satellite used so far (#1859), read there from the agent's session logs
@@ -1373,11 +1379,30 @@ pub enum WorkerAction {
     },
 }
 
+/// The fleet's last sleep observation and whether a wake round is queued or running.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HostSleep {
+    pub sleeping: bool,
+    pub waking: bool,
+    /// A saved Wake-on-LAN plan exists, so "Wake now" can send a packet.
+    #[serde(default = "wakeable_default")]
+    pub wakeable: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub wake_failed: bool,
+}
+
+fn wakeable_default() -> bool {
+    true
+}
+
 /// Answer to [`Request::Status`]: the login's usage and what the dispatcher is doing with it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DispatcherStatus {
     #[serde(default)]
     pub usage_agent: Option<crate::agent::AgentKind>,
+    /// Sleep and requested wake state of each configured satellite, keyed by host name.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub host_sleep: std::collections::BTreeMap<String, HostSleep>,
     #[serde(default)]
     pub providers: Vec<crate::orchestration::dispatch::pool::ProviderUsage>,
     pub usage: UsageStatus,
@@ -1525,6 +1550,10 @@ pub struct DispatcherStatus {
     /// with values; the app translates them. Empty while all is well and from older dispatchers.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub branch_notices: Vec<crate::repo_branches::RepoNotices>,
+    /// The dispatcher's own Full Disk Access (macOS direct build); absent elsewhere and from
+    /// older dispatchers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub full_disk_access: Option<crate::full_disk_access::FullDiskAccess>,
 }
 
 /// One worker machine's usage of one agent with limits: names, percentages and times only.
@@ -1859,7 +1888,7 @@ mod tests {
             format!("{PROTOCOL}\n{}", protocol_shape()).as_bytes(),
         );
         assert_eq!(
-            fingerprint, "e27e77ee3ee72b609bf02a3f696bbc17ea0ab3223ef527c17db1315700058326",
+            fingerprint, "99b1a047b1a7e151ed7edeffa0b6a0db96e20b81417422456cfe3455ba4fc409",
             "the satellite protocol changed: raise PROTOCOL if an older satellite cannot serve \
              the change, then put this fingerprint into the test"
         );

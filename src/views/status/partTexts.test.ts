@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { setLanguage } from "../../i18n";
-import { type Problem, stepFaultParams } from "./model";
+import { machineFaultParts, type Problem, stepFaultParams } from "./model";
 import { lastErrorText, problemText } from "./partTexts";
 
 const LANGS = ["de", "en", "es", "ar", "zh-Hans", "hi"] as const;
@@ -247,5 +247,39 @@ describe("triage faults that name the agent", () => {
     expect(problemText("step_failing", undefined, stepFaultParams("login"))).toContain(
       "The coding agent is not signed in",
     );
+  });
+});
+
+describe("an agent that dies right after every start (#3013)", () => {
+  afterEach(() => {
+    setLanguage("en");
+  });
+
+  const fault = {
+    host: "winbox",
+    local: false,
+    kind: "start_failed" as const,
+    agent: "claude_code" as const,
+    reason: "The syntax is wrong.",
+    since: 1_800_000_000,
+    failures: 3,
+    retry_at: 1_800_000_060,
+  };
+
+  it.each(LANGS)("names the log line and the computer in %s", (lang) => {
+    setLanguage(lang);
+    for (const local of [false, true]) {
+      const { problem, params } = machineFaultParts({ ...fault, local, log_line: fault.reason });
+      const text = problemText(problem, undefined, params);
+      expect(text).toContain("winbox");
+      expect(text).toContain("The syntax is wrong.");
+      expect(text).toContain("Claude");
+      expect(text).not.toMatch(/\{\w+\}/);
+    }
+  });
+
+  it("stays as before without a repeated log line", () => {
+    const { problem, params } = machineFaultParts(fault);
+    expect(problemText(problem, undefined, params)).not.toContain("The syntax is wrong.");
   });
 });

@@ -1140,6 +1140,7 @@ struct Setup {
     worker: PathBuf,
     login: String,
     base: String,
+    use_default_branch: bool,
     /// Where the dispatcher expects the repo clone; the satellite round points it at a clone
     /// whose `origin` is a local mirror, so the satellite never needs forge credentials.
     clone_root: PathBuf,
@@ -1151,7 +1152,6 @@ const SATELLITE: &str = "sat";
 fn config_for(setup: &Setup, c: &Creds, method: gitoodo_core::model::MergeMethod, sat: bool) {
     use gitoodo_core::orchestration::config::{Backlog, Config, HostConfig, RepoConfig, RepoState};
     let mut config = Config::default();
-    config.dispatch.base_branch = setup.base.clone();
     config.dispatch.worktree_root = setup.dir.join("w").display().to_string();
     config.dispatch.clone_root = setup.clone_root.display().to_string();
     if sat {
@@ -1205,10 +1205,9 @@ fn config_for(setup: &Setup, c: &Creds, method: gitoodo_core::model::MergeMethod
         release_session_task: None,
         release_focus: Default::default(),
         release_focus_overflow: false,
+        release_focus_admitted: Vec::new(),
         test_account: None,
-        // The run's own branch is the repository's target branch: worker branches start from
-        // it and pull requests merge into it (#2708), never into the forge's default branch.
-        integration_branch: Some(setup.base.clone()),
+        integration_branch: (!setup.use_default_branch).then(|| setup.base.clone()),
         release_branch: None,
         pr_review: Default::default(),
     }];
@@ -1417,6 +1416,15 @@ fn run_flow(
         flagged.is_some(),
         "question must flag needs-human, labels {labels:?}"
     );
+    let worker_dir = setup.use_default_branch.then(|| {
+        let path = std::fs::read_to_string(setup.dir.join(format!("m/ran-{number}"))).unwrap();
+        let path = PathBuf::from(path.trim());
+        assert!(
+            path.is_absolute() && path.is_dir(),
+            "worker worktree exists"
+        );
+        path
+    });
 
     // 3. Answer; the worker resumes, opens its pull request, the dispatcher merges it.
     let (status, _) = api.call(
@@ -1426,10 +1434,7 @@ fn run_flow(
     );
     assert_eq!(status, 201, "answer comment");
 
-    // 4. The pull request merges. The run merges into a per-run base branch, and the forge
-    // closes the issue only for merges into the default branch, so the closing is not asserted.
-    // The gate: the repo has no CI, so the test reports the green status the forge's scheduled
-    // auto-merge waits for.
+    // 4. The test repo has no CI, so report the green status the scheduled merge waits for.
     let mut round = 0_u32;
     let pr_number = wait_for("pull request merged", 300, || {
         let pulls = api.get(&api.repo_path("/pulls?state=all&limit=50"));
@@ -1478,6 +1483,16 @@ fn run_flow(
         let issue = api.get(&api.repo_path(&format!("/issues/{number}")));
         (issue["state"] == "closed").then_some(())
     });
+
+    if let Some(worker_dir) = worker_dir {
+        // Check before the harness guard removes the run directory.
+        wait_for("dispatcher removed the merged worktree", 90, || {
+            (!worker_dir.exists()).then_some(())
+        });
+        eprintln!(
+            "single-main: worker started, PR #{pr_number} merged into main, worktree removed"
+        );
+    }
 
     if sat {
         // The pull request came from the main host's account path: its author is the connected
@@ -1906,15 +1921,22 @@ fn method_of(name: &str) -> gitoodo_core::model::MergeMethod {
 
 #[test]
 fn orchestrator_against_a_real_forge() {
+    let single_main = std::env::var("GITOODO_E2E_SINGLE_MAIN").as_deref() == Ok("1");
     let Some(c) = creds() else {
         // The lab CI sets this: there a missing credential is a broken job, not a skip.
         assert!(
-            std::env::var_os("GITOODO_E2E_REQUIRED").is_none(),
-            "GITOODO_E2E_REQUIRED is set but GITOODO_E2E_FORGEJO_URL / GITOODO_E2E_FORGEJO_TOKEN are not"
+            !single_main && std::env::var_os("GITOODO_E2E_REQUIRED").is_none(),
+            "GITOODO_E2E_FORGEJO_URL / GITOODO_E2E_FORGEJO_TOKEN are required for this run"
         );
         eprintln!("e2e_forge skipped: GITOODO_E2E_FORGEJO_URL / GITOODO_E2E_FORGEJO_TOKEN not set");
         return;
     };
+    if single_main {
+        assert!(
+            std::env::var("GITOODO_E2E_REPO").is_ok_and(|repo| !repo.trim().is_empty()),
+            "set GITOODO_E2E_REPO explicitly for a run that merges into main"
+        );
+    }
     let api = Api::new(c.url.clone(), c.token.clone(), c.repo.clone());
     let host_checkout = host_checkout_state();
     // Short path: the daemon sockets live below it. `TMPDIR` when it is short (a CI runner
@@ -1925,11 +1947,12 @@ fn orchestrator_against_a_real_forge() {
     } else {
         PathBuf::from("/tmp")
     };
-    let dir = tempfile::Builder::new()
+    let temp_dir = tempfile::Builder::new()
         .prefix("ge")
+        .disable_cleanup(std::env::var_os("GITOODO_E2E_KEEP_DIR").is_some())
         .tempdir_in(tmp)
-        .unwrap()
-        .keep();
+        .unwrap();
+    let dir = temp_dir.path().to_path_buf();
     let run = dir.file_name().unwrap().to_string_lossy().to_lowercase();
     let ticket = format!("{}-{run}", unix_now());
 
@@ -1950,18 +1973,30 @@ fn orchestrator_against_a_real_forge() {
     let repo = api.get(&api.repo_path(""));
     let default_branch = repo["default_branch"].as_str().unwrap().to_owned();
 
-    // Per-run base branch from the default branch.
-    let base = format!("{BASE_PREFIX}{ticket}");
-    let (status, _) = api.call(
-        "POST",
-        &api.repo_path("/branches"),
-        Some(&json!({ "new_branch_name": base, "old_branch_name": default_branch })),
-    );
-    assert_eq!(status, 201, "base branch creation");
-    let base_branch = BaseBranch {
-        api: api.clone(),
-        name: base.clone(),
+    let base_branch = if single_main {
+        assert_eq!(default_branch, "main", "single-main forge default branch");
+        assert_eq!(
+            api.branches(),
+            BTreeSet::from(["main".to_owned()]),
+            "single-main requires a test repository with exactly one branch"
+        );
+        None
+    } else {
+        let name = format!("{BASE_PREFIX}{ticket}");
+        let (status, _) = api.call(
+            "POST",
+            &api.repo_path("/branches"),
+            Some(&json!({ "new_branch_name": name, "old_branch_name": default_branch })),
+        );
+        assert_eq!(status, 201, "base branch creation");
+        Some(BaseBranch {
+            api: api.clone(),
+            name,
+        })
     };
+    let base = base_branch
+        .as_ref()
+        .map_or(default_branch, |branch| branch.name.clone());
     sweep_earlier_runs(&api, &base);
     let issues_before = api.issue_numbers();
     let mut guard = Cleanup {
@@ -2000,7 +2035,7 @@ fn orchestrator_against_a_real_forge() {
     }
 
     // Which merge styles the repo allows, as the forge reports them.
-    let styles: Vec<&str> = [
+    let mut styles: Vec<&str> = [
         ("allow_merge_commits", "merge"),
         ("allow_squash_merge", "squash"),
         ("allow_rebase", "rebase"),
@@ -2011,6 +2046,9 @@ fn orchestrator_against_a_real_forge() {
     .map(|(_, name)| name)
     .collect();
     assert!(!styles.is_empty(), "the e2e repo allows no merge style");
+    if single_main {
+        styles.truncate(1);
+    }
 
     let login = api.get("/user")["login"].as_str().unwrap().to_owned();
     let setup = Setup {
@@ -2019,6 +2057,7 @@ fn orchestrator_against_a_real_forge() {
         worker: dir.join("worker.sh"),
         login,
         base: base.clone(),
+        use_default_branch: single_main,
         dir: dir.clone(),
         clone_root: dir.join("r"),
     };
@@ -2124,7 +2163,7 @@ esac
 n="${GITOODO_ISSUE##*#}"
 marker="@DIR@/m/ran-$n"
 if [ ! -f "$marker" ]; then
-  touch "$marker"
+  pwd -P > "$marker"
   echo "e2e change for issue $n" > "e2e-$n.txt"
   git add "e2e-$n.txt"
   git -c user.name=e2e -c user.email=e2e@example.invalid commit -q -m "e2e: change for #$n"
@@ -2143,6 +2182,28 @@ fi
 
     for name in &styles {
         run_flow(&api, &mut guard, &setup, &c, method_of(name), name, false);
+    }
+
+    if single_main {
+        let issues_before = guard.issues_before.clone();
+        drop(guard);
+        assert_eq!(
+            api.issue_numbers(),
+            issues_before,
+            "test issue or PR left behind"
+        );
+        assert_eq!(api.branches(), BTreeSet::from([base]), "only main remains");
+        drop(heartbeat);
+        assert!(
+            !api.label_names().contains(&format!("{RUN_PREFIX}{ticket}")),
+            "heartbeat label left behind"
+        );
+        assert_eq!(
+            host_checkout_state(),
+            host_checkout,
+            "host checkout changed"
+        );
+        return;
     }
 
     // Satellite round (one merge style suffices): the worker runs on a satellite with its own
@@ -2175,6 +2236,7 @@ fi
             worker: setup.worker.clone(),
             login: setup.login.clone(),
             base: setup.base.clone(),
+            use_default_branch: false,
             dir: dir.clone(),
             clone_root: dir.join("sr"),
         };
@@ -2565,8 +2627,10 @@ fn git_call_times_out_when_remote_stalls() {
     let _ = release_tx.send(());
     let _ = server.join();
 
+    // With a one-second bound git's own stall limit (`http.lowSpeedTime`, also one second here)
+    // can end the clone first; either way it ends promptly, which is what counts.
     assert!(
-        err.contains("git clone timed out after 1s"),
+        err.contains("git clone timed out after 1s") || err.contains("git clone failed"),
         "expected git timeout error, got: {err}"
     );
     assert!(

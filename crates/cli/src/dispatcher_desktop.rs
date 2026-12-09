@@ -128,6 +128,22 @@ fn platform_fits(constraint: &Constraint, platform: &str) -> bool {
             .is_none_or(|p| p == platform)
 }
 
+/// Includes an in-flight passive handshake and the full Wake-on-LAN retry budget.
+pub(crate) const REMOTE_WAKE_SECS: u64 = 420;
+
+/// Explicit remote desktop use joins the host's pending wake round before starting SSH.
+pub(crate) async fn prepare_remote_desktop(
+    fleet: &crate::fleet::Fleet,
+    host: &str,
+) -> Result<(), String> {
+    tokio::time::timeout(
+        Duration::from_secs(REMOTE_WAKE_SECS),
+        fleet.wake_for_desktop(host),
+    )
+    .await
+    .map_err(|_| format!("timed out waiting for {host} to wake for its desktop"))?
+}
+
 /// Asks the desktop of the machine behind `link` whether a turn would be granted now under
 /// `guard`, without taking it. An older Gitoodo there takes the turn instead; it is handed back
 /// at once. No answer counts as not free.
@@ -795,6 +811,55 @@ mod tests {
     use gitoodo_core::orchestration::config::HostConfig;
 
     #[tokio::test]
+    async fn a_targeted_desktop_turn_waits_for_its_sleeping_host() {
+        use gitoodo_core::dispatcher_rpc::{Reply, Request};
+        use gitoodo_core::service_rpc::{MAX_REPLY, read_message, write_message};
+
+        let fleet = crate::fleet::Fleet::default();
+        for host in ["test-host", "other"] {
+            fleet.set_for_test(
+                host,
+                SatFacts {
+                    sleeping: true,
+                    ..SatFacts::default()
+                },
+            );
+        }
+        let mut poll = fleet.host_poll("test-host");
+        let other = fleet.host_poll("other");
+        let (hub, _rx) = fast(6000, 1);
+        let (mut client, server) = tokio::io::duplex(4096);
+        let handle = tokio::spawn(crate::control::handle(server, hub, fleet.clone()));
+
+        write_message(
+            &mut client,
+            &Request::WakeDesktop {
+                host: "Test-Host".into(),
+            },
+        )
+        .await
+        .unwrap();
+        let mut read = tokio::io::BufReader::new(client);
+        let mut reply = std::pin::pin!(read_message::<Reply, _>(&mut read, MAX_REPLY));
+        tokio::select! {
+            result = &mut reply => panic!("desktop turn proceeded before the host woke: {result:?}"),
+            result = poll.changed() => result.unwrap(),
+            () = tokio::time::sleep(Duration::from_secs(2)) => panic!("no wake requested for the target"),
+        }
+        assert!(!other.has_changed().unwrap());
+        assert!(fleet.host_sleep()["test-host"].waking);
+        fleet.set_for_test(
+            "test-host",
+            SatFacts {
+                online: true,
+                ..SatFacts::default()
+            },
+        );
+        assert_eq!(reply.await.unwrap(), Some(Reply::Ok));
+        handle.await.unwrap();
+    }
+
+    #[tokio::test]
     async fn sleeping_desktop_is_unavailable_and_not_probed() {
         let dir = tempfile::tempdir().unwrap();
         let (hub, _rx) = fast(6000, 1);
@@ -909,6 +974,7 @@ mod tests {
             id: id.into(),
             aliases: aliases.iter().map(|a| (*a).to_owned()).collect(),
             online: true,
+            sleeping: false,
             paused: false,
             disk_low: false,
             build_room: None,

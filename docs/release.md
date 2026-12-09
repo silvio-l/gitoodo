@@ -200,7 +200,10 @@ bash scripts/ship.sh                         # the release; stops before publish
 bash scripts/ship.sh --approve "Release gitoodo freigegeben"   # continues with publish
 ```
 
-Each phase is recorded in `target/ship/<version>/state` (a dry run in `.../dry-run/state`); a
+Each phase is recorded in `~/.local/state/gitoodo-ship/<version>/state` (a dry run in
+`.../dry-run/state`; `SHIP_STATE_DIR` or `XDG_STATE_HOME` move it). The release folder also holds
+the packages and the build worktree, outside the checkout and marked with `.gitoodo-keep`, so no
+cleanup of build output takes them; remove it once the release is verified. A
 rerun resumes after the last finished phase, `--from <phase>` repeats a phase and all after it,
 `--only <phase>` runs one, `--status` shows the state. Settings (Windows host, notary key id,
 signing command, ...) come from the environment or `~/.config/gitoodo/ship.env`; tokens only from
@@ -248,8 +251,9 @@ order, resume, refusals).
     `releases.json` and the `.sha256` files, idempotent); `export-now --release` exports `main`,
     the tag and then the GitHub release as a complete draft (each as a plan run first, each
     checked on GitHub); `release.yml` on GitHub checks and publishes the draft and starts
-    `deploy-pages.yml`; the script waits, reading anonymously, until the release is published and
-    the site carries the tag; print the store upload steps. The forge token reaches the export
+    `deploy-pages.yml`; the script waits, reading anonymously, until the release is published, closes
+    the version's open milestone (`X.Y.Z` or `vX.Y.Z`; issues still open in it are named, not
+    moved), waits until the site carries the tag; print the store upload steps. The forge token reaches the export
     tools only through their environment.
 11. **verify**: download every public asset and compare it byte for byte; `releases/latest`
     names the version; `spctl` and `stapler` on the downloaded DMG;

@@ -475,6 +475,9 @@ pub(super) async fn watch(state: Arc<State>) {
     let mut every = tokio::time::interval(Duration::from_secs(TICK_SECS));
     loop {
         every.tick().await;
+        // Orphans of ended workers (#2996), whatever the cleanup does.
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        crate::orphan_watch::tick(lock(&state.workers).len());
         let Some(scope) = remembered(&state) else {
             continue;
         };

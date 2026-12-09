@@ -353,6 +353,19 @@ pub async fn orchestrator_chat_proposal(
                 Ok(setup) => (Some(setup), None),
                 Err(err) => (None, Some(safe_text(&err.to_string()))),
             }
+        } else if matches!(phase, ProposalState::Applied { .. }) {
+            let setup = plan_project(
+                &accounts,
+                &state,
+                &proposal.account,
+                &proposal.repo,
+                Some(&new),
+                CHAT_CI,
+            )
+            .await
+            .ok()
+            .map(|plan| ProjectPreview { plan, folder: None });
+            (setup, None)
         } else {
             (None, None)
         };

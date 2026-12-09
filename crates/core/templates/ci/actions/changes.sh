@@ -21,7 +21,7 @@ is_doc_path() {
 
 event="${EVENT_NAME:-push}"
 head_sha="${HEAD_SHA:-$(git rev-parse HEAD)}"
-target_branch="${TARGET_BRANCH:-main}"
+target_branch="${TARGET_BRANCH:-${GITHUB_REF_NAME:-}}"
 out_file="${GITHUB_OUTPUT:-/dev/null}"
 zero_sha="0000000000000000000000000000000000000000"
 
@@ -49,7 +49,8 @@ else
     base_candidate="${PR_BASE_SHA:-}"
   elif [ "$event" = "push" ]; then
     base_candidate="${LAST_GREEN_SHA:-}"
-    if [ -z "$base_candidate" ] && [ -n "${API_URL:-}" ] && [ -n "${REPO:-}" ] && [ -n "${GH_TOKEN:-}" ] \
+    if [ -z "$base_candidate" ] && [ -n "$target_branch" ] \
+      && [ -n "${API_URL:-}" ] && [ -n "${REPO:-}" ] && [ -n "${GH_TOKEN:-}" ] \
       && command -v python3 >/dev/null 2>&1; then
       base_candidate="$(last_green_push || true)"
     fi

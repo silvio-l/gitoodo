@@ -653,6 +653,7 @@ pub struct Plan {
     pub focus: ReleaseFocus,
     /// Whether the autopilot may take ready issues in no release while the focus holds.
     pub overflow: bool,
+    pub admitted: Vec<u64>,
     /// Id of the next milestone created in the app.
     next_id: u64,
     /// Tags of an earlier release ([`EARLIER_TAGS`]) and those completing a release created
@@ -712,6 +713,7 @@ impl Plan {
             member,
             focus: ReleaseFocus::Next,
             overflow: false,
+            admitted: Vec::new(),
             next_id: 50 + 20 * repo as u64,
             tags,
             releases: Vec::new(),
@@ -839,6 +841,14 @@ impl Showcase {
         let index = self.texts.repos.iter().position(|r| r.0 == repo);
         if let Some(mut plan) = index.and_then(|i| self.plan(i)) {
             plan.overflow = on;
+        }
+    }
+
+    /// Lets the issues `numbers` of `repo` start without a release.
+    pub fn admit(&self, repo: &str, numbers: &[u64]) {
+        let index = self.texts.repos.iter().position(|r| r.0 == repo);
+        if let Some(mut plan) = index.and_then(|i| self.plan(i)) {
+            plan.admitted.extend_from_slice(numbers);
         }
     }
 
@@ -970,7 +980,8 @@ impl Showcase {
             .collect();
         let titles: Vec<(u64, String)> = planned.iter().map(|m| (m.id, m.title.clone())).collect();
         let focus = release::focus(&plan.focus, &inputs, next, Some(&titles))
-            .allowing_overflow(plan.overflow);
+            .allowing_overflow(plan.overflow)
+            .admitting(&plan.admitted, &inputs);
         let first = release::first_in_queue(&inputs, next);
         let next_title = planned
             .iter()
@@ -1398,6 +1409,7 @@ impl Showcase {
                 next_release: false,
                 release_title: None,
                 outside_focus: false,
+                emergency_stop: None,
             };
         let questions = [
             (0, CARD, t.q_channel.title, Readiness::NeedsHuman, 412),

@@ -56,6 +56,9 @@ if want rust && command -v cargo >/dev/null 2>&1; then
 fi
 
 if [ -z "$only" ]; then
+  section "branches: no fixed branch names in product code (#2716)"
+  python3 -I scripts/check-branch-literals.py
+
   section "identifier: one app identifier, none from a person's name (#595)"
   python3 -I scripts/check-identifier.py
 
@@ -69,6 +72,9 @@ if [ -z "$only" ]; then
     section "scripts: fixed Mach-O UUID of the macOS service helper (#2681)"
     python3 -I scripts/macho-fixed-uuid.test.py
   fi
+
+  section "scripts: release notes fit GitHub's limit"
+  python3 -I scripts/release-check.test.py
 
   section "scripts: disk room check before the Rust gates"
   bash scripts/gate-disk-room.test.sh
@@ -118,7 +124,8 @@ if want node && need npm; then
   section "frontend: tests"
   npm test
   section "frontend: build"
-  npm run build
+  # The typecheck gate above already passed: bundle only (`npm run build` would check twice).
+  npm run build:bundles
   section "site: build with docs and link check"
   npm run site:build
 fi

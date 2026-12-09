@@ -49,6 +49,7 @@ impl MobileBackend for Fake {
             Op::Autopilot(_) => Err(CallError::from("unknown_repo".to_owned())),
             Op::Feedback(_) => Ok(serde_json::json!({ "kind": "queued" })),
             Op::Remember(args) => Ok(serde_json::json!({ "decided": args.id })),
+            Op::MergeBlock(args) => Ok(serde_json::json!({ "pull": args.pull })),
             Op::Relay | Op::Push(_) => unreachable!("the hub handles device enrollment"),
             Op::Tick(args) => {
                 Ok(serde_json::json!([{ "index": args.index, "checked": args.checked }]))
@@ -339,7 +340,7 @@ fn only_local_peers_may_connect() {
         "::1",
         "fe80::1",
         "fd00::1",
-        "::ffff:192.0.2.10",
+        "::ffff:192.168.50.2",
     ] {
         assert!(local_peer(ip.parse().unwrap()), "{ip}");
     }
@@ -657,7 +658,8 @@ async fn the_native_apps_client_pairs_and_calls_over_http() {
             "status",
             "releases",
             "history",
-            "memory"
+            "memory",
+            "merge_blocks"
         ])
     );
     assert_eq!(client.spoken(), VERSION);

@@ -1590,6 +1590,33 @@ impl ForgeAdapter for GitLabAdapter {
         d.sha.ok_or(ForgeError::NotFound)
     }
 
+    async fn pull_files(
+        &self,
+        repo: &Repo,
+        number: u64,
+    ) -> Result<Option<super::pulls::PullFiles>, ForgeError> {
+        #[derive(Deserialize)]
+        struct CountDto {
+            /// `"12"`, `"1000+"` when cut, `null` until GitLab computed the diff.
+            #[serde(default)]
+            changes_count: Option<String>,
+        }
+        let id = repo.forge_id.to_string();
+        let num = number.to_string();
+        let count: CountDto = self
+            .get(&["projects", &id, "merge_requests", &num], &[])
+            .await?;
+        let Some(count) = count.changes_count else {
+            return Ok(None);
+        };
+        let entries = self
+            .pages(&["projects", &id, "merge_requests", &num, "diffs"], &[])
+            .await?;
+        let mut files = super::pulls::PullFiles::read(entries, count.parse().ok(), None);
+        files.complete &= !count.ends_with('+');
+        Ok(Some(files))
+    }
+
     async fn pull_base_branch(&self, repo: &Repo, number: u64) -> Result<String, ForgeError> {
         let id = repo.forge_id.to_string();
         let num = number.to_string();

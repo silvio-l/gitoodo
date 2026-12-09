@@ -251,6 +251,7 @@ mod tests {
             resolved_by: None,
             triage_waiting: None,
             desktop_moved: None,
+            emergency_stop: None,
             ready: None,
             release: None,
             next_release: false,

@@ -70,12 +70,19 @@ pub async fn preview(target: &Target, config: &Config) -> Result<AdoptionPreview
             .count(),
         ..AdoptionPreview::default()
     };
-    let planned = super::release::next_release_milestone(&milestones)
+    let prefix = config
+        .version_config(&target.config.account_id, &target.repo.full_name)
+        .tag_prefix;
+    let published =
+        super::published::published(target.adapter.as_ref(), &target.repo, &prefix, &milestones)
+            .await;
+    let upcoming = super::published::upcoming(&milestones, &published);
+    let planned = super::release::next_release_milestone(&upcoming)
         .ok()
         .flatten();
     // The assignment rules (#1143) as the first pass would apply them, without any memory yet.
     let rules = target.config.effective_release_rules();
-    let releases = super::assignment::Releases::new(&milestones);
+    let releases = super::assignment::Releases::new(&milestones).without_published(&published);
     let ruled: std::collections::BTreeSet<u64> = super::assignment::plan(
         &rules,
         &issues,

@@ -434,6 +434,28 @@ pub struct Focus {
         deserialize_with = "crate::lenient::or_default"
     )]
     pub overflow: bool,
+    /// While [`Self::held`]: the ready `priority:p0`/`p1` issues without a milestone that wait,
+    /// for the app to ask the person about them (into the release, or start without one).
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "crate::lenient::or_default"
+    )]
+    pub urgent: Vec<u64>,
+    /// While [`Self::held`]: an issue the person let start without a release is ready.
+    #[serde(
+        default,
+        skip_serializing_if = "std::ops::Not::not",
+        deserialize_with = "crate::lenient::or_default"
+    )]
+    pub admitted_ready: bool,
+    /// The issues the person let start without a release ([`Self::admitting`]) and what they
+    /// depend on.
+    #[serde(skip)]
+    pub admitted: BTreeSet<u64>,
+    /// The open urgent issues without a milestone outside the focus, ready or not.
+    #[serde(skip)]
+    pub urgent_candidates: BTreeSet<u64>,
     /// The issues in focus, open or closed; empty unless [`Self::active`].
     #[serde(skip)]
     pub issues: BTreeSet<u64>,
@@ -451,7 +473,37 @@ impl Focus {
     pub fn admits(&self, number: u64) -> bool {
         !self.active
             || (!self.other_release.contains(&number)
-                && (self.overflow || self.issues.contains(&number)))
+                && (self.overflow
+                    || self.issues.contains(&number)
+                    || self.admitted.contains(&number)))
+    }
+
+    /// The focus with the issues of `inputs` the person let start without a release
+    /// ([`super::config::RepoConfig::release_focus_admitted`]) and their dependencies, never one
+    /// of another release; also notes which urgent issues the app may ask about.
+    #[must_use]
+    pub fn admitting(mut self, admitted: &[u64], inputs: &[Input]) -> Self {
+        if !self.active || self.unknown {
+            return self;
+        }
+        self.admitted = within(
+            admitted.iter().copied().collect(),
+            inputs,
+            &self.other_release,
+        );
+        self.urgent_candidates = inputs
+            .iter()
+            .filter(|i| {
+                i.open
+                    && i.milestone.is_none()
+                    && !self.issues.contains(&i.number)
+                    && !self.other_release.contains(&i.number)
+                    && super::catalog::issue_priority(i.labels.iter().map(String::as_str))
+                        <= super::catalog::BUG_PRIORITY
+            })
+            .map(|i| i.number)
+            .collect();
+        self
     }
 
     /// Whether the worker of issue `number`, whose run ended, may start again (a restart, a
@@ -490,6 +542,7 @@ impl Focus {
     /// Returns whether it is held now.
     pub fn settle(&mut self, ready: impl IntoIterator<Item = (u64, bool)>) -> bool {
         let (mut inside, mut outside, mut free) = (false, false, false);
+        let (mut urgent, mut admitted) = (Vec::new(), false);
         for (number, ready) in ready {
             if ready {
                 if self.issues.contains(&number) {
@@ -497,11 +550,19 @@ impl Focus {
                 } else {
                     outside = true;
                     free |= !self.other_release.contains(&number);
+                    admitted |= self.admitted.contains(&number);
+                    if self.urgent_candidates.contains(&number) {
+                        urgent.push(number);
+                    }
                 }
             }
         }
         self.held = self.active && !self.unknown && !inside && outside;
         self.overflow = self.held && self.overflow_allowed && free;
+        urgent.retain(|n| self.held && !self.admits(*n));
+        urgent.sort_unstable();
+        self.urgent = urgent;
+        self.admitted_ready = self.held && admitted;
         self.held
     }
 }
@@ -1127,6 +1188,7 @@ pub async fn assign(
     numbers: &[u64],
     to: Destination,
     writers: &[String],
+    tag_prefix: &str,
 ) -> Result<Vec<u64>, AnswerError> {
     if numbers.is_empty() {
         return Err(AnswerError::Invalid("no issue given".into()));
@@ -1141,11 +1203,13 @@ pub async fn assign(
     let milestones = forge(adapter, read).await?;
     let listed = adapter.managed_issues(&repo).await;
     let issues = forge(adapter, listed).await?;
+    let published = super::published::published(adapter, &repo, tag_prefix, &milestones).await;
     assign_in(
         adapter,
         profile,
         &repo,
         &milestones,
+        &published,
         None,
         (&issues, writers),
         numbers,
@@ -1168,6 +1232,7 @@ pub(super) async fn assign_in(
     profile: &Profile,
     repo: &Repo,
     milestones: &[Milestone],
+    published: &BTreeSet<u64>,
     leaving: Option<u64>,
     (issues, writers): (&[ManagedIssue], &[String]),
     numbers: &[u64],
@@ -1190,7 +1255,9 @@ pub(super) async fn assign_in(
             }
             Some(id)
         }
-        Destination::Next => planned(&remaining).map(|m| m.id),
+        Destination::Next => {
+            planned(&super::published::upcoming(&remaining, published)).map(|m| m.id)
+        }
         Destination::None => None,
     };
     let releases: BTreeSet<u64> = milestones
@@ -1405,13 +1472,17 @@ pub async fn set_membership(
     numbers: &[u64],
     include: bool,
     writers: &[String],
+    tag_prefix: &str,
 ) -> Result<Vec<u64>, AnswerError> {
     let to = if include {
         Destination::Next
     } else {
         Destination::None
     };
-    assign(adapter, profile, full_name, numbers, to, writers).await
+    assign(
+        adapter, profile, full_name, numbers, to, writers, tag_prefix,
+    )
+    .await
 }
 
 /// What creating a release did.
@@ -1501,6 +1572,7 @@ pub async fn create_release(
     full_name: &str,
     title: &str,
     trigger: Trigger,
+    tag_prefix: &str,
 ) -> Result<Created, AnswerError> {
     let title = title.trim();
     let repo = find_repo(adapter, full_name).await?;
@@ -1522,7 +1594,8 @@ pub async fn create_release(
             "the forge does not list the new milestone yet; reload in a moment".into(),
         ));
     };
-    let next = planned(&milestones).is_some_and(|m| m.id == made.id);
+    let upcoming = super::published::upcoming_of(adapter, &repo, tag_prefix, &milestones).await;
+    let next = planned(&upcoming).is_some_and(|m| m.id == made.id);
     let mut moved = Vec::new();
     if next {
         let listed = adapter.managed_issues(&repo).await;
@@ -1568,7 +1641,8 @@ pub struct CutOutcome {
     pub started: Option<String>,
 }
 
-/// Closes the finished next release of `full_name`: removes `release:next` (and its legacy names)
+/// Closes the finished next release of `full_name` (the one the release view shows, without the
+/// releases tagged with `tag_prefix` already): removes `release:next` (and its legacy names)
 /// from the closed members, closes its milestone when `close_milestone` is set and no other open
 /// issue is in it, and with `next` creates the next release ([`create_release`]). Never tags,
 /// never publishes: that is the release's completion with its automations (#1145).
@@ -1581,6 +1655,7 @@ pub async fn cut(
     adapter: &dyn ForgeAdapter,
     profile: &Profile,
     full_name: &str,
+    tag_prefix: &str,
     close_milestone: bool,
     next: Option<&str>,
 ) -> Result<CutOutcome, AnswerError> {
@@ -1589,7 +1664,13 @@ pub async fn cut(
     let issues = forge(adapter, listed).await?;
     let read = adapter.milestones(&repo).await;
     let milestones = forge(adapter, read).await?;
-    let current = planned(&milestones).map(|m| m.id);
+    // The release the view shows as next: one whose version is tagged is published already and
+    // never the one to close (#3020).
+    // Read fresh, not from the ten-minute cache of the claims: closing is a deliberate step.
+    let tags = adapter.tag_names(&repo).await.unwrap_or_default();
+    let published = super::published::tagged_releases(&tags, tag_prefix, &milestones);
+    let upcoming = super::published::upcoming(&milestones, &published);
+    let current = planned(&upcoming).map(|m| m.id);
     let unlabel = match plan_cut(&inputs_of(&issues, &repo, profile), current) {
         Ok(numbers) => numbers,
         Err(CutRefused::Empty) => {
@@ -1621,7 +1702,7 @@ pub async fn cut(
         }
         outcome.unlabelled.push(number);
     }
-    if close_milestone && let Some(m) = planned(&milestones) {
+    if close_milestone && let Some(m) = planned(&upcoming) {
         if issues
             .iter()
             .any(|i| i.issue.open && i.milestone == Some(m.id))
@@ -1634,8 +1715,15 @@ pub async fn cut(
         }
     }
     if let Some(title) = next {
-        let created =
-            create_release(adapter, profile, full_name, title, Trigger::CutDialog).await?;
+        let created = create_release(
+            adapter,
+            profile,
+            full_name,
+            title,
+            Trigger::CutDialog,
+            tag_prefix,
+        )
+        .await?;
         outcome.started = Some(created.title);
     }
     Ok(outcome)

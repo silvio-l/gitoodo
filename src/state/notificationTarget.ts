@@ -14,6 +14,7 @@ export interface TargetNavigation {
   readonly openHosts: () => void;
   readonly openStatus: () => void;
   readonly openStorage: () => void;
+  readonly openPermissions: () => void;
 }
 
 /** Opens `target`: the question over "Fragen an mich", the item on its repository's page, … */
@@ -38,6 +39,9 @@ export function openNotificationTarget(target: NotifyTarget, nav: TargetNavigati
       return;
     case "storage":
       nav.openStorage();
+      return;
+    case "permissions":
+      nav.openPermissions();
       return;
   }
 }

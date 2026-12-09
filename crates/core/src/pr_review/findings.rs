@@ -64,6 +64,8 @@ struct Raw {
     #[serde(default)]
     severity: String,
     #[serde(default)]
+    guidance: bool,
+    #[serde(default)]
     title: String,
     #[serde(default)]
     detail: String,
@@ -155,7 +157,11 @@ pub fn parse_candidates(answer: &str, lenses: &[Lens], diff: &Diff) -> Vec<Candi
                 path,
                 line,
                 end_line,
-                severity: severity_of(&raw.severity),
+                severity: if raw.guidance {
+                    Severity::Note
+                } else {
+                    severity_of(&raw.severity)
+                },
                 title,
                 detail: clip(&raw.detail, DETAIL_CHARS),
                 lenses: lenses.iter().copied().collect(),

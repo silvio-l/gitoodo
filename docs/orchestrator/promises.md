@@ -79,9 +79,12 @@ does not run them again. Only the results `worker pr` adds count: a report line 
 
 ## In the merge step
 
-Before it merges, the dispatcher compares the files the pull request changes against the branch
-it is opened against (`dispatch.base_branch`, the default branch when the repository has no such
-branch; the brief reads a restarted run's branch the same way) with the promises in force:
+Before it merges, the dispatcher compares the pull request's net change (the forge's file list of
+the pull request, so files a merge of the base brought in do not count; renames with both paths)
+with the promises in force. A list read while the head moved does not count, and a list the forge
+cut counts as touching every promise. The brief reads a restarted run's open pull request the same
+way; without one it asks the forge to compare the branches, which on internal forge/Gitea may also name
+files from merges of the base.
 
 1. **Changed promises or checks (#2350).** A pull request that changes `.gitoodo/promises.md`
    (adding, removing or modifying a promise, its check, its paths or `merge:`) or edits a promise's
@@ -99,10 +102,20 @@ branch; the brief reads a restarted run's branch the same way) with the promises
    `gitoodo worker pr` checks the new head. Gitoodo's own update of a branch that is behind its base
    (merge or rebase of the base, also with "always bring the base in") is the exception: it changes
    no line of the worker, so the checks reported for the head before the update carry over to the
-   head it makes. The card "A merge does not go through" in "Asked of me" names
+   head it makes. A check that only **did not run** does not stop at a card (#3002): Gitoodo sends
+   the issue back to a worker with the order to run it and report it (`gitoodo worker pr`, also
+   with nothing to commit), once per head commit, remembered in `promises.json` over restarts of
+   the service. The card appears when that run brought nothing (the check could not run or was
+   again not reported), at once when a check failed, a promise names no check, the forge cut the
+   file list or the issue has no restart left. The card "A merge does not go through" in "Asked of me" names
    each such promise with "not run" or "failed", opens the pull request and this guide. The hold uses
    no merge attempts; it ends when a new delivery reports the checks passed or the file says
-   `merge: allow`, and its card goes away. A forge that cannot compare branches holds nothing.
+   `merge: allow`, and its card goes away. A forge that cannot list the files of a pull request holds nothing.
+   The card has two buttons (#3003): **Run the check** (`merge_block_promise_rerun`) sends a worker
+   back once more for the card's head commit, also for a failed check; **Merge anyway**
+   (`merge_block_promise_waive`) lets the pull request merge on that head commit alone, and a new commit is
+   judged afresh. The forge's branch protection and the separate approval of a changed promise or
+   check file stay in force. Both are kept in `promises.json` and taken at the dispatcher's next round.
 
 ## Stale promises
 

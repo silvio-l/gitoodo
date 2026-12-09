@@ -84,6 +84,24 @@ function entries(): MergeBlockEntry[] {
       },
     );
   }
+  if (all()) {
+    list.push({
+      ...base,
+      pull: 71,
+      issue: 70,
+      block: {
+        ...block,
+        cause: "promise",
+        rule: null,
+        login: "",
+        fixable: false,
+        settings_url: "",
+        pull_url: `${web}/pulls/71`,
+        head: "5f3c9a1",
+        promises: [{ promise: "Tokens never reach the logs.", unmet: "not_run" }],
+      },
+    });
+  }
   return list;
 }
 
@@ -94,11 +112,19 @@ function current(): MergeBlockEntry[] {
   return entries().map((e) => (retried.has(e.pull) ? { ...e, retry: true } : e));
 }
 
+function asked(args: CommandArgs): MergeBlockEntry[] {
+  const pull = args["pull"];
+  if (typeof pull === "number") retried.add(pull);
+  return current();
+}
+
 export const mergeBlockHandlers: Readonly<Record<string, (args: CommandArgs) => unknown>> = {
   merge_blocks: () => current(),
   merge_block_fix: () => {
     throw new NoAdmin("no admin rights");
   },
+  merge_block_promise_rerun: (args: CommandArgs) => asked(args),
+  merge_block_promise_waive: (args: CommandArgs) => asked(args),
   merge_block_retry: (args: CommandArgs) => {
     const pull = args["pull"];
     if (typeof pull === "number") retried.add(pull);

@@ -1,6 +1,7 @@
 // What ready issues wait for at the worker machines and why, in words (#750, #1643): one line
 // for places with room for one, every reason for the status line and the help.
 
+import type { SleepWait } from "../../core/hostSleep";
 import { t, tp } from "../../i18n";
 import { OFFLINE_BY_CAUSE, userWaitCount, type HostWaitSummary } from "../dashboard/control";
 
@@ -81,6 +82,13 @@ export function hostWaitReasonLines(summary: HostWaitSummary): string[] {
   return lines;
 }
 
+export function sleepWaitLines(waits: readonly SleepWait[] = []): string[] {
+  return waits.map(({ host, state }) => {
+    if (host === null) return t("health.hostWaitSleeping");
+    return t(state === "waking" ? "hosts.machineWaking" : "hosts.machineSleeping", { host });
+  });
+}
+
 /** What the waits need in one sentence, for places with room for one line (#750). */
 export function hostWaitHeadline(summary: HostWaitSummary): string {
   const [first, ...rest] = summary.unknown;
@@ -95,6 +103,8 @@ export function hostWaitHeadline(summary: HostWaitSummary): string {
   }
   const [line] = hostWaitReasonLines(summary);
   if (line !== undefined) return line;
+  const [sleep] = sleepWaitLines(summary.sleepWaits);
+  if (sleep !== undefined) return sleep;
   if (userWaitCount(summary) === 0 && summary.platforms.length > 0) {
     return platformLine(summary.platforms);
   }
@@ -106,6 +116,9 @@ export function hostWaitHeadline(summary: HostWaitSummary): string {
  * [`hostWaitHeadline`], instead of one sentence for all of them.
  */
 export function hostWaitStatusText(summary: HostWaitSummary): string {
-  const lines = summary.unknown.length > 0 ? [] : hostWaitReasonLines(summary);
+  const lines =
+    summary.unknown.length > 0
+      ? []
+      : [...hostWaitReasonLines(summary), ...sleepWaitLines(summary.sleepWaits)];
   return lines.length > 0 ? lines.join(" ") : hostWaitHeadline(summary);
 }

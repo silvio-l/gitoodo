@@ -189,8 +189,10 @@ pub fn claude_args(config: &ChatConfig) -> Vec<String> {
 /// The child process command: stream-json arguments, piped stdio, API-key variables removed.
 #[must_use]
 pub fn build_command(config: &ChatConfig) -> Command {
-    let mut command = Command::new(config.program());
+    let shim = crate::agent::win_shim::direct(std::path::Path::new(&config.program()));
+    let mut command = Command::new(&shim.program);
     command
+        .args(&shim.args)
         .args(claude_args(config))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -202,6 +204,7 @@ pub fn build_command(config: &ChatConfig) -> Command {
     if let Some(path) = &config.path {
         command.env("PATH", path);
     }
+    shim.set_path(command.as_std_mut());
     if let Some(cwd) = &config.cwd {
         command.current_dir(cwd);
     }

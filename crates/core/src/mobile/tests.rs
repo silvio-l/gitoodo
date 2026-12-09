@@ -424,6 +424,20 @@ fn item_actions_parse_like_the_desktop_commands() {
             decision: crate::memory::inbox::Decision::Remove
         })
     ));
+    // The card of a merge held back (#3032): the pull request and the action.
+    let held = open(
+        "m3",
+        serde_json::json!({ "op": "merge_block", "args": { "account": "a", "repo": "o/r", "pull": 7, "action": "waive" } }),
+    );
+    assert_eq!(
+        held,
+        Op::MergeBlock(MergeBlockArgs {
+            account: "a".into(),
+            repo: "o/r".into(),
+            pull: 7,
+            action: MergeBlockAction::Waive,
+        })
+    );
     // An action without its item is malformed, not a guess.
     let bare = serde_json::json!({ "op": "close", "args": { "account": "a" } });
     assert_eq!(
@@ -582,7 +596,8 @@ fn an_older_phone_gets_its_shape_of_the_sync_reply() {
             "status",
             "releases",
             "history",
-            "memory"
+            "memory",
+            "merge_blocks"
         ])
     );
 }

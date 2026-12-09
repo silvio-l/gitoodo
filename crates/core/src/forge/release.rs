@@ -655,10 +655,13 @@ impl ReleaseApi<'_> {
         }))
     }
 
-    /// The paths `head` changes against its merge base with `base` (both SHAs), read from the
-    /// same compare call as [`Self::commits_ahead`]; `None` when the forge cannot compare them.
-    /// A rename names both paths. The forges cut long lists (GitHub at 300 files), which is
-    /// enough to tell whether two branches meet (#1576).
+    /// The paths the compare call of [`Self::commits_ahead`] names for `base...head` (both
+    /// SHAs); `None` when the forge cannot compare them. A rename names both paths. GitHub and
+    /// GitLab list the net change against the merge base; Forgejo/Gitea list the files of every
+    /// commit in the range, merges of the base into `head` included, so this is a superset.
+    /// The forges cut long lists (GitHub at 300 files). Meant for hints where too much is
+    /// harmless (do two branches meet, #1576; did covered files change since a check). A
+    /// decision about a pull request uses [`super::ForgeAdapter::pull_files`] (#3001).
     pub async fn changed_files(
         &self,
         repo: &Repo,
@@ -1523,8 +1526,9 @@ fn valid_date(date: &str) -> bool {
         .is_some_and(|month| time::Date::from_calendar_date(year, month, day).is_ok())
 }
 
-/// The changed paths of a compare answer: GitHub and newer Forgejo/Gitea list `files`, older
-/// Forgejo/Gitea only the files of each commit, GitLab `diffs`.
+/// The paths of a compare answer: GitHub and newer Forgejo/Gitea list `files`, older
+/// Forgejo/Gitea only the files of each commit, GitLab `diffs`. Forgejo/Gitea collect them per
+/// commit, so they are not the net change ([`ReleaseApi::changed_files`]).
 fn compared_files(kind: ForgeKind, raw: &Value) -> Vec<String> {
     let mut files = std::collections::BTreeSet::new();
     let mut add = |list: &Value, keys: &[&str]| {

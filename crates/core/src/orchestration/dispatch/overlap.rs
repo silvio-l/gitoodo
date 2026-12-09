@@ -436,6 +436,33 @@ pub fn branch_for<'a>(
         .map(|b| b.name.as_str())
 }
 
+/// What `branch` at `head` changes: the net change of its open pull request among `pulls`
+/// (#3001), else what the forge's comparison with `base_head` names, which on internal forge/Gitea also
+/// holds what merges of the base brought in. Only for hints.
+///
+/// # Errors
+/// The forge did not answer the comparison.
+pub async fn branch_changes(
+    adapter: &dyn crate::forge::ForgeAdapter,
+    repo: &crate::model::Repo,
+    pulls: &[crate::forge::branches::BranchPull],
+    (branch, head): (&str, &str),
+    base_head: &str,
+) -> Result<Option<Vec<String>>, crate::forge::ForgeError> {
+    let open = pulls.iter().find(|p| {
+        p.state == crate::forge::branches::PullOpen::Open
+            && p.branch == branch
+            && p.head.as_deref().is_none_or(|h| h == head)
+    });
+    if let Some(pull) = open
+        && let Ok(Some(files)) = adapter.pull_files(repo, pull.number).await
+        && files.complete
+    {
+        return Ok(Some(files.paths));
+    }
+    adapter.changed_files(repo, base_head, head).await
+}
+
 /// Compares the forge branches of `wanted` (at most `limit` of them) with the base branch
 /// `base` and returns what they change (#1576). Each issue's branch is found by its stable
 /// prefix in one listing of `<prefix>/…` ([`branch_for`]), so a branch made under an older
@@ -459,6 +486,7 @@ pub async fn read_forge(
         .list_branches(repo, prefix)
         .await
         .unwrap_or_default();
+    let mut pulls = None;
     for w in wanted.iter().take(limit) {
         let key = &w.key;
         let branch = if listed.is_empty() {
@@ -483,7 +511,11 @@ pub async fn read_forge(
             read.push((key.clone(), record.files.clone(), head));
             continue;
         }
-        match adapter.changed_files(repo, &base_head, &head).await {
+        if pulls.is_none() {
+            pulls = Some(adapter.branch_pulls(repo).await.unwrap_or_default());
+        }
+        let pulls = pulls.as_deref().unwrap_or_default();
+        match branch_changes(adapter, repo, pulls, (branch, &head), &base_head).await {
             Ok(Some(files)) => read.push((key.clone(), files.into_iter().collect(), head)),
             Ok(None) => {}
             Err(err) if read.is_empty() => return Err(err),
@@ -541,7 +573,7 @@ mod tests {
                     `BoardNav.css` and `crates/core/src/resolver.rs::decide` at \
                     `src/a.ts:12`. Run `npm run test`, set `dispatch.max_workers`? no: \
                     `v1.2`, `e.g`, `https://x.org/a.md`, `--flag`, `CHANGELOG.md`, \
-                    `docs/landing/`, `~/x.rs`, `<base>.rs`.\n\
+                    `manual/landing/`, `~/x.rs`, `<base>.rs`.\n\
                     ```\n`src/in/fence.rs`\n```\n`./scripts/ci-gates.sh`";
         assert_eq!(
             expected_files(body),
@@ -592,7 +624,7 @@ mod tests {
     fn union_files_and_unknown_files_never_block() {
         let running = [Running {
             number: 1,
-            files: set(&["CHANGELOG.md", "internal-notes"]),
+            files: set(&["CHANGELOG.md", "manual/changelog-de.md"]),
         }];
         assert_eq!(
             verdict(2, &set(&["CHANGELOG.md"]), &running, None, 0),

@@ -217,7 +217,18 @@ fn write(path: &Path, book: &Book) -> std::io::Result<()> {
 /// The book of this installation, in its state folder.
 #[must_use]
 pub fn default_book() -> Option<PathBuf> {
+    #[cfg(test)]
+    if let Some(book) = TEST_BOOK.with(|book| book.borrow().clone()) {
+        return Some(book);
+    }
     crate::paths::state_dir().ok().map(|d| d.join(FILE))
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Overrides the state directory's book for a test on the current thread.
+    pub(crate) static TEST_BOOK: std::cell::RefCell<Option<PathBuf>> =
+        const { std::cell::RefCell::new(None) };
 }
 
 /// An address that answered for a name: kept only once the connection signed in.

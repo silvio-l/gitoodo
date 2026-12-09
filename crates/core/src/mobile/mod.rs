@@ -223,6 +223,10 @@ pub enum Op {
     /// edited text), remove (archive) or restore it (Undo), as the desktop's card
     /// ([`crate::memory::inbox`]).
     Remember(RememberArgs),
+    /// A person's action on the card of a merge held back (#3032): run the check, merge anyway
+    /// or try again, as the desktop's card ([`MergeBlockArgs`]).
+    #[serde(rename = "merge_block")]
+    MergeBlock(MergeBlockArgs),
     /// An op of a newer phone this desktop does not know: answered with the per-call error
     /// `unsupported`, never handed to the app.
     #[serde(skip)]
@@ -319,6 +323,26 @@ pub struct RememberArgs {
     pub decision: crate::memory::inbox::Decision,
 }
 
+/// `merge_block`: the card's pull request and what the person wants (#3032): `rerun` ("Run the
+/// check", for a merge held for promises), `waive` ("Merge anyway", the same) or `retry` ("Try
+/// again").
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct MergeBlockArgs {
+    pub account: String,
+    pub repo: String,
+    pub pull: u64,
+    pub action: MergeBlockAction,
+}
+
+/// What a person asks of the card of a merge held back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MergeBlockAction {
+    Rerun,
+    Waive,
+    Retry,
+}
+
 /// `unsnooze`: the question to wake.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct UnsnoozeArgs {
@@ -370,6 +394,7 @@ pub fn sync_reply(items: serde_json::Value, since: Option<&str>) -> SyncReply {
         orchestrator: None,
         snoozed: None,
         memory: None,
+        merge_blocks: None,
         status: None,
         releases: None,
         overview: None,

@@ -5,6 +5,9 @@
 //! dismissal holds exactly until that state changes. New checks add a [`Kind`] and one arm in
 //! [`detect`] and [`apply`].
 
+use std::collections::BTreeSet;
+
+use super::release::planning_order;
 use crate::forge::{ForgeAdapter, ForgeError, maintenance::Milestone};
 use crate::model::Repo;
 use serde::{Deserialize, Serialize};
@@ -15,6 +18,9 @@ pub enum Kind {
     /// Open release milestones tie for "next" (same due date and version): Gitoodo cannot tell
     /// which release comes first. The name stays for stored dismissals.
     MultipleOpenMilestones,
+    /// A published release (tagged, or its milestone closed) still has open issues (#2994): they
+    /// wait in a release that will never ship them.
+    PublishedRelease,
 }
 
 /// What a finding talks about, e.g. one of the open milestones.
@@ -32,6 +38,9 @@ pub struct Subject {
 pub enum Action {
     /// Keep `subject` open and close the other subjects.
     KeepOpen,
+    /// Move the open issues of the published release to `subject` (no milestone without one) and
+    /// close its milestone.
+    MoveOpen,
     /// Change nothing on the forge.
     Leave,
 }
@@ -54,6 +63,9 @@ pub struct Finding {
     pub fingerprint: String,
     pub subjects: Vec<Subject>,
     pub options: Vec<RepairOption>,
+    /// The open issues the finding is about ([`Kind::PublishedRelease`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub issues: Vec<u64>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -177,12 +189,89 @@ pub fn multiple_open_milestones(milestones: &[Milestone]) -> Option<Finding> {
         fingerprint: format!("multiple-open-milestones:{}", state.join("|")),
         subjects,
         options,
+        issues: Vec::new(),
     })
+}
+
+/// The id of the option that moves the open issues to no milestone.
+pub const MOVE_NONE: &str = "move:none";
+
+/// The published releases that still hold open issues (#2994), one finding each. A release is
+/// published when its milestone is closed or its version is in `published` (the open milestones
+/// with a tag, [`super::published::published`]). `open` lists (milestone id, issue number) of
+/// every open issue. The recommended target is the next release among the unpublished open ones;
+/// without one the issues go to no milestone.
+#[must_use]
+pub fn published_releases(
+    milestones: &[Milestone],
+    published: &BTreeSet<u64>,
+    open: &[(u64, u64)],
+) -> Vec<Finding> {
+    let upcoming: Vec<Milestone> = milestones
+        .iter()
+        .filter(|m| !published.contains(&m.id))
+        .cloned()
+        .collect();
+    let targets: Vec<&Milestone> = planning_order(&upcoming);
+    let mut out = Vec::new();
+    for m in milestones {
+        let done = !m.open || published.contains(&m.id);
+        if !done || m.group_id.is_some() || !crate::forge::release::is_release_title(&m.title) {
+            continue;
+        }
+        let mut issues: Vec<u64> = open
+            .iter()
+            .filter(|(milestone, _)| *milestone == m.id)
+            .map(|(_, number)| *number)
+            .collect();
+        if issues.is_empty() {
+            continue;
+        }
+        issues.sort_unstable();
+        let mut options: Vec<RepairOption> = targets
+            .iter()
+            .enumerate()
+            .map(|(index, t)| RepairOption {
+                id: format!("move:{}", t.id),
+                action: Action::MoveOpen,
+                subject: Some(subject(t)),
+                recommended: index == 0,
+            })
+            .collect();
+        options.push(RepairOption {
+            id: MOVE_NONE.into(),
+            action: Action::MoveOpen,
+            subject: None,
+            recommended: options.is_empty(),
+        });
+        options.push(RepairOption {
+            id: LEAVE.into(),
+            action: Action::Leave,
+            subject: None,
+            recommended: false,
+        });
+        let numbers: Vec<String> = issues.iter().map(u64::to_string).collect();
+        out.push(Finding {
+            kind: Kind::PublishedRelease,
+            fingerprint: format!(
+                "published-release:{}={}@{}:{}",
+                m.id,
+                m.title,
+                if m.open { "open" } else { "closed" },
+                numbers.join(",")
+            ),
+            subjects: vec![subject(m)],
+            options,
+            issues,
+        });
+    }
+    out
 }
 
 /// Applies `option` of the finding of `kind` after re-reading the forge. `fingerprint` is the one
 /// the user saw; a different current state is [`ApplyError::Stale`] and nothing is written.
-/// Returns the number of milestones closed.
+/// `prefix` is the repository's tag prefix, for the published releases. Returns the number of
+/// milestones closed, for [`Kind::PublishedRelease`] the number of issues moved.
 ///
 /// # Errors
 /// [`ApplyError`] for a changed state, an unknown option or the first failing forge call.
@@ -192,12 +281,26 @@ pub async fn apply(
     kind: Kind,
     fingerprint: &str,
     option: &str,
+    prefix: &str,
 ) -> Result<usize, ApplyError> {
     let milestones = adapter.milestones(repo).await?;
-    let finding = detect(&milestones)
-        .into_iter()
-        .find(|f| f.kind == kind && f.fingerprint == fingerprint)
-        .ok_or(ApplyError::Stale)?;
+    let finding = match kind {
+        Kind::MultipleOpenMilestones => detect(&milestones),
+        Kind::PublishedRelease => {
+            let published = super::published::published(adapter, repo, prefix, &milestones).await;
+            let open: Vec<(u64, u64)> = adapter
+                .managed_issues(repo)
+                .await?
+                .iter()
+                .filter(|i| i.issue.open && i.issue.kind == crate::model::IssueKind::Issue)
+                .filter_map(|i| Some((i.milestone?, i.issue.number)))
+                .collect();
+            published_releases(&milestones, &published, &open)
+        }
+    }
+    .into_iter()
+    .find(|f| f.kind == kind && f.fingerprint == fingerprint)
+    .ok_or(ApplyError::Stale)?;
     let chosen = finding
         .options
         .iter()
@@ -208,8 +311,38 @@ pub async fn apply(
         (Kind::MultipleOpenMilestones, Action::KeepOpen, Some(keep)) => {
             keep_one_milestone(adapter, repo, keep.id, &finding.subjects).await
         }
-        (_, Action::KeepOpen, None) => Err(ApplyError::UnknownOption),
+        (Kind::PublishedRelease, Action::MoveOpen, to) => {
+            let from = &finding.subjects[0];
+            let open = milestones.iter().any(|m| m.id == from.id && m.open);
+            move_published(adapter, repo, from.id, to.as_ref().map(|t| t.id), open).await
+        }
+        _ => Err(ApplyError::UnknownOption),
     }
+}
+
+/// Moves the open issues of the published release `from` to `to` (no milestone when `None`),
+/// then closes its milestone when it is still open. The issues move first, so a failure in
+/// between strands nothing and a second try finishes the rest.
+async fn move_published(
+    adapter: &dyn ForgeAdapter,
+    repo: &Repo,
+    from: u64,
+    to: Option<u64>,
+    open: bool,
+) -> Result<usize, ApplyError> {
+    let issues = adapter.managed_issues(repo).await?;
+    let mut moved = 0;
+    for item in issues
+        .iter()
+        .filter(|i| i.issue.open && i.milestone == Some(from))
+    {
+        adapter.set_milestone(repo, item.issue.number, to).await?;
+        moved += 1;
+    }
+    if open {
+        adapter.close_milestone(repo, from).await?;
+    }
+    Ok(moved)
 }
 
 /// Moves the open issues of the other open milestones into `keep`, then closes those milestones,
@@ -320,6 +453,35 @@ mod tests {
         assert_eq!(f.options.iter().filter(|o| o.recommended).count(), 1);
         assert!(f.options[0].recommended);
         assert_eq!(f.subjects.len(), 2);
+    }
+
+    #[test]
+    fn a_published_release_with_open_issues_is_a_finding() {
+        let all = [
+            ms(1, "v1.0.0", true, None),
+            ms(2, "v1.1.0", true, None),
+            ms(3, "v0.9.0", false, None),
+            ms(4, "Sprint 3", false, None),
+        ];
+        let published = BTreeSet::from([1]);
+        let open = [(1, 7), (1, 5), (2, 8), (3, 9), (4, 10)];
+        let found = published_releases(&all, &published, &open);
+        let titles: Vec<_> = found.iter().map(|f| f.subjects[0].title.as_str()).collect();
+        assert_eq!(titles, ["v1.0.0", "v0.9.0"], "a sprint is no release");
+        assert_eq!(found[0].issues, [5, 7]);
+        let ids: Vec<_> = found[0].options.iter().map(|o| o.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            ["move:2", MOVE_NONE, LEAVE],
+            "only unpublished targets"
+        );
+        assert!(found[0].options[0].recommended);
+        // Nothing open, nothing to decide; an unpublished release is the normal case.
+        assert!(published_releases(&all, &published, &[(2, 8)]).is_empty());
+        assert!(published_releases(&all, &BTreeSet::new(), &[(1, 7)]).is_empty());
+        // The state is part of the print: another issue or a closed milestone changes it.
+        let more = published_releases(&all, &published, &[(1, 5), (1, 6), (1, 7)]);
+        assert_ne!(found[0].fingerprint, more[0].fingerprint);
     }
 
     #[test]

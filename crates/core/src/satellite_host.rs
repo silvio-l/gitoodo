@@ -253,6 +253,16 @@ pub async fn probe(tools: &Tools, link: &Link) -> HostState {
     )
 }
 
+/// Connects once for an explicit manual wake, sending Wake-on-LAN even right after an earlier
+/// wake round gave up, and reports the host's state.
+pub async fn probe_waking(tools: &Tools, link: &Link) -> HostState {
+    HostState::from_handshake(
+        crate::satellite_client::handshake_waking(&tools.ssh, link)
+            .await
+            .map(|(_session, facts)| facts),
+    )
+}
+
 enum ToolError {
     Start(String),
     /// The message and the exit status (`None` after a signal).

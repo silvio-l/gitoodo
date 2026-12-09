@@ -34,6 +34,7 @@ use crate::model::{ForgeKind, Repo};
 use futures_util::StreamExt;
 use futures_util::stream::FuturesOrdered;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -208,6 +209,7 @@ pub(super) fn runs_of(
 struct Facts {
     repo: Repo,
     milestones: Vec<Milestone>,
+    published: BTreeSet<u64>,
     issues: Vec<ManagedIssue>,
     preview: Preview,
 }
@@ -240,6 +242,7 @@ async fn facts(
         return Ok(Facts {
             repo,
             milestones,
+            published: BTreeSet::new(),
             issues: Vec::new(),
             preview: empty(Refusal::NotFound),
         });
@@ -248,11 +251,13 @@ async fn facts(
     let issues = forge(adapter, read).await?;
     let (open_runs, runs) = runs_of(state_dir, account, full_name);
     let remaining: Vec<Milestone> = milestones.iter().filter(|m| m.id != id).cloned().collect();
-    let next_now = next_release_milestone(&milestones)
+    let published = super::published::published(adapter, &repo, prefix, &milestones).await;
+    let next_now = next_release_milestone(&super::published::upcoming(&milestones, &published))
         .ok()
         .flatten()
         .map(|m| m.id);
-    let next_after = next_release_milestone(&remaining).ok().flatten();
+    let upcoming = super::published::upcoming(&remaining, &published);
+    let next_after = next_release_milestone(&upcoming).ok().flatten();
     let mut others: Vec<Other> = open_releases(&remaining)
         .map(|m| Other {
             id: m.id,
@@ -327,6 +332,7 @@ async fn facts(
     Ok(Facts {
         repo,
         milestones,
+        published,
         issues,
         preview,
     })
@@ -378,6 +384,7 @@ pub async fn remove(
     let Facts {
         repo,
         milestones,
+        published,
         issues,
         preview,
     } = facts(
@@ -433,6 +440,7 @@ pub async fn remove(
                 profile,
                 &repo,
                 &milestones,
+                &published,
                 Some(milestone.id),
                 // Only this release's issues are read, and all of its open ones move: split
                 // parts outside it join their parent's release in the hygiene's next pass.

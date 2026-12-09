@@ -71,8 +71,10 @@ pub fn paired_ca() -> Option<std::path::PathBuf> {
 /// The child command of a Pi chat with the allowlisted environment.
 #[must_use]
 pub fn pi_command(config: &AgentConfig) -> Command {
-    let mut command = Command::new(&config.program);
+    let shim = super::win_shim::direct(&config.program);
+    let mut command = Command::new(&shim.program);
     command
+        .args(&shim.args)
         .args(pi_chat_args(
             config.model.as_deref(),
             config.instructions.as_deref(),
@@ -86,6 +88,7 @@ pub fn pi_command(config: &AgentConfig) -> Command {
     if let Some(ca) = paired_ca() {
         command.env("NODE_EXTRA_CA_CERTS", ca);
     }
+    shim.set_path(command.as_std_mut());
     if let Some(cwd) = &config.cwd {
         command.current_dir(cwd);
     }

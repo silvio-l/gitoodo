@@ -398,7 +398,8 @@ impl Dispatcher {
             .await
             .map(|i| (i.title, i.body))
             .unwrap_or_default();
-        let locale = config.forge_locale(&meta.account_id, &meta.repo, &title);
+        let locale =
+            config.forge_locale(&meta.account_id, &meta.repo, &format!("{title}\n\n{body}"));
         let model = job::model_for(settings, kind, &self.ai_settings().models);
         let clone = self.local_copy(config, &meta.account_id, &meta.repo).await;
         let (adapter, repo) = (target.adapter.clone(), target.repo.clone());

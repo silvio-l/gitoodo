@@ -62,6 +62,7 @@ import {
   type SetupMode,
   type SetupTone,
 } from "./setupFlow";
+import { SetupSuggestions } from "./SetupSuggestions";
 import { Button } from "../../ui/Button";
 import { Input } from "../../ui/Input";
 import { EmptyState } from "../../ui/EmptyState";
@@ -79,6 +80,7 @@ const DETAIL: Record<SetupStepKind, MessageKey> = {
   "protect-release": "projectSetup.detailProtectRelease",
   labels: "projectSetup.detailLabels",
   "ci-workflow": "projectSetup.detailCi",
+  "test-guidance": "projectSetup.detailCi",
   "local-copy": "projectSetup.detailClone",
   activate: "projectSetup.detailActivatePaused",
   "worker-access": "projectSetup.detailWorkerAccess",
@@ -141,6 +143,7 @@ type Flow =
   | {
       readonly phase: "applied";
       readonly results: readonly SetupStepResult[];
+      readonly suggestions: SetupPlan["suggestions"];
       readonly rerunning: boolean;
     }
   | { readonly phase: "failed"; readonly error: CmdError; readonly plan: SetupPlan | null };
@@ -174,6 +177,9 @@ function localReason(line: SetupLine, fills: boolean): string | null {
 function lineReason(line: SetupLine, isPrivate: boolean, fills: boolean): string | null {
   switch (line.tone) {
     case "skipped":
+      if (line.kind === "test-guidance" && line.reason === "pull-open") {
+        return t("projectSetup.skipGuidancePullOpen");
+      }
       return line.reason === null ? null : t(SKIP[line.reason]);
     case "failed": {
       const text = t(stepErrorKey(line.error));
@@ -185,7 +191,7 @@ function lineReason(line: SetupLine, isPrivate: boolean, fills: boolean): string
         visibility: t(isPrivate ? "projectSetup.private" : "projectSetup.public"),
       });
     case "change": {
-      if (line.kind === "ci-workflow" && line.viaPull) {
+      if (line.viaPull) {
         return t("projectSetup.detailCiPull", { detail: line.detail ?? "" });
       }
       if (line.kind === "merge-style" && line.detail !== null) {
@@ -199,7 +205,14 @@ function lineReason(line: SetupLine, isPrivate: boolean, fills: boolean): string
     case "done":
       return line.pull === null
         ? null
-        : t("projectSetup.resultPull", { number: String(line.pull.number) });
+        : t(
+            line.kind === "test-guidance"
+              ? "projectSetup.resultGuidancePull"
+              : "projectSetup.resultPull",
+            {
+              number: String(line.pull.number),
+            },
+          );
   }
 }
 
@@ -737,11 +750,36 @@ export function ProjectSetupPage({
   const run = (previous: SetupPlan | null, results: readonly SetupStepResult[] | null) => {
     const ticket = ++generation.current;
     if (results === null && previous !== null) setFlow({ phase: "applying", plan: previous });
-    if (results !== null) setFlow({ phase: "applied", results, rerunning: true });
+    if (results !== null) {
+      setFlow({ phase: "applied", results, suggestions: previous?.suggestions, rerunning: true });
+    }
     repoSetupApply(account.id, repo, create, ci).then(
       (next) => {
         if (ticket === generation.current) {
-          setFlow({ phase: "applied", results: next, rerunning: false });
+          setFlow({
+            phase: "applied",
+            results: next,
+            suggestions: previous?.suggestions,
+            rerunning: false,
+          });
+          if (
+            previous?.repo_exists !== true &&
+            !next.some((result) => result.kind === "create-repo" && !result.done)
+          ) {
+            void repoSetupPlan(account.id, repo, create, ci).then(
+              (plan) => {
+                if (ticket === generation.current) {
+                  setFlow({
+                    phase: "applied",
+                    results: next,
+                    suggestions: plan.suggestions,
+                    rerunning: false,
+                  });
+                }
+              },
+              () => undefined,
+            );
+          }
         }
         // A repo switched on shows in the sidebar at once (its stored state, #1653).
         if (next.some((r) => r.kind === "activate" && r.done)) announceRepoPoll();
@@ -1139,6 +1177,7 @@ export function ProjectSetupPage({
               />
             ))}
           </ul>
+          <SetupSuggestions suggestions={plan.suggestions} />
           {folder.state === "checked" && (
             <FolderSummary
               check={folder.check}
@@ -1197,6 +1236,7 @@ export function ProjectSetupPage({
       {flow.phase === "applied" && (
         <Results
           results={flow.results}
+          suggestions={flow.suggestions}
           rerunning={flow.rerunning}
           repo={repo}
           titleRef={resultTitle}
@@ -1226,6 +1266,7 @@ function OpenRepo({ onOpen }: { readonly onOpen: () => void }) {
 
 function Results({
   results,
+  suggestions,
   rerunning,
   repo,
   titleRef,
@@ -1233,6 +1274,7 @@ function Results({
   onOpen,
 }: {
   readonly results: readonly SetupStepResult[];
+  readonly suggestions: SetupPlan["suggestions"];
   readonly rerunning: boolean;
   readonly repo: string;
   readonly titleRef: RefObject<HTMLHeadingElement | null>;
@@ -1284,6 +1326,7 @@ function Results({
           ))}
         </ul>
       )}
+      <SetupSuggestions suggestions={suggestions} />
       <div className="account-confirm__actions">
         {failed && (
           <Button

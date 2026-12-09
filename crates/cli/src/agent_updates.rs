@@ -16,6 +16,46 @@ fn recent(path: &Path, interval: Duration) -> bool {
         .is_some_and(|age| age < interval)
 }
 
+/// Record that something happened now in the modification time of `path`. Set it explicitly:
+/// rewriting an already empty file leaves the time unchanged on Windows (#3012).
+fn mark(path: &Path) -> std::io::Result<()> {
+    std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(path)?
+        .set_modified(std::time::SystemTime::now())
+}
+
+/// Run `update` unless it succeeded within the last day, was tried within the last hour,
+/// the agent is busy or another process is at it. Returns its result if it ran.
+async fn once_a_day(
+    stamp: &Path,
+    busy: impl Fn() -> bool,
+    update: impl Future<Output = bool>,
+) -> Option<bool> {
+    let attempt = stamp.with_extension("attempt");
+    let done = || recent(stamp, DAY) || recent(&attempt, HOUR);
+    if done() {
+        return None;
+    }
+    let lock = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(stamp.with_extension("lock"))
+        .ok()?;
+    if lock.try_lock().is_err() || done() || busy() {
+        return None;
+    }
+    mark(&attempt).ok()?;
+    let ok = update.await;
+    if ok {
+        let _ = mark(stamp);
+    }
+    Some(ok)
+}
+
 /// A Homebrew symlink resolves under its Cellar or Caskroom. The path identifies both
 /// the owning Homebrew installation and the installed channel (e.g. claude-code@latest).
 fn brew_owner(real: &Path) -> Option<(PathBuf, String)> {
@@ -197,38 +237,15 @@ pub async fn watch(busy: impl Fn(AgentKind) -> bool) {
                 continue;
             };
             let stamp = folder.join(kind.id());
-            let attempt = stamp.with_extension("attempt");
-            if recent(&stamp, DAY) || recent(&attempt, HOUR) {
-                continue;
+            let run = update(kind, &program, &dirs);
+            if let Some(ok) = once_a_day(&stamp, || busy(kind), run).await {
+                tracing::info!(
+                    event = "agent.update",
+                    agent = kind.id(),
+                    success = ok,
+                    "scheduled agent update finished"
+                );
             }
-            let Ok(lock) = std::fs::OpenOptions::new()
-                .create(true)
-                .truncate(false)
-                .write(true)
-                .open(stamp.with_extension("lock"))
-            else {
-                continue;
-            };
-            if lock.try_lock().is_err()
-                || recent(&stamp, DAY)
-                || recent(&attempt, HOUR)
-                || busy(kind)
-            {
-                continue;
-            }
-            if std::fs::write(&attempt, b"").is_err() {
-                continue;
-            }
-            let ok = update(kind, &program, &dirs).await;
-            if ok {
-                let _ = std::fs::write(&stamp, b"");
-            }
-            tracing::info!(
-                event = "agent.update",
-                agent = kind.id(),
-                success = ok,
-                "scheduled agent update finished"
-            );
         }
         tokio::time::sleep(Duration::from_secs(300)).await;
     }
@@ -237,6 +254,25 @@ pub async fn watch(busy: impl Fn(AgentKind) -> bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::SystemTime;
+
+    #[tokio::test]
+    async fn updates_once_a_day_over_old_empty_stamps() {
+        let folder = tempfile::tempdir().unwrap();
+        let stamp = folder.path().join("claude-code");
+        let attempt = stamp.with_extension("attempt");
+        let old = SystemTime::now() - 4 * DAY;
+        for path in [&stamp, &attempt] {
+            let file = std::fs::File::create(path).unwrap();
+            file.set_modified(old).unwrap();
+        }
+        let idle = || false;
+        assert_eq!(once_a_day(&stamp, idle, async { true }).await, Some(true));
+        assert!(recent(&stamp, DAY), "the success stamp stayed old");
+        assert!(recent(&attempt, HOUR), "the attempt stamp stayed old");
+        assert_eq!(once_a_day(&stamp, idle, async { true }).await, None);
+    }
+
     #[test]
     fn keeps_the_brew_prefix_and_channel() {
         let real = Path::new("/opt/homebrew/Caskroom/claude-code@latest/3.0/claude");

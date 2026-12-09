@@ -203,9 +203,8 @@ pub(super) fn turn_wait(holder: &str) -> (Reason, Option<u64>) {
 }
 
 #[cfg(test)]
-#[cfg(unix)]
 mod tests {
-    use super::super::tests::{bare_dispatcher, fast, meta, sh};
+    use super::super::state_merge_tests::{bare_dispatcher, fast, meta, sh};
     use super::super::{LOCAL, Limits, merge_block};
     use super::*;
     use gitoodo_core::agent::AgentKind;
@@ -261,8 +260,8 @@ mod tests {
                 &limits,
                 AgentKind::ClaudeCode,
                 false,
-                false,
                 &Constraint::default(),
+                (false, false),
             )
         };
         assert_eq!(new_work(&d).as_deref(), Ok(LOCAL), "the slot is free");

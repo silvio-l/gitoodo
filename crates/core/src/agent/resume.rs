@@ -122,7 +122,7 @@ pub fn session_in(args: &[String]) -> Option<String> {
 }
 
 /// The arguments that resume the session `id` of a worker started with `args`, with
-/// [`RESUME_PROMPT`] in place of the brief (the last argument). `None` when the agent has no
+/// [`RESUME_PROMPT`] (or the order the brief ends with) in place of the brief (the last argument). `None` when the agent has no
 /// resume Gitoodo can drive.
 #[must_use]
 pub fn resume_args(
@@ -135,6 +135,12 @@ pub fn resume_args(
         return None;
     }
     let options = &args[..args.len() - 1];
+    // A worker sent back for promise checks (#3002) keeps that order in its resumed session.
+    let prompt = args
+        .last()
+        .and_then(|last| crate::promises::order_of(last))
+        .unwrap_or(RESUME_PROMPT)
+        .to_owned();
     if is_claude(program) || (agent == AgentKind::ClaudeCode && !is_codex(program)) {
         let mut out = vec![CLAUDE_RESUME_FLAG.to_owned(), id.to_owned()];
         let mut rest = options.iter();
@@ -145,7 +151,7 @@ pub fn resume_args(
             }
             out.push(a.clone());
         }
-        out.push(RESUME_PROMPT.to_owned());
+        out.push(prompt);
         return Some(out);
     }
     if agent == AgentKind::Antigravity && is_antigravity(program) {
@@ -171,7 +177,7 @@ pub fn resume_args(
             "--conversation".to_owned(),
             id.to_owned(),
             "-i".to_owned(),
-            RESUME_PROMPT.to_owned(),
+            prompt,
         ]);
         return Some(out);
     }
@@ -186,7 +192,7 @@ pub fn resume_args(
             .collect();
         let mut out = vec!["resume".to_owned()];
         out.extend(options.into_iter().cloned());
-        out.extend(["--".to_owned(), id.to_owned(), RESUME_PROMPT.to_owned()]);
+        out.extend(["--".to_owned(), id.to_owned(), prompt]);
         return Some(out);
     }
     None
@@ -416,6 +422,27 @@ mod tests {
     }
 
     const ID: &str = "0f8e4a1c-2b3d-4e5f-8a9b-0c1d2e3f4a5b";
+
+    /// #3002: the order a worker was sent back with survives the resume; the same text quoted
+    /// inside a brief does not count.
+    #[test]
+    fn a_resumed_session_gets_the_order_its_prompt_ends_with() {
+        let order = crate::promises::order_section(3, "bbbbbbb2", &[]);
+        let brief = crate::promises::with_order("The brief.", &order);
+        for (agent, program) in [
+            (AgentKind::ClaudeCode, "claude"),
+            (AgentKind::Codex, "codex"),
+            (AgentKind::Antigravity, "agy"),
+        ] {
+            let args = vec!["--".to_owned(), brief.clone()];
+            let out = resume_args(agent, program, &args, ID).unwrap();
+            assert_eq!(out.last(), Some(&order), "{program}");
+            let args = vec!["--".to_owned(), format!("{order}\nmore of the brief")];
+            let out = resume_args(agent, program, &args, ID).unwrap();
+            assert_eq!(out.last().unwrap(), RESUME_PROMPT, "{program}");
+        }
+        assert_eq!(crate::promises::with_order(&brief, &order), brief);
+    }
 
     #[test]
     fn session_ids_are_v4_uuids() {

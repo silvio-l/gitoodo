@@ -40,6 +40,12 @@ export const hosts = defineMessages({
     testListHint:
       "Auf diesen Rechnern arbeiten nie KI-Agenten. Worker anderer Rechner nutzen ihren Desktop für Desktop-Tests; Anmeldungen und Einrichtung der Agenten gehen nicht dorthin.",
 
+    stateSleeping: "Schläft",
+    stateWaking: "Wacht auf…",
+    wakeNow: "Jetzt aufwecken",
+    errWakeFailed: "Der Rechner konnte nicht aufgeweckt werden.",
+    machineSleeping: "{host} schläft.",
+    machineWaking: "{host} wacht auf…",
     stateChecking: "Wird geprüft",
     stateOnline: "Aktuell",
     stateMismatch: "Update nötig",
@@ -479,6 +485,12 @@ export const hosts = defineMessages({
     testListHint:
       "AI agents never work on these machines. Workers on other machines use their desktops for desktop tests; sign-ins and agent setup are not sent there.",
 
+    stateSleeping: "Asleep",
+    stateWaking: "Waking up…",
+    wakeNow: "Wake now",
+    errWakeFailed: "Could not wake the machine.",
+    machineSleeping: "{host} is asleep.",
+    machineWaking: "{host} is waking up…",
     stateChecking: "Checking",
     stateOnline: "Up to date",
     stateMismatch: "Needs update",

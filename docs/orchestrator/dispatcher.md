@@ -283,6 +283,33 @@ does nothing; the work goes on where it was.
   job in front of a host does the same when the host died. A person's own session is not touched.
   A helper that detaches within a second, hides its environment (a system program) and works
   outside those folders is not recognised.
+- **A watchdog finds what slipped through (macOS and Linux, #2996).** The main host and every
+  satellite look every three minutes, and at once when their number of workers dropped, for
+  orphans (`orphan_watch`): a process with the `GITOODO_WORKER_ID` of a worker that no longer
+  runs (a worker runs while a process with its marker has a parent), or a process whose parent is
+  the init system and that works in, or holds a file in, the folder of an ended run below the run
+  folders, also when the folder was deleted. `SIGTERM`, after 10 seconds `SIGKILL`; each is
+  logged as `worker.orphan_ended` (run, ID, program, reason). A person's process has a parent
+  and stays; so do apps, system programs and Gitoodo.
+- **Each look runs in a process of its own.** The service starts `gitoodo process-watch` for it
+  (with `--orphans` when the sweep is due) and ends it after two minutes at the latest. Reading
+  every process of the machine left an idle service with megabytes its allocator kept for good
+  (18 instead of 8 MB footprint for the dispatcher); the short-lived process returns them when it
+  ends. The emergency brake keeps its file sizes from one look to the next in
+  `<state>/emergency-brake.json`.
+- **Emergency brake (macOS and Linux, #2997).** Every minute the same watchdog (`emergency_brake`)
+  looks at the processes of runs (those with the worker's `GITOODO_WORKER_ID` or a `TMPDIR` below
+  the run folders), also while their worker still runs. One that holds deleted but open files of
+  more than 1 GiB, or writes a file that grows by 5 GiB within 10 minutes, gets `SIGKILL` at once
+  (constants in core `emergency_stop`: `DELETED_OPEN_BYTES`, `GROWTH_BYTES`, `GROWTH_WINDOW_SECS`).
+  A grown file below the run folders is removed. Logged as `worker.emergency_stop` (run, ID,
+  program, reason `deleted_open` or `growing`, freed bytes). The run's card then shows a finished
+  note without a question ("Gitoodo ended "vite" of this run (too much disk used), 65 GB free.",
+  all app languages) from `<state>/emergency-stops/<run folder>.json` (`IssueModel::emergency_stop`,
+  for 24 hours, cleared when the run starts). A person's process, an app, a system program and
+  Gitoodo stay. Linux measures the allocated size (sparse files count what they occupy); macOS
+  reads `lsof`, which names the apparent size. A run on a worker machine is ended there, logged
+  there; its card note is not carried to the main machine yet.
 - **Worker hosts.** The dispatcher does not start the agent as its own child. It starts a small
   host process (`gitoodo worker-host`, hidden) that owns the agent's terminal (PTY) and keeps it
   running. The start command reaches the host on its stdin (with the worker's capability, which is
@@ -553,6 +580,12 @@ flagged the issue `stalled`, so one broken machine stalled the whole queue.
   repository of the failed start, and the status page shows the reason after the machine's name.
   `DispatcherStatus.machine_faults` lists the paused machines (kind, since, failures, next retry,
   readable reason); the status page and the Autopilot card show it.
+- **Instant exits.** A worker that fails within 30 s of its start leaves the first error line of
+  its output (`fault::early_exit_line`: no control characters, credentials redacted, shortened;
+  a worker machine sends it with the exit). Three in a row of one agent on one machine with the
+  same line put it into `machine_faults` as `log_line`, and the status page names agent, machine
+  and line. An accepted start does not end the series (the process may die a second later); a run
+  that stays up or ends otherwise does, as does an hour without another one.
 - **Recovery.** `start-faults.json` in the state folder notes per issue the machine faults of
   attempts that never reached the agent; a run that reaches it removes the issue, entries go after
   30 days. At start and after a machine recovered (10 per push round, after its dispatch, #988),
@@ -3044,3 +3077,7 @@ it; the activation preview lists it among the labels the catalog does not know.
 - Only the local host is used; the host abstraction is in place for SSH satellites (step 8).
 - The hang policy counts in one-second ticks; the git-change signal is not fed yet, so output and hook
   pings are the only proof of life.
+
+### Real run with a MySQL test server (#3000)
+
+`crates/cli/src/real_mysql.rs` holds ignored tests that start a real MySQL server the way an agent does (in the run's temp folder, and with `--daemonize` in `mktemp -d /tmp/…`), delete its folder, and check that the watchdog and the emergency brake end it, and that a server a person started stays. Run them on macOS and Linux with `GITOODO_MYSQL_BASE=<folder with bin/mysqld> cargo test -p gitoodo-cli real_mysql -- --ignored --test-threads=1 --nocapture`; they print the log lines (run, process ID, program, reason).

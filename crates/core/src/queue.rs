@@ -11,6 +11,7 @@
 use crate::forge::{ForgeAdapter, ForgeError};
 use crate::model::{ChecksState, IssueKind, IssueQuery, Mergeable, PullStatus, Repo};
 use crate::orchestration::catalog::{self, NEEDS_HUMAN};
+use crate::orchestration::read_model::RepoModel;
 use crate::question::parse_questions;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -302,7 +303,12 @@ fn format_line(l: &Line<'_>) -> String {
     )
 }
 
-fn issue_row(repo: &str, issue: &QueueIssue, now: OffsetDateTime) -> Row {
+fn issue_row(
+    repo: &str,
+    issue: &QueueIssue,
+    outside_focus: Option<&str>,
+    now: OffsetDateTime,
+) -> Row {
     let labels = sorted(&issue.labels);
     let status = status_of(&labels);
     let mut extras = Vec::new();
@@ -318,6 +324,9 @@ fn issue_row(repo: &str, issue: &QueueIssue, now: OffsetDateTime) -> Row {
     if status == "-" {
         extras.push(UNSORTED.to_owned());
         flagged = true;
+    }
+    if let Some(release) = outside_focus {
+        extras.push(format!("outside focus ({release})"));
     }
     let (age, rank) = age_bucket(issue.updated_at, now);
     let warning =
@@ -422,10 +431,31 @@ fn pull_row(snapshot: &RepoSnapshot, pull: &PullStatus, now: OffsetDateTime) -> 
 /// Lines of all snapshots, sorted by repo, issues before pull requests, then number.
 #[must_use]
 pub fn picture(snapshots: &[RepoSnapshot], now: OffsetDateTime) -> Picture {
+    picture_with_focus(snapshots, &[], now)
+}
+
+/// [`picture`], with the `ready` issues that the release focus of their repository in `models`
+/// (the classifier's read model) holds back marked `outside focus (<release>)`.
+#[must_use]
+pub fn picture_with_focus(
+    snapshots: &[RepoSnapshot],
+    models: &[RepoModel],
+    now: OffsetDateTime,
+) -> Picture {
     let mut rows: Vec<Row> = snapshots
         .iter()
         .flat_map(|s| {
-            let issues = s.issues.iter().map(|i| issue_row(&s.full_name, i, now));
+            let held = models
+                .iter()
+                .find(|m| m.account_id == s.account_id && m.full_name == s.full_name)
+                .and_then(RepoModel::focus_held);
+            let issues = s.issues.iter().map(move |i| {
+                let outside = held
+                    .as_ref()
+                    .filter(|(_, numbers)| numbers.contains(&i.number))
+                    .map(|(release, _)| *release);
+                issue_row(&s.full_name, i, outside, now)
+            });
             let pulls = s.pulls.iter().map(|p| pull_row(s, p, now));
             issues.chain(pulls).collect::<Vec<_>>()
         })

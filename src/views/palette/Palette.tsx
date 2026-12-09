@@ -16,6 +16,7 @@ import { showModalWithOpener } from "../../ui/modalDialog";
 import { searchInputProps } from "../../ui/searchInput";
 import { isTypingTarget, matchShortcut } from "../../ui/shortcuts";
 import { announceRepoNote, switchRepoWork } from "../../state/repoWork";
+import { useBuildInfo } from "../../state/useBuildInfo";
 import { useRouter, type TabView } from "../../state/router";
 import { useSync } from "../../state/sync";
 import { guessMac } from "../help/variant";
@@ -191,6 +192,7 @@ function Palette({
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const workspace = useWorkspace();
+  const build = useBuildInfo();
   const { snapshots } = useSync();
   const orchestrator = settings?.app_mode === "orchestrator";
 
@@ -225,9 +227,10 @@ function Palette({
       settings === null
         ? null
         : settingsSearchSource(settings, {
+            build,
             repos: workspace.repos.map((repo) => ({ account: repo.account, repo: repo.fullName })),
           }),
-    [settings, workspace.repos],
+    [settings, workspace.repos, build],
   );
   const sections = useMemo(() => {
     const found = settingsSource === null ? null : findSettings(query, settingsSource);

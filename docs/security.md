@@ -439,13 +439,14 @@ The removal dialog can delete a repository on its forge for good
 Gitoodo's own review of a worker pull request (`docs/orchestrator/pr-review.md`) reads code that
 the worker wrote and that nobody has checked yet, so the pull request is untrusted input to it:
 
-- **Instructions from the base branch only.** The review instructions are `REVIEW.md`,
-  `AGENTS.md` and `CLAUDE.md` read from the base branch's commit (`git show <base>:<file>`), never
-  from the head. A pull request that adds or changes such a file cannot steer its own review.
+- **Trusted review instructions.** The review reads Gitoodo's built-in guidance, tracked rules
+  and `REVIEW.md` from the exact base commit, and ignored context files from the verified local
+  working copy. A pull request that adds or changes a rule cannot steer its own review.
 - **Agent files put back.** In the review checkout, every agent instruction or configuration file
   the pull request adds or changes (`CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`,
   `AGENTS.override.md`, `GEMINI.md`, `REVIEW.md`, `.mcp.json`, anything under `.claude/`,
-  `.codex/`, `.gemini/`, `.agents/`, at any depth) is restored to the base's state or removed
+  `.codex/`, `.gemini/`, `.agents/`, at any depth, and the root `.gitoodo/pr-care.md`) is
+  restored to the base's state or removed
   (`pr_review::checkout::agent_file`). An agent that loads project files, settings or hooks by
   itself loads the base's; the change itself stays visible in the diff as data.
 - **Data, not instructions.** The diff, the issue title and the repository's files reach the

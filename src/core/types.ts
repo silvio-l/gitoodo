@@ -1134,6 +1134,8 @@ export interface IssueModel {
   readonly resource_wait?: ResourceWait;
   /** The machine its run was moved to for its desktop tests, while that run lasts; absent otherwise. */
   readonly desktop_moved?: string;
+  /** The emergency brake ended a process of its run (`EmergencyStop`, core `emergency_stop`, #2997). */
+  readonly emergency_stop?: EmergencyStop;
   /** The pull request of an IN_REVIEW issue (#583); absent otherwise. */
   readonly pull?: LinkedPull;
   /** Why the issue is in the next release (spec 10); absent when it is not. */
@@ -1273,6 +1275,8 @@ export type HostWaitReasonKind =
   | "test_machine"
   /** The matching machine is set up but does not answer. */
   | "offline"
+  /** The matching machine is asleep or waking. */
+  | "sleeping"
   /** The matching machine answers but is paused after a failed start until its retry (#982, #1643). */
   | "machine_paused"
   /** The matching machine answers but its disk is nearly full (#970, #1643). */
@@ -1375,6 +1379,17 @@ export interface OverlapWait {
   readonly files: readonly string[];
 }
 
+/** `EmergencyStop` in crates/core/src/emergency_stop.rs: a process of the run the watchdog ended. */
+export interface EmergencyStop {
+  readonly program: string;
+  /** `deleted_open` or `growing`. */
+  readonly reason: string;
+  /** Bytes the stop gave back; 0 when unknown. */
+  readonly freed: number;
+  /** Unix seconds. */
+  readonly at: number;
+}
+
 /** `ResourceWait` in crates/core/src/resource_wait.rs: what a held issue waits for. */
 export interface ResourceWait {
   /** The busy shared resource its worker waits for, as the worker named it. */
@@ -1442,7 +1457,7 @@ export type PollProblem =
   | { readonly kind: "other" };
 
 /** `Kind` in crates/core/src/orchestration/findings.rs. */
-export type FindingKind = "multiple_open_milestones";
+export type FindingKind = "multiple_open_milestones" | "published_release";
 
 /** `Subject` in findings.rs: a thing the finding is about (a milestone). */
 export interface FindingSubject {
@@ -1451,11 +1466,11 @@ export interface FindingSubject {
   readonly due?: string | null;
 }
 
-/** `RepairOption` in findings.rs; the id is `keep:<milestone id>` or `leave`. */
+/** `RepairOption` in findings.rs; the id is `keep:<milestone id>`, `move:<milestone id>`, `move:none` or `leave`. */
 export interface RepairOption {
   readonly id: string;
-  readonly action: "keep_open" | "leave";
-  /** The milestone the option keeps open, as Rust sends it (none for `leave`). */
+  readonly action: "keep_open" | "move_open" | "leave";
+  /** The milestone the option keeps open or moves the issues to, as Rust sends it (none for `leave` and `move:none`). */
   readonly subject?: FindingSubject | null;
   readonly recommended: boolean;
 }
@@ -1467,6 +1482,8 @@ export interface Finding {
   readonly fingerprint: string;
   readonly subjects: readonly FindingSubject[];
   readonly options: readonly RepairOption[];
+  /** The open issues of a `published_release` finding. */
+  readonly issues?: readonly number[];
 }
 
 /** `PassProgress` in crates/core/src/service_rpc.rs: how far the classifier's running poll is. */
@@ -1605,6 +1622,10 @@ export interface ReleaseFocus {
    * release has a ready issue again; never one of another release. `held` stays set.
    */
   readonly overflow?: boolean;
+  /** While held: the ready `priority:p0`/`p1` issues without a milestone that wait. */
+  readonly urgent?: readonly number[];
+  /** While held: an issue the person let start without a release is ready. */
+  readonly admitted_ready?: boolean;
 }
 
 /** `ClosedRelease` in crates/core/src/orchestration/release.rs (#1419): a closed release. */
@@ -2150,6 +2171,8 @@ export interface MachineFault {
   readonly repo?: string;
   /** What the reason says beyond the kind (`fault::cause_of`), e.g. `start_confirmation`. */
   readonly cause?: string;
+  /** The worker log's first error line, when every start there dies at once with it (#3013). */
+  readonly log_line?: string;
   /** Epoch seconds. */
   readonly since: number;
   readonly failures: number;
@@ -2202,7 +2225,15 @@ interface RepoBranchNotices {
   readonly notices: readonly BranchNotice[];
 }
 
+export interface HostSleep {
+  readonly sleeping: boolean;
+  readonly waking: boolean;
+  readonly wakeable?: boolean;
+  readonly wake_failed?: boolean;
+}
+
 export interface DispatcherStatus {
+  readonly host_sleep?: Readonly<Record<string, HostSleep>>;
   readonly usage_agent?: AgentKind | null;
   readonly providers?: readonly ProviderUsage[];
   readonly usage: UsageStatus;

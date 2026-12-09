@@ -47,6 +47,7 @@ use gitoodo_core::dispatcher_rpc::{
     self as rpc, ExitInfo, Reply, Request, SATELLITE_SOCKET_NAME, SilentInfo, WorkerInfo,
 };
 use gitoodo_core::logging::run;
+use gitoodo_core::orchestration::dispatch::fault;
 use gitoodo_core::orchestration::dispatch::satellite::Link;
 use gitoodo_core::orchestration::dispatch::usage;
 use gitoodo_core::service_rpc::{MAX_REQUEST, read_message, write_message};
@@ -592,6 +593,8 @@ impl State {
         env.push((SATELLITE_ENV.to_owned(), "1".to_owned()));
         add_run_id_env(&mut env, run_id.as_deref());
         add_worker_path(&mut env, &program);
+        // A4: this machine's own run folder; the main host cannot name one here.
+        env.extend(gitoodo_core::autoclean::run_tmp::env_for(&issue));
         // A5: leaner builds by this machine's own environment and cargo configuration.
         gitoodo_core::autoclean::lean_build::add_here(&mut env, &cwd);
         let carried = carry::apply(owner.as_deref(), agent, &program, &mut args, &mut env);
@@ -733,6 +736,15 @@ impl State {
             self.codex_failed();
         }
         let at = crate::run_trace::now_ms();
+        let error_line = (!delivered && needs.is_none() && resolved.is_none())
+            .then(|| {
+                fault::early_exit_line(
+                    code,
+                    at.saturating_sub(started_ms) / 1000,
+                    &pty.subscribe().0,
+                )
+            })
+            .flatten();
         tracing::info!(
             event = "satellite.worker_exit",
             issue = %issue,
@@ -751,6 +763,7 @@ impl State {
             ended: None,
             needs,
             resolved,
+            error_line,
         });
     }
 
@@ -815,6 +828,7 @@ impl State {
             ended: Some(ended),
             needs: None,
             resolved: None,
+            error_line: None,
         });
     }
 
@@ -6689,6 +6703,35 @@ mod tests {
         }
     }
 
+    /// #2998: a worker on a worker machine gets its run's own temp folder, as on the main host.
+    #[tokio::test]
+    async fn a_satellite_worker_gets_the_run_temp_folder() {
+        use gitoodo_core::autoclean::run_tmp;
+        let state = std::sync::Arc::new(State::default());
+        let key = "a/o/r#2998";
+        let dir = tempfile::tempdir().unwrap();
+        let mut spawn = sleeper(key, dir.path());
+        if let Request::Spawn { args, .. } = &mut spawn {
+            args[1] =
+                r#"printf '%s\n' "$TMPDIR" "$TEMP" "$TMP" > env.tmp; mv env.tmp env; sleep 30"#
+                    .into();
+        }
+        assert_eq!(call(&state, &spawn).await, Some(Reply::Ok));
+        let file = dir.path().join("env");
+        for _ in 0..200 {
+            if file.exists() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        let seen = std::fs::read_to_string(&file).unwrap();
+        let _ = call(&state, &Request::Kill { issue: key.into() }).await;
+        let want = run_tmp::env(&run_tmp::path(key)).remove(0).1;
+        assert!(run_tmp::path(key).is_dir());
+        run_tmp::remove(key);
+        assert_eq!(seen.lines().collect::<Vec<_>>(), [&want, &want, &want]);
+    }
+
     /// `gitoodo worker follow-up` on a worker machine: the service forwards the proposal on the
     /// main host's subscription and hands its answer back as is; the worker goes on either way.
     #[tokio::test]
@@ -7140,7 +7183,7 @@ mod tests {
         let key = "a/o/r#4";
         let ask = Request::Input {
             issue: key.into(),
-            path: "internal-notes".into(),
+            path: ".work/data/meta.tsv".into(),
         };
         assert!(
             matches!(call(&state, &ask).await, Some(Reply::Error { .. })),
@@ -7179,13 +7222,13 @@ mod tests {
             {
                 assert_eq!(
                     (issue.as_str(), path.as_str()),
-                    (key, "internal-notes")
+                    (key, ".work/data/meta.tsv")
                 );
                 // The main host's side: the files arrive in the staging of that worktree.
                 let resolved = gitoodo_core::inputs::Resolved {
                     entries: vec![gitoodo_core::inputs::Entry {
                         source,
-                        dest: "internal-notes".into(),
+                        dest: ".work/data/meta.tsv".into(),
                         size: 3,
                     }],
                     ..Default::default()
@@ -7205,7 +7248,7 @@ mod tests {
             })
         );
         assert_eq!(
-            std::fs::read_to_string(cwd.join("internal-notes")).unwrap(),
+            std::fs::read_to_string(cwd.join(".work/data/meta.tsv")).unwrap(),
             "id\n"
         );
         let _ = state.kill(key);
@@ -7596,11 +7639,21 @@ mod tests {
         assert_eq!(spend[0].spend.cost_micros, Some(2_500_000));
         assert!(spend[0].spend.billing.is_some());
         assert_eq!(billing.map(|b| b.len()), Some(4), "every agent's billing");
-        // The next report repeats it: the main host counts it once.
+        // The next report repeats it: the main host counts it once (`Ledger::record` replaces
+        // the run's earlier reading). Its time may have moved on, as the worker's end can land
+        // between the two reports.
         let Some(Reply::Report { spend: again, .. }) = call(&state, &Request::Report).await else {
             panic!("no report")
         };
-        assert_eq!(again, spend);
+        let same = |r: &[gitoodo_core::dispatcher_rpc::SpendReport]| {
+            r.iter()
+                .map(|r| gitoodo_core::agent_spend::RunSpend {
+                    at: 0,
+                    ..r.spend.clone()
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(same(&again), same(&spend));
     }
 
     /// The hook never holds the agent up: no service, a service that never answers and an older

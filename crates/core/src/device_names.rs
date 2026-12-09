@@ -472,7 +472,7 @@ mod tests {
         );
         assert_eq!(clean_host("nas.fritz.box"), Some("nas".into()));
         assert_eq!(clean_host("buildbox"), Some("buildbox".into()));
-        assert_eq!(clean_host("192.0.2.10"), None);
+        assert_eq!(clean_host("192.168.50.10"), None);
         assert_eq!(clean_host("10.0.168.192.in-addr.arpa"), None);
         assert_eq!(clean_host("192-168-0-10.example"), None);
         assert_eq!(clean_host(" "), None);
@@ -500,8 +500,8 @@ mod tests {
 
     #[test]
     fn a_ptr_query_and_its_compressed_answer() {
-        let name = reverse_name(Ipv4Addr::new(192, 168, 0, 42));
-        assert_eq!(name, "42.0.168.192.in-addr.arpa");
+        let name = reverse_name(Ipv4Addr::new(192, 168, 50, 42));
+        assert_eq!(name, "42.50.168.192.in-addr.arpa");
         let query = ptr_query(7, &name);
         assert_eq!(&query[..2], &[0, 7]);
         assert_eq!(&query[query.len() - 4..], &[0, 12, 0x80, 1]);
@@ -547,17 +547,17 @@ mod tests {
 
     #[test]
     fn upnp_descriptions_are_read_only_from_the_answering_device() {
-        let answer = "HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age=1800\r\nLocation: http://192.0.2.10:49000/igddesc.xml\r\nST: upnp:rootdevice\r\n\r\n";
+        let answer = "HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age=1800\r\nLocation: http://192.168.50.1:49000/igddesc.xml\r\nST: upnp:rootdevice\r\n\r\n";
         let url = ssdp_location(answer).unwrap();
-        let ip = Ipv4Addr::new(192, 168, 0, 1);
+        let ip = Ipv4Addr::new(192, 168, 50, 1);
         assert_eq!(
             description_url(&url, ip),
             Some((SocketAddrV4::new(ip, 49000), "/igddesc.xml".into()))
         );
-        assert_eq!(description_url(&url, Ipv4Addr::new(192, 168, 0, 2)), None);
-        assert_eq!(description_url("https://192.0.2.10/x.xml", ip), None);
+        assert_eq!(description_url(&url, Ipv4Addr::new(192, 168, 50, 2)), None);
+        assert_eq!(description_url("https://192.168.50.1/x.xml", ip), None);
         assert_eq!(
-            description_url("http://192.0.2.10", ip),
+            description_url("http://192.168.50.1", ip),
             Some((SocketAddrV4::new(ip, 80), "/".into()))
         );
         let xml = "<root><device><friendlyName>Wohnzimmer &amp; K\u{fc}che</friendlyName><manufacturer>AVM</manufacturer><modelName>FRITZ!Box 7590</modelName></device></root>";

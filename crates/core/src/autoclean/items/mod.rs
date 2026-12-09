@@ -111,6 +111,13 @@ impl<'a> Guards<'a> {
         }
     }
 
+    /// Drops the snapshots: processes were ended since they were taken.
+    pub fn forget(&mut self) {
+        self.procs = None;
+        self.open = None;
+        self.cwds = None;
+    }
+
     fn cwds(&mut self) -> Option<&[(String, PathBuf)]> {
         if self
             .cwds
@@ -123,8 +130,8 @@ impl<'a> Guards<'a> {
     }
 
     /// No build tool works in `trees`: none names one in its command line, none has its working
-    /// folder inside one (#1447). Windows lists no working folders: there the rename probe of
-    /// the folder and cargo's lock answer.
+    /// folder inside one (#1447). On Windows working folders are not asked here: the rename
+    /// probe of the folder and cargo's lock answer.
     ///
     /// # Errors
     /// The reason to skip.
@@ -248,6 +255,14 @@ impl<'a> Guards<'a> {
         self.cwds().map(<[_]>::to_vec)
     }
 
+    /// Windows runtime checks need a fresh snapshot at each deletion.
+    pub(crate) fn working_dirs_for(&mut self, names: &[&str]) -> Option<Vec<WorkingDir>> {
+        if cfg!(windows) {
+            return self.sys.working_dirs_for(names);
+        }
+        self.working_dirs()
+    }
+
     /// Whether `path` is open right now (`None`: unknown).
     fn is_open(&mut self, path: &Path) -> Option<bool> {
         if cfg!(windows) {
@@ -268,6 +283,16 @@ pub fn execute(step: &Step, ctx: &Context<'_>, mode: Mode, guards: &mut Guards<'
         return Outcome::Skipped {
             reason: reason.clone(),
         };
+    }
+    if step.item == Item::RunTemp && mode == Mode::Real {
+        // A run folder goes only after the processes working in it ended (#2995).
+        let run = step
+            .target
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        if !super::run_end::end_users(&step.target, &run).is_empty() {
+            guards.forget();
+        }
     }
     if let Err(reason) = guards.check(&step.owners, &step.quiet, mode) {
         return Outcome::Skipped { reason };

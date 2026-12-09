@@ -566,7 +566,7 @@ mod tests {
         let dirs = vec!["src".to_owned()];
         assert_eq!(starter(&dirs, None), (suggest(&dirs), None));
 
-        let (text, import) = starter(&dirs, Some(("CODEOWNERS", "/docs/ @alice\n")));
+        let (text, import) = starter(&dirs, Some(("CODEOWNERS", "/manual/ @alice\n")));
         assert_eq!(import.map(|i| i.rules), Some(1));
         let parsed = policy::parse(&text).unwrap();
         assert_eq!(parsed.mode, policy::Mode::Observe);
@@ -581,7 +581,7 @@ mod tests {
     #[test]
     fn patch_fingerprint_ignores_line_shifts_and_catches_content_changes() {
         let base = vec![PatchEntry {
-            path: "internal-notes".into(),
+            path: "manual/a.md".into(),
             old_path: None,
             status: "modified".into(),
             modes: Some(("100644".into(), "100644".into())),
@@ -589,7 +589,7 @@ mod tests {
             blob_sha: None,
         }];
         let rebased = vec![PatchEntry {
-            path: "internal-notes".into(),
+            path: "manual/a.md".into(),
             old_path: None,
             status: "modified".into(),
             modes: Some(("100644".into(), "100644".into())),
@@ -597,7 +597,7 @@ mod tests {
             blob_sha: None,
         }];
         let changed = vec![PatchEntry {
-            path: "internal-notes".into(),
+            path: "manual/a.md".into(),
             old_path: None,
             status: "modified".into(),
             modes: Some(("100644".into(), "100644".into())),

@@ -14,9 +14,6 @@ use crate::worker_pr::{WorkerPrError, fetch_base};
 use std::path::{Path, PathBuf};
 use tokio::process::Command;
 
-/// The files of the base branch whose text steers the review, in this order.
-pub const INSTRUCTION_FILES: [&str; 3] = ["REVIEW.md", "AGENTS.md", "CLAUDE.md"];
-
 /// File names an agent reads as its instructions by itself.
 const AGENT_FILES: [&str; 7] = [
     "CLAUDE.md",
@@ -36,7 +33,9 @@ const AGENT_DIRS: [&str; 4] = [".claude", ".codex", ".gemini", ".agents"];
 pub fn agent_file(path: &str) -> bool {
     let mut parts = path.split('/');
     let name = path.rsplit('/').next().unwrap_or(path);
-    AGENT_FILES.contains(&name) || parts.any(|p| AGENT_DIRS.contains(&p))
+    path == crate::pr_care::FILE_PATH
+        || AGENT_FILES.contains(&name)
+        || parts.any(|p| AGENT_DIRS.contains(&p))
 }
 
 /// A prepared review checkout. [`Checkout::remove`] takes the worktree away again; a leftover is
@@ -176,7 +175,7 @@ pub async fn prepare_if_changed(
         clone: clone.to_path_buf(),
         _room: room,
     };
-    match fill(checkout, &fork).await {
+    match fill(checkout).await {
         Ok(checkout) => Ok(Prepared::Ready(checkout)),
         Err(failed) => {
             let (checkout, err) = *failed;
@@ -187,38 +186,34 @@ pub async fn prepare_if_changed(
 }
 
 /// Reads the instructions and puts the agent files back to the base's state.
-async fn fill(
-    mut checkout: Checkout,
-    fork: &str,
-) -> Result<Checkout, Box<(Checkout, WorkerPrError)>> {
+async fn fill(mut checkout: Checkout) -> Result<Checkout, Box<(Checkout, WorkerPrError)>> {
     let clone = checkout.clone.clone();
     let head = checkout.head.clone();
     let base = checkout.base_head.clone();
-    let names = match git(
+    let names = match git_raw(
         &clone,
-        &["diff", "--name-only", "--no-renames", fork, &head],
+        &["diff", "--name-only", "--no-renames", "-z", &base, &head],
     )
     .await
     {
         Ok(names) => names,
         Err(err) => return Err(Box::new((checkout, err))),
     };
-    for path in names.lines().filter(|p| agent_file(p)) {
+    for path in names.split('\0').filter(|p| agent_file(p)) {
         if let Err(err) = restore(&checkout.dir, &base, path).await {
             return Err(Box::new((checkout, err)));
         }
     }
-    for name in INSTRUCTION_FILES {
-        if let Ok(text) = git_raw(&clone, &["show", &format!("{base}:{name}")]).await {
-            let (text, cut) = super::diff::clip(&text, super::prompt::MAX_INSTRUCTION_BYTES);
-            let text = if cut {
-                format!("{text}\n[...cut]")
-            } else {
-                text
-            };
-            if !text.trim().is_empty() {
-                checkout.instructions.push((name.to_owned(), text));
-            }
+    // Repository-wide guidance is resolved separately, by the same loader the worker uses.
+    if let Ok(text) = git_raw(&clone, &["show", &format!("{base}:REVIEW.md")]).await {
+        let (text, cut) = super::diff::clip(&text, super::prompt::MAX_INSTRUCTION_BYTES);
+        let text = if cut {
+            format!("{text}\n[...cut]")
+        } else {
+            text
+        };
+        if !text.trim().is_empty() {
+            checkout.instructions.push(("REVIEW.md".to_owned(), text));
         }
     }
     Ok(checkout)

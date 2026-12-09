@@ -301,6 +301,10 @@ pub enum Reply {
     },
     Pong {
         version: String,
+        /// The classifier's own Full Disk Access (macOS direct build); absent elsewhere and
+        /// from older daemons.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        full_disk_access: Option<crate::full_disk_access::FullDiskAccess>,
     },
     Status(StatusReply),
     ReadModel(Box<ReadModel>),
@@ -349,6 +353,8 @@ impl<'de> Deserialize<'de> for Reply {
         #[derive(Deserialize)]
         struct PongBody {
             version: String,
+            #[serde(default)]
+            full_disk_access: Option<crate::full_disk_access::FullDiskAccess>,
         }
         #[derive(Deserialize)]
         struct AckedBody {
@@ -400,7 +406,10 @@ impl<'de> Deserialize<'de> for Reply {
             }
             "pong" => {
                 let b: PongBody = body(value)?;
-                Self::Pong { version: b.version }
+                Self::Pong {
+                    version: b.version,
+                    full_disk_access: b.full_disk_access,
+                }
             }
             "status" => Self::Status(body(value)?),
             "read_model" => Self::ReadModel(body(value)?),
@@ -689,7 +698,21 @@ pub fn socket() -> Result<std::path::PathBuf, ClientError> {
 /// See [`ClientError`]; an unexpected reply is a protocol error.
 pub async fn ping() -> Result<String, ClientError> {
     match request_at(&socket()?, &Request::Ping).await? {
-        Reply::Pong { version } => Ok(version),
+        Reply::Pong { version, .. } => Ok(version),
+        other => Err(unexpected(&other)),
+    }
+}
+
+/// The running classifier's own Full Disk Access; `None` when it reports none.
+///
+/// # Errors
+/// See [`ClientError`]; an unexpected reply is a protocol error.
+pub async fn full_disk_access()
+-> Result<Option<crate::full_disk_access::FullDiskAccess>, ClientError> {
+    match request_at(&socket()?, &Request::Ping).await? {
+        Reply::Pong {
+            full_disk_access, ..
+        } => Ok(full_disk_access),
         other => Err(unexpected(&other)),
     }
 }

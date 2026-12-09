@@ -23,7 +23,7 @@ app flow under Settings → Set up project (see [In the app](#in-the-app)).
 ## Plan and apply
 
 - `plan(forge, kind, target, profile)` reads the current state and returns only the missing
-  steps, in the order that works on every forge: labels, then the CI workflow, then the required
+  steps, in the order that works on every forge: labels, then test guidance and CI, then the required
   check, then the protection. The workflow comes before the check that needs it, and before the
   rule, because a base branch nobody may push to refuses Gitoodo's own file write as well. The
   required check comes before the protection because Gitea and GitHub create the rule together
@@ -79,7 +79,29 @@ app flow under Settings → Set up project (see [In the app](#in-the-app)).
   for a missing runner). The app rewrites their origin to the account's address and shows
   _Change on the forge_ under the step; the chat names the page in its failure text.
 
-## CI gate workflow
+## Baseline CI and test guidance
+
+New project, Adopt existing repo and project creation from chat use the same setup plan. When
+a local folder is published, the setup plans again against the commit on the forge. It detects
+Rust, Node.js or Python from the root manifests and picks the first supported stack in that
+order. A repository with no recognized manifest can receive CI when setup runs again after
+the manifest is added.
+
+The bundled templates write `.github/workflows/ci.yml` on GitHub, `.forgejo/workflows/ci.yml`
+on Forgejo, `.gitea/workflows/ci.yml` on Gitea or `.gitlab-ci.yml` on GitLab. They run a
+small pre-merge gate and reserve full builds and tests for post-merge and on-demand runs.
+Documentation-only changes skip builds and full tests. The selected runner must be available
+before the setup requires its gate status.
+
+Setup writes the test-strategy section of the built-in repository instructions to `AGENTS.md`
+when there is no root context file. If there is a CI workflow or a root context file already,
+the setup shows the relevant generated text as a suggestion. The user can consult it while
+editing their file. If the generated file is already present, the same setup has no file change
+to offer. Missing files on protected branches come through pull requests.
+
+## Legacy gate workflow
+
+The readiness fix and forges without tree access use the legacy gate workflow described below.
 
 Templates live in `crates/core/templates/ci/` (compiled in). The placeholders `{{check}}`,
 `{{branch}}` and `{{runner}}` are filled from the profile. Paths: Gitea/Forgejo
@@ -160,10 +182,8 @@ Settings → _Set up project_ (#399) offers two modes on one page:
 - **Adopt existing repo**: a repository the account can see; the plan lists only the items that
   differ from the profile, plus the skipped ones with their reason.
 
-The _CI gate workflow_ switch adds the bundled template and is on by default; its hint names the
-reason when the plan skips it (`no-ci`, `no-runner`, no template). Without the workflow the plan
-does not require the gate check either. Projects the orchestrator chat creates get the workflow
-too. Any input change discards the shown plan.
+The _CI gate workflow_ switch is on by default and offers the bundled workflow for the detected
+stack. Its hint gives the reason when the plan skips it. Any input change discards the shown plan.
 _Confirm and set up_ is the only confirmation; the result lists every executed step as done or
 failed with the error category and, for a refused step, the exact missing permission. _Run again_
 plans and applies once more and is always safe because `apply` is idempotent; after a run the
@@ -207,8 +227,9 @@ Order of a run (`apply_with` in `repo_setup.rs`, with a `LocalStep`): `create-re
 `publish` the step `local-copy` right away (the profile's protection must not refuse the first
 push), then the profile steps, then for `clone` the step `local-copy`, and last `activate`
 (only when every step before succeeded). A failed push stops before the profile steps; _Run again_
-finds the repository and pushes again. The push never forces: a base branch that already has
-other commits on the forge fails as `push_rejected` and is left alone. The first commit uses the
+finds the repository and pushes again. When a rejected push's commit already belongs to the
+target branch's history, setup continues and updates the local tracking ref. A divergent branch
+still yields `push_rejected`. The first commit uses the
 person's git identity, otherwise the account's login at the forge's no-reply address; hooks and
 signing are skipped for it. The token reaches git only through the askpass helper and is never
 written to `.git/config`. Error categories of the local steps: `folder_secrets`, `push_rejected`,

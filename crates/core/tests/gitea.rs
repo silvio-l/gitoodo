@@ -398,7 +398,8 @@ async fn forbidden_reports_missing_scope() {
 
 #[tokio::test]
 async fn rate_limit_carries_retry_after() {
-    let server = MockServer::start().await;
+    // Keep the host gate's 17-second backoff off the pooled origins used by other tests.
+    let server = MockServer::builder().start().await;
     Mock::given(path("/api/v1/user"))
         .respond_with(ResponseTemplate::new(429).insert_header("Retry-After", "17"))
         .mount(&server)

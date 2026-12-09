@@ -5,12 +5,14 @@
 
 use super::{Dispatcher, Meta, Pending, approval_runs};
 use gitoodo_core::alerts::AlertKind;
+use gitoodo_core::forge::pulls::PullFiles;
 use gitoodo_core::merge_block::{self, BlockCause};
 use gitoodo_core::model::Comment;
 use gitoodo_core::orchestration::Target;
 use gitoodo_core::orchestration::config::{Config, Rule};
+use gitoodo_core::orchestration::dispatch::overlap;
 use gitoodo_core::promises::change::{self, AnswerVerdict, Changes};
-use gitoodo_core::promises::{self, Found, Promises};
+use gitoodo_core::promises::{self, Found, Promises, Unmet};
 use gitoodo_core::service_rpc::Flag;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock, PoisonError};
@@ -27,6 +29,33 @@ pub(super) enum PromiseChangeStep {
     Hold,
     /// Settled (human rejected the change -> `needs-human`).
     Settled,
+}
+
+/// What the merge round does about touched promises (#2349).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum PromiseStep {
+    /// Nothing holds the merge.
+    Proceed,
+    /// Hold the merge this round.
+    Hold,
+    /// A worker was sent back to run the checks (#3002): the pending entry is settled.
+    SentBack,
+}
+
+/// `spec` without the order a worker was sent back with (#3002): it held for that one run, so
+/// the later starts of the issue (failed checks, a hang, a resume) never repeat a stale order.
+/// A start whose prompt was only the order (a resumed session) resumes as usual.
+pub(super) fn without_order(mut spec: super::SpawnSpec) -> super::SpawnSpec {
+    if let Some(last) = spec.args.last_mut()
+        && let Some(kept) = promises::without_order(last)
+    {
+        *last = if kept.is_empty() {
+            gitoodo_core::agent::resume::RESUME_PROMPT.to_owned()
+        } else {
+            kept
+        };
+    }
+    spec
 }
 
 /// Promise files at immutable commits, including confirmed absences.
@@ -62,20 +91,27 @@ async fn promises_at(target: &Target, head: &str) -> Result<Option<String>, ()> 
     Ok(found)
 }
 
-/// The changed files of a pull request per (repository, base head, pull head): the same heads
-/// change the same files, so a waiting merge asks the forge once per new commit.
-type Changed = HashMap<(String, String, String), Vec<String>>;
+/// The net change of a pull request per (repository, number, base head, pull head): the same
+/// heads change the same files, so a waiting merge asks the forge once per new commit.
+type Changed = HashMap<(String, u64, String, String), PullFiles>;
 
 fn changed_cache() -> &'static Mutex<Changed> {
     static CACHE: OnceLock<Mutex<Changed>> = OnceLock::new();
     CACHE.get_or_init(Mutex::default)
 }
 
-/// The paths `head` changes against `base` on the forge, kept per pair of heads; `None` when the
-/// forge cannot compare them.
-async fn changed_files(target: &Target, base: &str, head: &str) -> Option<Vec<String>> {
+/// What pull request `pull` at `head` changes in net, kept per pair of heads. `Ok(None)` when
+/// the answer does not count (the head moved while reading, or the forge has not computed it
+/// yet); `Err` when the forge cannot say.
+async fn net_files(
+    target: &Target,
+    pull: u64,
+    base: &str,
+    head: &str,
+) -> Result<Option<PullFiles>, ()> {
     let key = (
         target.repo.full_name.clone(),
+        pull,
         base.to_owned(),
         head.to_owned(),
     );
@@ -84,14 +120,21 @@ async fn changed_files(target: &Target, base: &str, head: &str) -> Option<Vec<St
         .unwrap_or_else(PoisonError::into_inner)
         .get(&key)
     {
-        return Some(files.clone());
+        return Ok(Some(files.clone()));
     }
     let files = target
         .adapter
-        .changed_files(&target.repo, base, head)
+        .pull_files(&target.repo, pull)
         .await
-        .ok()
-        .flatten()?;
+        .map_err(|_| ())?;
+    let after = target
+        .adapter
+        .pull_head_sha(&target.repo, pull)
+        .await
+        .map_err(|_| ())?;
+    let Some(files) = files.filter(|_| after == head) else {
+        return Ok(None);
+    };
     let mut cache = changed_cache()
         .lock()
         .unwrap_or_else(PoisonError::into_inner);
@@ -99,7 +142,7 @@ async fn changed_files(target: &Target, base: &str, head: &str) -> Option<Vec<St
         cache.clear();
     }
     cache.insert(key, files.clone());
-    Some(files)
+    Ok(Some(files))
 }
 
 /// Compare the test items in a covered production file at both immutable commits.
@@ -225,26 +268,51 @@ impl Dispatcher {
         }
         let named = promises::named(&read, &text);
         // A run on a branch that is on the forge (a restart, review feedback, failed checks):
-        // what its commits change.
+        // what it changes.
         let mut changed = Vec::new();
         if !meta.branch.is_empty()
             && let Ok(Some(head)) = target.adapter.branch_head(&target.repo, &meta.branch).await
-            && let Some(base) = base_head(
-                target,
-                &target
-                    .target_branch_of(meta.work())
-                    .await
-                    .unwrap_or_default(),
-                &found,
-            )
-            .await
-            && let Some(files) = changed_files(target, &base, &head).await
         {
-            changed = files;
+            let target_branch = target
+                .target_branch_of(meta.work())
+                .await
+                .unwrap_or_default();
+            if let Some(base) = base_head(target, &target_branch, &found).await {
+                let pulls = target
+                    .adapter
+                    .branch_pulls(&target.repo)
+                    .await
+                    .unwrap_or_default();
+                let branch = (meta.branch.as_str(), head.as_str());
+                changed = overlap::branch_changes(
+                    target.adapter.as_ref(),
+                    &target.repo,
+                    &pulls,
+                    branch,
+                    &base,
+                )
+                .await
+                .ok()
+                .flatten()
+                .unwrap_or_default();
+            }
         }
         let by_branch = promises::touched(&read, &changed);
         let picked = promises::union(&read, &named, &by_branch);
-        let section = promises::brief_section(&found.branch, &picked);
+        let mut section = promises::brief_section(&found.branch, &picked);
+        // A run started afresh for checks it was sent back for (#3002) gets the order again.
+        if let Ok(Some(head)) = target.adapter.branch_head(&target.repo, &meta.branch).await
+            && let Some(order) = promises::store::order_for(
+                &self.state_dir,
+                &promises::store::key(&meta.account_id, &meta.repo),
+                &head,
+            )
+        {
+            if !section.is_empty() {
+                section.push_str("\n\n");
+            }
+            section.push_str(&order.text);
+        }
         if section.is_empty() {
             section
         } else {
@@ -254,7 +322,8 @@ impl Dispatcher {
 
     /// Whether the promises hold the merge of `pending` this round (#2349): its changes touch a
     /// promise whose check its delivery did not report as passed on the pull request's head
-    /// commit. The card names them; a cause
+    /// commit. Checks that only did not run send a worker back once per head commit (#3002). The
+    /// card names them when that brought nothing; a cause
     /// that is gone takes its card away. A forge that cannot say what the pull request changes
     /// holds nothing: the checks of the pull request are listed in it either way.
     pub(super) async fn promises_hold(
@@ -262,30 +331,33 @@ impl Dispatcher {
         config: &Config,
         target: &Target,
         pending: &Pending,
-    ) -> bool {
+    ) -> PromiseStep {
         let meta = &pending.meta;
         let place = (meta.account_id.as_str(), meta.repo.as_str(), pending.pull);
         let clear = || merge_block::clear_cause(&self.state_dir, place, BlockCause::Promise);
         let Some((found, read)) = self.promises_of(target, meta).await else {
             clear();
-            return false;
+            return PromiseStep::Proceed;
         };
         let Ok(head) = target
             .adapter
             .pull_head_sha(&target.repo, pending.pull)
             .await
         else {
-            return false;
+            return PromiseStep::Proceed;
         };
         let target_branch = target
             .target_branch_of(meta.work())
             .await
             .unwrap_or_default();
         let Some(base) = base_head(target, &target_branch, &found).await else {
-            return false;
+            return PromiseStep::Proceed;
         };
-        let Some(files) = changed_files(target, &base, &head).await else {
-            return false;
+        let files = match net_files(target, pending.pull, &base, &head).await {
+            Ok(Some(files)) => files,
+            // Not known for this head: no merge this round, the card stays as it is.
+            Ok(None) => return PromiseStep::Hold,
+            Err(()) => return PromiseStep::Proceed,
         };
         let key = promises::store::key(&meta.account_id, &meta.repo);
         let reported = promises::store::pull(&self.state_dir, &key, pending.pull);
@@ -293,13 +365,34 @@ impl Dispatcher {
             promises::merge_hold(&read, &files, &head, reported.as_ref().map(|p| &p.report));
         if unmet.is_empty() {
             clear();
-            return false;
+            return PromiseStep::Proceed;
+        }
+        // "Merge anyway" on the card (#3003): this head only, a new commit is checked afresh.
+        if promises::store::waived(&self.state_dir, &key, pending.pull, &head) {
+            tracing::info!(event = "dispatch.promises_waived", issue = %meta.key, pull = pending.pull, "a person let the merge go ahead for this head");
+            clear();
+            return PromiseStep::Proceed;
+        }
+        // "Run the check" on the card (#3003): one more run for this head, whatever the
+        // automatic one did, and for a failed check as well.
+        let asked = promises::store::take_rerun(&self.state_dir, &key, pending.pull, &head);
+        if asked {
+            merge_block::take_retry(&self.state_dir, &meta.account_id, &meta.repo, pending.pull);
+        }
+        if (asked || files.complete)
+            && self
+                .send_back_for_checks(config, pending, (&read, &unmet), &head, asked)
+                .await
+        {
+            clear();
+            return PromiseStep::SentBack;
         }
         tracing::info!(event = "dispatch.promises_hold", issue = %meta.key, pull = pending.pull, unmet = unmet.len(), "merge held for promises");
         let block = merge_block::promise_block(
             self.merge_identity(config, meta).2,
             &target.repo.html_url,
             (&found.branch, pending.pull),
+            &head,
             &unmet,
         );
         let alert_block = block.clone();
@@ -328,6 +421,51 @@ impl Dispatcher {
                 alert_block,
             );
         }
+        PromiseStep::Hold
+    }
+
+    /// Sends the issue of `pending` back to a worker to run the checks that did not run (#3002):
+    /// once per head commit, and only while a worker can still bring something (a failed check
+    /// or a promise without one needs a person; the restarts are not used up). `true` when the
+    /// worker was sent.
+    async fn send_back_for_checks(
+        &self,
+        config: &Config,
+        pending: &Pending,
+        (read, unmet): (&Promises, &[(String, Unmet)]),
+        head: &str,
+        asked: bool,
+    ) -> bool {
+        let meta = &pending.meta;
+        let due: Vec<_> = read
+            .promises
+            .iter()
+            .filter(|p| unmet.iter().any(|(text, _)| text == &p.text))
+            .collect();
+        // A person's request (#3003) also goes for a failed check and past the automatic limit.
+        if due.iter().any(|p| p.check.is_empty())
+            || (!asked
+                && (unmet.iter().any(|(_, why)| *why != Unmet::NotRun)
+                    || pending.restarts >= config.dispatch.max_restarts))
+        {
+            return false;
+        }
+        let order = promises::store::Order {
+            head: head.to_owned(),
+            text: promises::order_section(pending.pull, head, &due),
+        };
+        let mut spec = pending.spec.clone();
+        let Some(prompt) = spec.args.last_mut() else {
+            return false;
+        };
+        *prompt = promises::with_order(prompt, &order.text);
+        let key = promises::store::key(&meta.account_id, &meta.repo);
+        let now = time::OffsetDateTime::now_utc().unix_timestamp();
+        if !promises::store::send(&self.state_dir, &key, pending.pull, order, now) {
+            return false;
+        }
+        tracing::info!(event = "dispatch.promise_checks_sent_back", issue = %meta.key, pull = pending.pull, unmet = unmet.len(), "a worker runs the promise checks");
+        Box::pin(self.restart_or_stall(config, meta.clone(), spec, pending.restarts)).await;
         true
     }
 
@@ -414,7 +552,8 @@ impl Dispatcher {
         else {
             return (PromiseChangeStep::Hold, None);
         };
-        match Self::read_promise_changes(target, pending.meta.work(), &head).await {
+        let item = pending.meta.work();
+        match Self::read_promise_changes(target, (item, pending.pull), &head).await {
             Ok(changes) if changes.is_empty() => (PromiseChangeStep::Proceed, Some(head)),
             Ok(changes) => {
                 self.decide_promise_change(config, target, pending, &head, &changes)
@@ -428,7 +567,7 @@ impl Dispatcher {
     /// or confuse a transient forge failure with an absent file.
     async fn read_promise_changes(
         target: &Target,
-        item: gitoodo_core::work_key::WorkItem,
+        (item, pull): (gitoodo_core::work_key::WorkItem, u64),
         head: &str,
     ) -> Result<Changes, ()> {
         let branch = promises::branch_of(
@@ -453,7 +592,13 @@ impl Dispatcher {
         let base_rules = promises::parse(base_text.as_deref().unwrap_or_default());
         let head_rules = promises::parse(head_text.as_deref().unwrap_or_default());
         let files = if base_text.is_some() {
-            changed_files(target, &base, head).await.ok_or(())?
+            let net = net_files(target, pull, &base, head).await?.ok_or(())?;
+            let mut files = net.paths;
+            // A cut list may hide the promise file: compare its two versions and ask.
+            if !net.complete && !files.iter().any(|f| f == promises::FILE_PATH) {
+                files.push(promises::FILE_PATH.to_owned());
+            }
+            files
         } else {
             vec![promises::FILE_PATH.to_owned()]
         };
@@ -602,7 +747,7 @@ impl Dispatcher {
 mod tests {
     use super::super::tests::{bare_dispatcher, fast, meta, sh};
     use super::super::{HeadClock, MergeRetry, Pending};
-    use super::{CHANGE_RECHECK, PromiseChangeStep};
+    use super::{CHANGE_RECHECK, PromiseChangeStep, PromiseStep};
     use gitoodo_core::merge_block::{self, BlockCause};
     use gitoodo_core::orchestration::Target;
     use gitoodo_core::orchestration::config::Config;
@@ -652,12 +797,9 @@ mod tests {
             .iter()
             .map(|f| serde_json::json!({"filename": f}))
             .collect();
-        get(
-            format!("/compare/{BASE}...{HEAD}"),
-            serde_json::json!({"files": files}),
-        )
-        .mount(&server)
-        .await;
+        get("/pulls/3/files".into(), serde_json::json!(files))
+            .mount(&server)
+            .await;
         let adapter = gitoodo_core::forge::gitea::GiteaAdapter::new(&server.uri(), "t")
             .expect("mock server URL");
         let target = Target {
@@ -725,7 +867,7 @@ mod tests {
         assert!(inside.contains("cargo test secrets"), "{inside}");
         assert!(inside.contains("gitoodo ask"), "{inside}");
         let outside = d
-            .promises_brief(&target, &p.meta, "Fix the typo in internal-notes", &[])
+            .promises_brief(&target, &p.meta, "Fix the typo in manual/readme.md", &[])
             .await;
         assert_eq!(outside, "");
     }
@@ -741,7 +883,15 @@ mod tests {
 
         let (_server, target) = forge("promised-hold", &["src/secrets/vault.rs"]).await;
         let p = pending("promised-hold");
-        assert!(d.promises_hold(&config, &target, &p).await, "not run holds");
+        assert_eq!(
+            d.promises_hold(&config, &target, &p).await,
+            PromiseStep::SentBack
+        );
+        assert_eq!(
+            d.promises_hold(&config, &target, &p).await,
+            PromiseStep::Hold,
+            "not run holds"
+        );
         let card = merge_block::load(&d.state_dir);
         assert_eq!(card.len(), 1);
         assert_eq!(card[0].block.cause, BlockCause::Promise);
@@ -767,8 +917,9 @@ mod tests {
             &older,
             1,
         );
-        assert!(
+        assert_eq!(
             d.promises_hold(&config, &target, &p).await,
+            PromiseStep::Hold,
             "a pass on an older commit than the head holds"
         );
         store::record(
@@ -778,8 +929,9 @@ mod tests {
             &report,
             2,
         );
-        assert!(
-            !d.promises_hold(&config, &target, &p).await,
+        assert_eq!(
+            d.promises_hold(&config, &target, &p).await,
+            PromiseStep::Proceed,
             "passed merges"
         );
         assert!(
@@ -787,20 +939,230 @@ mod tests {
             "the card goes away"
         );
 
-        let (_server, target) = forge("promised-outside", &["internal-notes"]).await;
+        let (_server, target) = forge("promised-outside", &["manual/readme.md"]).await;
         let p = pending("promised-outside");
-        assert!(!d.promises_hold(&config, &target, &p).await);
+        assert_eq!(
+            d.promises_hold(&config, &target, &p).await,
+            PromiseStep::Proceed
+        );
         assert!(merge_block::load(&d.state_dir).is_empty());
     }
 
-    /// Review of #2398: the pull request targets `dev`; commits only `dev` has over the default
-    /// branch are not its changes and hold nothing.
+    /// #3002: a touched promise without a report sends the issue back to a worker with the
+    /// order to run its check, without a card; the same head again, also after a restart of the
+    /// service, sends nobody and shows the card.
     #[tokio::test]
-    async fn the_changes_are_read_against_the_pull_requests_base_branch() {
+    async fn a_check_that_did_not_run_goes_back_to_the_worker_once_per_head() {
         let dir = tempfile::tempdir().unwrap();
         let (hub, _rx) = fast(6000, 1);
         let d = bare_dispatcher(dir.path(), hub);
-        let config = Config::default();
+        let mut config = Config::default();
+        config.dispatch.max_restarts = 2;
+        let (_server, target) = forge("promised-back", &["src/secrets/vault.rs"]).await;
+        let mut p = pending("promised-back");
+        let said = dir.path().join("prompt");
+        p.spec = sh("printf '%s' \"$0\" > \"$SAID\"");
+        p.spec.args.push("The brief.".into());
+        p.spec
+            .env
+            .push(("SAID".into(), said.to_string_lossy().into_owned()));
+
+        assert_eq!(
+            d.promises_hold(&config, &target, &p).await,
+            PromiseStep::SentBack
+        );
+        assert!(merge_block::load(&d.state_dir).is_empty(), "no card yet");
+        let mut prompt = String::new();
+        for _ in 0..500 {
+            prompt = std::fs::read_to_string(&said).unwrap_or_default();
+            if prompt.ends_with("-->") {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert!(prompt.starts_with("The brief."), "{prompt}");
+        assert!(prompt.contains("`cargo test secrets`"), "{prompt}");
+        assert!(prompt.contains("gitoodo worker pr"), "{prompt}");
+        assert!(promises::order_of(&prompt).is_some(), "{prompt}");
+
+        std::fs::remove_file(&said).unwrap();
+        let (hub, _rx) = fast(6000, 1);
+        let again = bare_dispatcher(dir.path(), hub);
+        assert_eq!(
+            again.promises_hold(&config, &target, &p).await,
+            PromiseStep::Hold
+        );
+        assert_eq!(merge_block::load(&again.state_dir).len(), 1);
+        assert!(!said.exists(), "no second run for this head");
+    }
+
+    /// Review of #3023: the order holds for the one run it was sent with. The delivery's spec
+    /// becomes the next waiting entry's without it, so a later restart (failed CI, a hang) and a
+    /// resumed session get the brief or the usual resume prompt, never the stale order.
+    #[test]
+    fn the_order_does_not_outlive_its_run() {
+        use gitoodo_core::agent::{AgentKind, resume};
+        let order = promises::order_section(3, HEAD, &[]);
+        let mut sent = sh("true");
+        sent.args.push(promises::with_order("The brief.", &order));
+        assert_eq!(
+            super::without_order(sent).args.last().unwrap(),
+            "The brief."
+        );
+        // A resumed session's start ends with the order alone.
+        let id = "123e4567-e89b-42d3-a456-426614174000";
+        let brief = vec!["-p".to_owned(), promises::with_order("The brief.", &order)];
+        let resumed = resume::resume_args(AgentKind::ClaudeCode, "claude", &brief, id).unwrap();
+        let mut spec = sh("true");
+        spec.args = resumed;
+        let next = super::without_order(spec);
+        let again = resume::resume_args(AgentKind::ClaudeCode, "claude", &next.args, id).unwrap();
+        assert_eq!(again.last().unwrap(), resume::RESUME_PROMPT);
+    }
+
+    /// #3003: "Run the check" on the card sends a worker back once more for the same head, also
+    /// for a failed check; the card goes while it runs.
+    #[tokio::test]
+    async fn the_card_can_send_the_worker_back_once_more() {
+        let dir = tempfile::tempdir().unwrap();
+        let (hub, _rx) = fast(6000, 1);
+        let d = bare_dispatcher(dir.path(), hub);
+        let mut config = Config::default();
+        config.dispatch.max_restarts = 2;
+        let (_server, target) = forge("promised-again", &["src/secrets/vault.rs"]).await;
+        let p = pending("promised-again");
+        let key = store::key("a", "o/promised-again");
+        assert_eq!(
+            d.promises_hold(&config, &target, &p).await,
+            PromiseStep::SentBack
+        );
+        assert_eq!(
+            d.promises_hold(&config, &target, &p).await,
+            PromiseStep::Hold,
+            "the automatic run was used"
+        );
+        let card = merge_block::load(&d.state_dir);
+        assert_eq!(card[0].block.head, HEAD, "the card names its head");
+        assert!(store::ask_rerun(&d.state_dir, &key, 3, HEAD));
+        assert_eq!(
+            d.promises_hold(&config, &target, &p).await,
+            PromiseStep::SentBack,
+            "the request sends the worker again"
+        );
+        assert!(
+            merge_block::load(&d.state_dir).is_empty(),
+            "no card while it runs"
+        );
+        assert_eq!(
+            d.promises_hold(&config, &target, &p).await,
+            PromiseStep::Hold,
+            "one request, one run"
+        );
+        // A failed check is run again as well, past the automatic restart limit.
+        let failed = Report {
+            commit: HEAD.into(),
+            runs: vec![CheckRun {
+                promise: "Tokens never reach the logs.".into(),
+                command: "cargo test secrets".into(),
+                outcome: Outcome::Failed,
+                code: Some(1),
+            }],
+        };
+        store::record(&d.state_dir, &key, 3, &failed, 1);
+        let mut spent = pending("promised-again");
+        spent.restarts = config.dispatch.max_restarts;
+        assert_eq!(
+            d.promises_hold(&config, &target, &spent).await,
+            PromiseStep::Hold
+        );
+        assert!(store::ask_rerun(&d.state_dir, &key, 3, HEAD));
+        assert_eq!(
+            d.promises_hold(&config, &target, &spent).await,
+            PromiseStep::SentBack
+        );
+    }
+
+    /// #3003: "Merge anyway" holds for the one head commit it was given for; a new commit is
+    /// judged afresh.
+    #[tokio::test]
+    async fn merge_anyway_holds_for_one_head_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let (hub, _rx) = fast(6000, 1);
+        let d = bare_dispatcher(dir.path(), hub);
+        let mut config = Config::default();
+        let (_server, target) = forge("promised-waive", &["src/secrets/vault.rs"]).await;
+        let mut p = pending("promised-waive");
+        p.restarts = config.dispatch.max_restarts;
+        config.dispatch.max_restarts = 1;
+        let key = store::key("a", "o/promised-waive");
+        assert_eq!(
+            d.promises_hold(&config, &target, &p).await,
+            PromiseStep::Hold
+        );
+        assert_eq!(merge_block::load(&d.state_dir).len(), 1);
+        assert!(store::waive(&d.state_dir, &key, 3, "0123456789abcdef"));
+        assert_eq!(
+            d.promises_hold(&config, &target, &p).await,
+            PromiseStep::Hold,
+            "a decision for another commit does not count"
+        );
+        assert!(store::waive(&d.state_dir, &key, 3, HEAD));
+        assert_eq!(
+            d.promises_hold(&config, &target, &p).await,
+            PromiseStep::Proceed
+        );
+        assert!(
+            merge_block::load(&d.state_dir).is_empty(),
+            "the card goes away"
+        );
+    }
+
+    /// #3002: a failed check, or no restart left, asks the person at once.
+    #[tokio::test]
+    async fn a_failed_check_or_spent_restarts_show_the_card_at_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let (hub, _rx) = fast(6000, 1);
+        let d = bare_dispatcher(dir.path(), hub);
+        let mut config = Config::default();
+        let (_server, target) = forge("promised-card", &["src/secrets/vault.rs"]).await;
+        let mut p = pending("promised-card");
+        p.restarts = config.dispatch.max_restarts;
+        assert_eq!(
+            d.promises_hold(&config, &target, &p).await,
+            PromiseStep::Hold
+        );
+        p.restarts = 0;
+        config.dispatch.max_restarts = 2;
+        let failed = Report {
+            commit: HEAD.into(),
+            runs: vec![CheckRun {
+                promise: "Tokens never reach the logs.".into(),
+                command: "cargo test secrets".into(),
+                outcome: Outcome::Failed,
+                code: Some(1),
+            }],
+        };
+        store::record(
+            &d.state_dir,
+            &store::key("a", "o/promised-card"),
+            3,
+            &failed,
+            1,
+        );
+        assert_eq!(
+            d.promises_hold(&config, &target, &p).await,
+            PromiseStep::Hold
+        );
+        assert_eq!(merge_block::load(&d.state_dir).len(), 1);
+    }
+
+    /// Review of #2398: the pull request targets `dev`; without a pull request
+    /// the brief compares the branch with `dev`, so `dev`'s own commits are not its changes.
+    #[tokio::test]
+    async fn the_brief_compares_the_branch_with_the_target_branch() {
+        let dir = tempfile::tempdir().unwrap();
+        let (hub, _rx) = fast(6000, 1);
+        let d = bare_dispatcher(dir.path(), hub);
         // Against `main` the comparison carries `dev`'s own commit in `src/secrets/`.
         let (server, mut target) = forge("promised-dev", &["src/secrets/vault.rs"]).await;
         // The repository's target branch is `dev`, not the forge's default branch.
@@ -818,13 +1180,80 @@ mod tests {
                 "/api/v1/repos/o/promised-dev/compare/{DEV}...{HEAD}"
             )))
             .respond_with(
-                ResponseTemplate::new(200)
-                    .set_body_json(serde_json::json!({"files": [{"filename": "internal-notes"}]})),
+                ResponseTemplate::new(200).set_body_json(
+                    serde_json::json!({"files": [{"filename": "manual/readme.md"}]}),
+                ),
             )
             .mount(&server)
             .await;
-        let p = pending("promised-dev");
-        assert!(!d.promises_hold(&config, &target, &p).await);
+        Mock::given(method("GET"))
+            .and(path("/api/v1/repos/o/promised-dev/branches/work"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!({"commit": {"id": HEAD}})),
+            )
+            .mount(&server)
+            .await;
+        let mut p = pending("promised-dev");
+        p.meta.branch = "work".into();
+        let brief = d.promises_brief(&target, &p.meta, "Fix it", &[]).await;
+        assert_eq!(brief, "");
+    }
+
+    /// #3001: the branch merged its base, so the forge's comparison names files under a
+    /// promise's paths that the pull request does not change: no hold, no card, no question.
+    #[tokio::test]
+    async fn files_a_base_merge_brought_in_hold_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let (hub, _rx) = fast(6000, 1);
+        let d = bare_dispatcher(dir.path(), hub);
+        let config = Config::default();
+        let (server, target) = forge("promised-merged", &["manual/readme.md"]).await;
+        Mock::given(method("GET"))
+            .and(path(format!(
+                "/api/v1/repos/o/promised-merged/compare/{BASE}...{HEAD}"
+            )))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "files": [{"filename": "manual/readme.md"},
+                          {"filename": "src/secrets/tests/vault.rs"}]})))
+            .mount(&server)
+            .await;
+        let p = pending("promised-merged");
+        assert_eq!(
+            d.promises_hold(&config, &target, &p).await,
+            PromiseStep::Proceed
+        );
+        assert!(merge_block::load(&d.state_dir).is_empty());
+        let (step, head) = d.promise_change_look_on(&config, &target, &p).await;
+        assert!(matches!(step, PromiseChangeStep::Proceed));
+        assert_eq!(head.as_deref(), Some(HEAD));
+    }
+
+    /// #3001: a file list read while the head moved does not count: no merge this round.
+    #[tokio::test]
+    async fn a_head_that_moves_while_reading_the_files_holds() {
+        let dir = tempfile::tempdir().unwrap();
+        let (hub, _rx) = fast(6000, 1);
+        let d = bare_dispatcher(dir.path(), hub);
+        let (server, target) = forge("promised-moved", &["manual/readme.md"]).await;
+        // First read of the pull request: the head; the file count; then a newer head.
+        for (sha, priority) in [(HEAD, 1), (DEV, 2)] {
+            let mock = Mock::given(method("GET"))
+                .and(path("/api/v1/repos/o/promised-moved/pulls/3"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!(
+                    {"number": 3, "head": {"sha": sha}, "base": {"ref": "main"}})))
+                .with_priority(priority);
+            if priority == 1 {
+                mock.up_to_n_times(2).mount(&server).await;
+            } else {
+                mock.mount(&server).await;
+            }
+        }
+        let p = pending("promised-moved");
+        assert_eq!(
+            d.promises_hold(&Config::default(), &target, &p).await,
+            PromiseStep::Hold
+        );
         assert!(merge_block::load(&d.state_dir).is_empty());
     }
 
@@ -896,8 +1325,9 @@ mod tests {
             &report,
             1,
         );
-        assert!(
-            !d.promises_hold(&config, &target, &p).await,
+        assert_eq!(
+            d.promises_hold(&config, &target, &p).await,
+            PromiseStep::Proceed,
             "the worker's report of the dev file lets the merge through"
         );
         assert!(merge_block::load(&d.state_dir).is_empty());

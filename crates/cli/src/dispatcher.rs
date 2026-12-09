@@ -22,7 +22,7 @@ mod chores;
 #[path = "dispatcher_files.rs"]
 mod chosen_files;
 #[path = "dispatcher_desktop.rs"]
-mod desktop;
+pub(crate) mod desktop;
 #[path = "dispatcher_outcome.rs"]
 mod dispatcher_outcome;
 #[path = "dispatcher_faults.rs"]
@@ -123,7 +123,7 @@ use gitoodo_core::orchestration::config::{
 };
 use gitoodo_core::orchestration::dependencies::named_blocker;
 use gitoodo_core::orchestration::dispatch::fair;
-use gitoodo_core::orchestration::dispatch::fault::FaultKind;
+use gitoodo_core::orchestration::dispatch::fault::{self, FaultKind};
 use gitoodo_core::orchestration::dispatch::handover;
 use gitoodo_core::orchestration::dispatch::hang::{Decision, HangPolicy, HangState, Observation};
 use gitoodo_core::orchestration::dispatch::host::{
@@ -436,6 +436,20 @@ fn target_section(issue: &gitoodo_core::model::Issue, kind: IssueKind) -> String
              bring in another long-lived branch.\n\n"
         ),
         _ => String::new(),
+    }
+}
+
+/// Open points for a worker restarted after failed checks or review feedback.
+fn fixes_section(
+    checks: Option<&gitoodo_core::failed_checks::Note>,
+    review: Option<&gitoodo_core::review_feedback::Note>,
+) -> String {
+    let checks = checks
+        .map(|note| format!("{}\n\n", gitoodo_core::failed_checks::brief_section(note)))
+        .unwrap_or_default();
+    match review.and_then(gitoodo_core::review_feedback::brief_section) {
+        Some(section) => format!("{checks}{section}\n\n"),
+        None => checks,
     }
 }
 
@@ -925,6 +939,9 @@ pub struct Hub {
     /// Failed starts read off the last lines of agents that exited before their session came up
     /// (`dispatcher_hooks`), for `after_no_result`.
     start_failures: hook_state::StartFailures,
+    /// The first error line of a worker that failed right after its start
+    /// (`fault::early_exit_line`), here or on a worker machine, for `on_exit`.
+    early_lines: hook_state::StartFailures<String>,
     /// Unix seconds of the last Codex report.
     codex_fetched_at: AtomicI64,
     /// "Resume now" per metered agent (Claude Code, Codex, Antigravity): [`RECHECK_ASKED`]
@@ -1155,6 +1172,7 @@ impl Hub {
             codex_refresh: AtomicBool::new(false),
             outcomes: dispatcher_outcome::Outcomes::default(),
             start_failures: hook_state::StartFailures::default(),
+            early_lines: hook_state::StartFailures::default(),
             codex_fetched_at: AtomicI64::new(0),
             rechecks: [
                 AtomicU8::new(RECHECK_NONE),
@@ -1257,16 +1275,22 @@ impl Hub {
         *self.hosting.lock().unwrap_or_else(PoisonError::into_inner) = Some(hosting);
     }
 
-    /// The hosting for the worker `key`: issue workers only; an automation session stays this
-    /// process's child and ends with it.
+    /// The hosting for the worker `key`. An automation session ends with this process: on Unix
+    /// it stays its child, on Windows it gets a supervised host, whose job also ends what the
+    /// agent detached (#2999).
     fn hosting_for(&self, key: &str) -> Option<Hosting> {
-        if key.starts_with(SESSION_PREFIX) {
-            return None;
-        }
-        self.hosting
+        let mut hosting = self
+            .hosting
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+            .clone()?;
+        if key.starts_with(SESSION_PREFIX) {
+            if !cfg!(windows) {
+                return None;
+            }
+            hosting.supervisor = Some(std::process::id());
+        }
+        Some(hosting)
     }
 
     /// The program the worker hosts are started from, once hosting is set.
@@ -1297,6 +1321,10 @@ impl Hub {
 
     /// Writes the run file of a hosted worker (#965), so a later dispatcher can take it over.
     fn record(&self, run: &Running) {
+        // A session's host ends with this process: nothing for a later dispatcher.
+        if run.meta.key.starts_with(SESSION_PREFIX) {
+            return;
+        }
         let (Some(dir), Some(host)) = (self.runs_dir(), run.worker.host()) else {
             return;
         };
@@ -1551,6 +1579,7 @@ impl Hub {
                 if !hub.supervises(&key, mine) || !hub.check(&key) {
                     break;
                 }
+                hub.survived(&key);
             }
         });
     }
@@ -2496,7 +2525,7 @@ impl Hub {
     }
 
     /// [`Self::hook_with`] without what the hook's input said.
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub fn hook(&self, key: &str, event: HookEvent, usage: Option<Snapshot>) {
         self.hook_with(key, event, usage, None);
     }
@@ -2517,7 +2546,7 @@ impl Hub {
         self.hook_detail_at(key, event, usage, detail, now_secs());
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     fn hook_at(&self, key: &str, event: HookEvent, usage: Option<Snapshot>, now: i64) {
         self.hook_detail_at(key, event, usage, None, now);
     }
@@ -3045,6 +3074,7 @@ impl Hub {
             .clone();
         DispatcherStatus {
             usage_agent: Some(agent),
+            host_sleep: BTreeMap::new(),
             providers,
             usage: tracker.status(now),
             threshold_percent: threshold,
@@ -3130,6 +3160,7 @@ impl Hub {
                 .clone(),
             stopped,
             branch_notices: self.branch_notices(),
+            full_disk_access: gitoodo_core::full_disk_access::probe(),
             carry_leaving: self
                 .carry_leaving
                 .lock()
@@ -3527,7 +3558,10 @@ impl Hub {
         self.detaching.store(true, Ordering::Release);
         let mut kept = 0;
         for run in self.map().values_mut() {
-            if run.worker.host().is_some() && run.worker.exited().is_none() {
+            if !run.meta.key.starts_with(SESSION_PREFIX)
+                && run.worker.host().is_some()
+                && run.worker.exited().is_none()
+            {
                 // The run file says what the next dispatcher needs; refresh its restarts.
                 self.record(run);
                 kept += 1;
@@ -3545,6 +3579,35 @@ impl Hub {
         kept
     }
 
+    /// Notes the first error line a worker machine sent with the end of run `run_id`.
+    fn remote_error_line(&self, exit: &gitoodo_core::dispatcher_rpc::ExitInfo, run_id: &str) {
+        self.early_lines
+            .set(&exit.issue, run_id, exit.error_line.clone());
+    }
+
+    /// The local worker `key` is still there: see [`Self::still_running`].
+    fn survived(&self, key: &str) {
+        if key.starts_with(SESSION_PREFIX) {
+            return;
+        }
+        let seen = self
+            .map()
+            .get(key)
+            .map(|run| (run.meta.agent, run.process_started));
+        if let Some((agent, started)) = seen {
+            self.still_running(LOCAL, agent, started);
+        }
+    }
+
+    /// A worker of `agent` on `host`, started at `started`, still runs: it ends a series of
+    /// instant exits that is older ([`fault::Faults::still_running`]).
+    fn still_running(&self, host: &str, agent: AgentKind, started: i64) {
+        self.faults
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .still_running(host, agent, started, now_secs());
+    }
+
     /// Reports the end of a worker that exited as the event its flags call for.
     fn report_end(&self, run: Running, code: Option<u32>) {
         if !run.worker.host_lost() {
@@ -3553,6 +3616,14 @@ impl Hub {
                 run_id = %run.meta.run_id, "local worker exited"
             );
         }
+        let error_line = (!run.done && !run.parked && !run.asked && !run.watchdog)
+            .then(|| {
+                let ran = now_secs().saturating_sub(run.process_started);
+                fault::early_exit_line(code, ran, &run.worker.subscribe().0)
+            })
+            .flatten();
+        self.early_lines
+            .set(&run.meta.key, &run.meta.run_id, error_line);
         if run.cancelled && !run.done {
             let _ = self.events.send(Event::Cancelled { meta: run.meta });
         } else if run.stopped && !run.done {
@@ -5172,6 +5243,7 @@ enum Pick {
 /// cannot start anything this tick gives its turn to the next one at once, so the share of a
 /// repository whose issues all wait for a busy or missing host never holds a free slot back;
 /// only an issue without labels that finds no host ends the round, since no other issue would.
+/// Returns the part of `free` that was not used for a start.
 ///
 /// `start` returns a plain future, not an async closure's: the future of an `AsyncFnMut` borrows
 /// the closure under a lifetime of its own, and the compiler then cannot prove a push round
@@ -5182,7 +5254,7 @@ async fn fill_slots<F: Future<Output = Start>>(
     mut free: u32,
     slots: u32,
     mut start: impl FnMut(usize) -> F,
-) {
+) -> u32 {
     while free > 0 {
         let current = turns.lock().unwrap_or_else(PoisonError::into_inner).clone();
         let plan = fair::plan(demands, &current, free, slots);
@@ -5214,6 +5286,7 @@ async fn fill_slots<F: Future<Output = Start>>(
             Start::NoHost => break,
         }
     }
+    free
 }
 
 /// A placed start (#1423): the claimed assignment, its machine and agent, how it was picked up,
@@ -5251,6 +5324,13 @@ impl Pickup {
             .as_ref()
             .map(|r| u64::try_from(started_ms.saturating_sub(r.since_ms)).unwrap_or(0))
     }
+}
+
+/// What reading the rule of a blocked pull request again decided.
+enum Recheck {
+    Hold,
+    Go,
+    Settled,
 }
 
 /// A finished worker whose pull request is not mergeable yet.
@@ -6825,6 +6905,12 @@ impl Dispatcher {
     ) -> String {
         use gitoodo_core::orchestration::brief::{Untrusted, worker_brief};
         use gitoodo_core::orchestration::split;
+        // Use the same language inputs as the PR review.
+        let locale = config.forge_locale(
+            &meta.account_id,
+            &meta.repo,
+            &format!("{}\n\n{}", issue.title, issue.body),
+        );
         let mut parts = Vec::new();
         let mut children = Vec::new();
         // A run that looks after the pull request reads the house rules of the pull request base
@@ -6839,9 +6925,17 @@ impl Dispatcher {
                 .map(|n| (gitoodo_core::pr_care::Run::Checks, n.pull))
         };
         let mut house = String::new();
+        let mut guidance =
+            gitoodo_core::repository_instructions::Instructions::default().prompt(locale);
         let (comments, trusted) = match self.target_for(config, &meta.account_id, &meta.repo).await
         {
             Ok(target) => {
+                let pull = care_run
+                    .map(|(_, pull)| pull)
+                    .or_else(|| meta.work().pull_number());
+                guidance = self
+                    .repository_guidance(config, meta, &target, pull, locale)
+                    .await;
                 if let Some((run, pull)) = care_run
                     && let Some(found) = self.pull_house_rules(&target, meta, pull).await
                 {
@@ -6911,25 +7005,7 @@ impl Dispatcher {
             &|login| trusted.contains(&login.to_ascii_lowercase()),
             mode,
         ));
-        // The language on the forge (#980): the repo's override, else the app setting; "language
-        // of the issue" reads its title and body.
-        let locale = config.forge_locale(
-            &meta.account_id,
-            &meta.repo,
-            &format!("{}\n\n{}", issue.title, issue.body),
-        );
-        // A worker restarted for failed checks reads them here, not from a first context call.
-        let failed = failed_note
-            .map(|note| format!("{}\n\n", gitoodo_core::failed_checks::brief_section(&note)))
-            .unwrap_or_default();
-        // A worker restarted for review feedback (#1567) reads the open points here.
-        let failed = match review_note
-            .as_ref()
-            .and_then(gitoodo_core::review_feedback::brief_section)
-        {
-            Some(section) => format!("{failed}{section}\n\n"),
-            None => failed,
-        };
+        let failed = fixes_section(failed_note.as_ref(), review_note.as_ref());
         let desktop = if desktop_work(
             &issue.labels,
             self.recent_desktop_platform(&meta.key).as_deref(),
@@ -6977,7 +7053,7 @@ impl Dispatcher {
         house.push_str(&target_section(issue, meta.kind()));
         let results = result_work_section(&rules, issue, meta.kind());
         format!(
-            "{}\n\n{failed}{existing_state}{house}{}\n\n{desktop}{}{}{results}{brief}{memory}{knowledge}",
+            "{}\n\n{failed}{existing_state}{house}{guidance}\n\n{}\n\n{desktop}{}{}{results}{brief}{memory}{knowledge}",
             rules.language(locale),
             split::brief_section(&offer),
             if clarify {
@@ -7014,7 +7090,8 @@ impl Dispatcher {
             env.extend(desktop_env(meta, &desktops, &elsewhere, wait.as_deref()));
         }
         if local {
-            env.extend(autoclean::run_temp_env(&meta.key));
+            gitoodo_core::emergency_stop::clear(&self.state_dir, &meta.key);
+            env.extend(gitoodo_core::autoclean::run_tmp::env_for(&meta.key));
             // A5: no incremental caches for a one-shot build, unless the person set them. A
             // worker machine decides by its own environment and configuration.
             gitoodo_core::autoclean::lean_build::add_here(&mut env, &meta.worktree);
@@ -7090,13 +7167,14 @@ impl Dispatcher {
             "{lead} {replace} {ask} {red_first} {resume_work} {test_loop} \
              Follow the brief's latest human instruction before its checklist. If the brief lists \
              `Failed checks` or `Review feedback`, follow that section first.\
-             {follow_ups} {agents} {build} {scratch} {signing} {infra} {inputs} {release} {machine} For UI, browser or device work, follow the desktop rules below or read `gitoodo desktop guide` first.\n\n{brief}",
+             {follow_ups} {agents} {build} {temp} {scratch} {signing} {infra} {inputs} {release} {machine} For UI, browser or device work, follow the desktop rules below or read `gitoodo desktop guide` first.\n\n{brief}",
             ask = rules.ask(),
             replace = rules.replace(),
             red_first = rules.red_first(),
             resume_work = rules.resume_existing_work(),
             test_loop = rules.test_loop(),
             build = rules.build_output(),
+            temp = rules.temp_files(),
             scratch = rules.scratch(&gitoodo_core::autoclean::scratch::name(&meta.key)),
             signing = rules.signing(),
             infra = gitoodo_core::orchestration::brief::INFRA_RULE,
@@ -7266,6 +7344,7 @@ impl Dispatcher {
         };
         // What the release focus leaves out, for the restarts until the next round.
         self.focus.note(&model);
+        focus_hold::log_held(&model);
         // The issues' priorities, for the order of the waiting pull requests.
         self.note_priorities(&config, &model);
         // Which commands the machines have of those the ready issues need.
@@ -7345,14 +7424,7 @@ impl Dispatcher {
         if !plan.pressed.is_empty() {
             tracing::debug!(event = "dispatch.release_pressed", repos = ?plan.pressed, "releases due soon take more than the equal share");
         }
-        self.track_host_waits(
-            &config,
-            &model,
-            &limits,
-            (default_agent, agent_missing),
-            &plan,
-            free,
-        );
+        self.track_host_waits(&config, &model, &limits, agents, &plan, free);
         self.relieve_labels(&config).await;
         self.relieve_checkout_tools(&config).await;
         // Placing and starting are two steps (#1423): each start is placed and claimed in turn,
@@ -7364,7 +7436,7 @@ impl Dispatcher {
             let claims = claims;
             let (config, model, limits, places, claims) =
                 (&config, &model, &limits, &places, &claims);
-            fill_slots(
+            let remaining = fill_slots(
                 &mut demands,
                 &self.turns,
                 free,
@@ -7375,7 +7447,7 @@ impl Dispatcher {
                         config,
                         model,
                         limits,
-                        (default_agent, agent_missing),
+                        agents,
                         (account.as_str(), repo.as_str()),
                         claims,
                     )
@@ -7383,6 +7455,16 @@ impl Dispatcher {
                 },
             )
             .await;
+            if remaining == 0 {
+                self.wake_waiting_issues(
+                    config,
+                    model,
+                    limits,
+                    agents,
+                    reserved,
+                    (&demands, places),
+                );
+            }
         };
         tokio::join!(placing, self.run_starts(&config, claimed));
         steps.done("starts");
@@ -7522,6 +7604,18 @@ impl Dispatcher {
         account: &str,
         repo: &str,
     ) -> Pick {
+        self.pick_ready(config, model, limits, agents, (account, repo), false)
+    }
+
+    fn pick_ready(
+        &self,
+        config: &Config,
+        model: &gitoodo_core::orchestration::read_model::ReadModel,
+        limits: &Limits,
+        agents: (AgentKind, bool),
+        (account, repo): (&str, &str),
+        wake_only: bool,
+    ) -> Pick {
         let (default_agent, agent_missing) = agents;
         // A working copy a lease still holds (a resolver run that reported before it ended, a
         // run elsewhere) would refuse the claim: the issue waits until it is free (#1493).
@@ -7543,7 +7637,10 @@ impl Dispatcher {
         {
             let key = issue_key(account, repo, issue.number);
             // The person solves it in a session of their own right now.
-            if leased.contains(&key) || solving.contains(&key) {
+            if leased.contains(&key)
+                || solving.contains(&key)
+                || (wake_only && self.has_active_work(&key))
+            {
                 continue;
             }
             // Its worker waits for a shared resource someone else holds (`needs --resource`):
@@ -7571,6 +7668,12 @@ impl Dispatcher {
             if self.desktop_permission_hold(config, &key) {
                 continue;
             }
+            if wake_only {
+                if self.wake_for_issue(config, limits, agents, &constraint) {
+                    break;
+                }
+                continue;
+            }
             if let Some((agent, host, rotation)) =
                 self.desktop_host(config, limits, agents, &key, &constraint)
             {
@@ -7580,6 +7683,7 @@ impl Dispatcher {
                 Ok((agent, host, rotation)) => {
                     return Pick::Host(agent, host, rotation);
                 }
+                Err(_) if self.wake_for_issue(config, limits, agents, &constraint) => {}
                 // A limit hold applies only to this issue. Try the next one in the repository.
                 Err(_) if held.is_some() => {}
                 // This repository's build does not fit (#1804): every issue of it waits, but
@@ -8229,6 +8333,23 @@ impl Dispatcher {
         agent_missing: bool,
         constraint: &Constraint,
     ) -> Result<(AgentKind, String, Option<Rotation>), WaitReason> {
+        self.placement_host(
+            config,
+            limits,
+            (default_agent, agent_missing),
+            constraint,
+            false,
+        )
+    }
+
+    fn placement_host(
+        &self,
+        config: &Config,
+        limits: &Limits,
+        (default_agent, agent_missing): (AgentKind, bool),
+        constraint: &Constraint,
+        only_sleeping: bool,
+    ) -> Result<(AgentKind, String, Option<Rotation>), WaitReason> {
         if let Some(pool) = config.dispatch.worker_pool {
             let weights = pool.weights().unwrap_or_default();
             let hosts = AgentKind::ALL.map(|agent| {
@@ -8240,8 +8361,8 @@ impl Dispatcher {
                     limits,
                     agent,
                     pool.pause_unknown_usage,
-                    false,
                     constraint,
+                    (false, only_sleeping),
                 )
             });
             let mut rotation = self
@@ -8282,8 +8403,8 @@ impl Dispatcher {
                 limits,
                 default_agent,
                 default_agent == AgentKind::Codex,
-                agent_missing,
                 constraint,
+                (agent_missing, only_sleeping),
             )
             .map(|host| (default_agent, host, None))
         }
@@ -8295,8 +8416,8 @@ impl Dispatcher {
         limits: &Limits,
         agent: AgentKind,
         strict: bool,
-        agent_missing: bool,
         constraint: &Constraint,
+        (agent_missing, only_sleeping): (bool, bool),
     ) -> Result<String, WaitReason> {
         if !self.agent_room(config, agent, None) {
             return Err(WaitReason::AtCapacity);
@@ -8305,8 +8426,14 @@ impl Dispatcher {
         // Finish before start: the places of this computer that reviews wait for (they run
         // here) and their share of the total are not for new work.
         let (total, local) = self.review_hold(config);
-        for host in hosts.iter_mut().filter(|h| h.id == LOCAL) {
-            host.running = host.running.saturating_add(local);
+        for host in &mut hosts {
+            if only_sleeping {
+                // Keep all host names so an exact host label still wins over a platform alias.
+                host.online = host.sleeping;
+            }
+            if host.id == LOCAL {
+                host.running = host.running.saturating_add(local);
+            }
         }
         place(&hosts, constraint, self.global_count() + total, limits).map(|h| h.id.clone())
     }
@@ -8335,6 +8462,7 @@ impl Dispatcher {
             id: LOCAL.to_owned(),
             aliases: config.host_aliases(LOCAL),
             online: true,
+            sleeping: false,
             // Answers, but paused or out of space: the wait says so instead of "offline" (#1643).
             paused: self.machine_blocked(LOCAL),
             disk_low: self.hub.disk_low.load(Ordering::Relaxed),
@@ -8363,6 +8491,10 @@ impl Dispatcher {
             })
             .flatten();
         for (name, facts) in self.fleet.snapshot() {
+            let sleeping = facts.sleeping && !self.fleet.is_host_disabled(&name);
+            // After a dispatcher restart, a sleeping host may have only its configured platform.
+            // Let those settings qualify it for a wake. Actual placement still needs a fresh poll.
+            let unpolled = sleeping && facts.cores == 0;
             let provider = facts.providers.iter().find(|p| p.agent == agent);
             let usage = self.satellite_usage_wait(config, &name, &facts, agent, strict, None);
             let custom = custom_worker_program(config, agent);
@@ -8370,6 +8502,7 @@ impl Dispatcher {
                 id: name.clone(),
                 aliases: config.host_aliases(&name),
                 online: facts.online,
+                sleeping,
                 // A satellite whose disk runs low takes no new worker either (#970), nor one
                 // paused after a failed start (#982); neither is "offline" (#1643).
                 paused: self.machine_blocked(&name),
@@ -8380,7 +8513,11 @@ impl Dispatcher {
                 // instead of a start that fails for it.
                 outdated: facts.outdated,
                 cores: facts.cores,
-                free_memory_mb: facts.free_memory_mb,
+                free_memory_mb: if unpolled {
+                    config.dispatch.min_free_memory_mb
+                } else {
+                    facts.free_memory_mb
+                },
                 running: self.remote_running(&name, &facts, None)
                     + self.launches.starting_on(&name),
                 login_locked: matches!(
@@ -8418,7 +8555,9 @@ impl Dispatcher {
                         ))
                     || agent == AgentKind::Acp
                     || self.fleet.agent_refused(&name, agent, now_secs())
-                    || ((provider.is_none() && (strict || config.dispatch.worker_pool.is_some())
+                    || ((!unpolled
+                        && provider.is_none()
+                        && (strict || config.dispatch.worker_pool.is_some())
                         || usage == Some(UsageWait::NotReady))
                         && !custom),
                 has_worktree: false,
@@ -8458,6 +8597,7 @@ impl Dispatcher {
         if !matches!(
             reason,
             WaitReason::Offline
+                | WaitReason::Sleeping
                 | WaitReason::MachinePaused
                 | WaitReason::DiskLow
                 | WaitReason::BuildBudget
@@ -8633,10 +8773,12 @@ impl Dispatcher {
     /// counts; a satellite only while it answers.
     fn fair_slots(&self, config: &Config, limits: &Limits, default_agent: AgentKind) -> u32 {
         let mut hosts = self.candidates(config, default_agent, false, false);
-        for host in hosts.iter_mut().filter(|h| h.id == LOCAL) {
-            host.online = true;
-            host.paused = false;
-            host.disk_low = false;
+        for host in &mut hosts {
+            if host.id == LOCAL {
+                host.online = true;
+                host.paused = false;
+                host.disk_low = false;
+            }
         }
         gitoodo_core::orchestration::dispatch::host::slots(&hosts, limits)
     }
@@ -10642,6 +10784,7 @@ impl Dispatcher {
                     !r.exited && exit.run_id.as_ref().is_none_or(|id| *id == r.meta.run_id)
                 }) {
                     run.exited = true;
+                    self.hub.remote_error_line(&exit, &run.meta.run_id);
                     if exit.model_refused
                         && !self.is_resolver(&run.meta)
                         && gitoodo_core::agent::machine_model::model_of(&run.spec.args).is_some()
@@ -10914,6 +11057,8 @@ impl Dispatcher {
             .filter(|(_, run)| !run.exited)
             .filter_map(|(key, run)| {
                 let facts = fleet.get(&run.host).filter(|f| f.online)?;
+                self.hub
+                    .still_running(&run.host, run.meta.agent, run.started_at);
                 // Idle and limit states come from the satellite, which applies the worker's hooks.
                 let there = facts.workers.get(key);
                 Some((
@@ -11048,9 +11193,13 @@ impl Dispatcher {
         // The repository's promises hold a pull request whose touched promise was not checked
         // or failed (#2349): no merge attempt, and no attempt used up, until a delivery reports
         // them passed.
-        if self.promises_hold(config, &target, pending).await {
-            pending.attempts = pending.attempts.saturating_sub(1);
-            return false;
+        match self.promises_hold(config, &target, pending).await {
+            promise_runs::PromiseStep::Proceed => {}
+            promise_runs::PromiseStep::Hold => {
+                pending.attempts = pending.attempts.saturating_sub(1);
+                return false;
+            }
+            promise_runs::PromiseStep::SentBack => return true,
         }
         style.extra_checks = config.required_checks_for(&meta.account_id, &meta.repo);
         style.ci_grace = Duration::from_secs(config.dispatch.ci_grace_seconds);
@@ -11615,8 +11764,8 @@ impl Dispatcher {
                 true
             }
             BlockCause::CheckNotRun => {
-                self.check_not_run(target, pending, block, false).await;
-                false
+                self.check_not_run(config, target, pending, block, false)
+                    .await
             }
             _ => {
                 self.keep_block(pending, block);
@@ -11626,19 +11775,25 @@ impl Dispatcher {
     }
 
     /// A required check that reported on other commits did not run for the head of `pending`
-    /// (a CI trigger that skipped it): no setting to change. CI for the head is started again
+    /// (a CI trigger that skipped it, or a branch older than the workflow): no setting to change.
+    /// A head behind its base is updated first ([`Self::update_behind`]), as starting CI for it
+    /// again may never run the check; a conflict with the base goes the conflict way this way.
+    /// A head Gitoodo already updated is not updated again unless it conflicts. Where the house
+    /// rules forbid the update, the card says the branch is behind. Else CI is started again
     /// ([`gitoodo_core::forge::ForgeAdapter::rerun_checks`]) at most
     /// [`merge_block::RERUNS_PER_HEAD`] times, [`merge_block::RERUN_WAIT`] apart, and once more
     /// whenever the person asks from the card (`asked`); merges wait meanwhile, and the re-check
     /// after the wait merges as usual once the check reported. Only when the starts brought
-    /// nothing, or failed, does the card ask the person, naming what was tried.
+    /// nothing, or failed, does the card ask the person, naming what was tried. `true` when the
+    /// entry is settled (the update ended in a stall or the pull request is gone).
     async fn check_not_run(
         &self,
+        config: &Config,
         target: &Target,
         pending: &mut Pending,
         mut block: merge_block::Block,
         asked: bool,
-    ) {
+    ) -> bool {
         let head = target
             .adapter
             .pull_head_sha(&target.repo, pending.pull)
@@ -11646,13 +11801,52 @@ impl Dispatcher {
             .unwrap_or_default();
         let short: String = head.chars().take(9).collect();
         let checks = block.checks.join(", ");
+        if !head.is_empty()
+            && matches!(
+                target
+                    .adapter
+                    .is_up_to_date(&target.repo, pending.pull)
+                    .await,
+                Ok(false)
+            )
+        {
+            let conflict = target
+                .adapter
+                .open_pulls(&target.repo)
+                .await
+                .is_ok_and(|pulls| {
+                    pulls.iter().any(|p| {
+                        p.number == pending.pull
+                            && p.mergeable == gitoodo_core::model::Mergeable::Conflict
+                    })
+                });
+            if conflict || !pending.reruns.is_updated(&head) {
+                block.behind = !conflict
+                    && self
+                        .pull_house_rules(target, &pending.meta, pending.pull)
+                        .await
+                        .is_some_and(|found| {
+                            gitoodo_core::pr_care::parse(&found.text).base_update
+                                == gitoodo_core::pr_care::BaseUpdate::Never
+                        });
+                if !block.behind {
+                    return self.update_for_check(config, target, pending, &block).await;
+                }
+                // Only the person's request still starts CI; else the card asks at once.
+                if !asked {
+                    block.reruns = pending.reruns.done();
+                    self.keep_block(pending, block);
+                    return false;
+                }
+            }
+        }
         let now = std::time::Instant::now();
         let meta = &pending.meta;
         match pending.reruns.next(&head, now, asked) {
             merge_block::RerunStep::Wait(left) => {
                 tracing::debug!(event = "dispatch.check_rerun_wait", issue = %meta.key, pull = pending.pull, head = %short, checks = %checks, wait_s = left.as_secs(), "CI was started again for this head; waiting for the check to report");
                 pending.blocked = Some(now + left);
-                return;
+                return false;
             }
             merge_block::RerunStep::Rerun => {
                 let attempt = pending.reruns.done();
@@ -11676,7 +11870,7 @@ impl Dispatcher {
                             entry.block.rerun_failed = false;
                             merge_block::record(&self.state_dir, entry);
                         }
-                        return;
+                        return false;
                     }
                     Err(err) => {
                         tracing::warn!(event = "dispatch.check_rerun_failed", issue = %meta.key, pull = pending.pull, head = %short, checks = %checks, attempt, category = err.category(), error = %err, "CI could not be started again for this head; a person is asked");
@@ -11689,6 +11883,41 @@ impl Dispatcher {
         block.reruns = pending.reruns.done();
         tracing::warn!(event = "dispatch.check_not_run", issue = %meta.key, pull = pending.pull, head = %short, checks = %checks, reruns = block.reruns, rerun_failed = block.rerun_failed, "a required check that reports elsewhere did not run for this head; a person is asked");
         self.keep_block(pending, block);
+        false
+    }
+
+    /// Brings the base into a branch whose required check did not run ([`Self::check_not_run`]),
+    /// the way its merge style does; the push starts CI and merges are tried as usual again.
+    /// `true` when the entry is settled.
+    async fn update_for_check(
+        &self,
+        config: &Config,
+        target: &Target,
+        pending: &mut Pending,
+        block: &merge_block::Block,
+    ) -> bool {
+        let meta = &pending.meta;
+        let (configured, from_repo) = config.merge_style_for(&meta.account_id, &meta.repo);
+        let method = match resolve_style_cached(
+            &meta.account_id,
+            target.adapter.as_ref(),
+            &target.repo,
+            configured,
+            from_repo,
+        )
+        .await
+        {
+            Ok(style) => style.method,
+            Err(err) => {
+                tracing::warn!(event = "dispatch.merge_failed", issue = %meta.key, error = %err, "merge style not read; the branch update waits");
+                return false;
+            }
+        };
+        tracing::info!(event = "dispatch.check_update", issue = %meta.key, pull = pending.pull, checks = %block.checks.join(", "), "a required check did not run and the branch is behind its base: updating it instead of starting CI again");
+        merge_block::clear(&self.state_dir, &meta.account_id, &meta.repo, pending.pull);
+        pending.blocked = None;
+        self.update_behind(config, target, pending, update_kind(method))
+            .await
     }
 
     /// The repository's own account for reading its rules, the login Gitoodo merges with and the
@@ -11777,35 +12006,64 @@ impl Dispatcher {
         pending.blocked = holds.then(|| std::time::Instant::now() + BLOCK_RECHECK);
     }
 
-    /// Reads the rule of a blocked pull request again, without merging. `true` while a setting
+    /// Whether a block still holds `pending` this round: its rule is read again
+    /// ([`Self::recheck_block`]) once the wait is over, or at once after a fix or `retry`.
+    async fn held(
+        &self,
+        config: &Config,
+        pending: &mut Pending,
+        now: std::time::Instant,
+        retry: bool,
+    ) -> Recheck {
+        let Some(at) = pending.blocked else {
+            return Recheck::Go;
+        };
+        let meta = &pending.meta;
+        let fixed = retry
+            || merge_block::find(&self.state_dir, &meta.account_id, &meta.repo, pending.pull)
+                .is_some_and(|e| e.fixed);
+        if now < at && !fixed {
+            return Recheck::Hold;
+        }
+        self.recheck_block(config, pending, retry).await
+    }
+
+    /// Reads the rule of a blocked pull request again, without merging. `Hold` while a setting
     /// still refuses the merge (quiet unless the cause changed) or a required check still did not
     /// run for the head ([`Self::check_not_run`]: started again where allowed, `asked` is the
-    /// person's request from the card); `false` once it is gone, so the merge is tried at once.
-    async fn recheck_block(&self, config: &Config, pending: &mut Pending, asked: bool) -> bool {
+    /// person's request from the card); `Go` once it is gone, so the merge is tried at once;
+    /// `Settled` when the branch update for that check ended the entry.
+    async fn recheck_block(&self, config: &Config, pending: &mut Pending, asked: bool) -> Recheck {
         let meta = &pending.meta;
         let target = match self.target_for(config, &meta.account_id, &meta.repo).await {
             Ok(target) => target,
             Err(err) => {
                 tracing::warn!(event = "dispatch.forge_unavailable", issue = %meta.key, error = %err, "forge target unavailable");
                 pending.blocked = Some(std::time::Instant::now() + BLOCK_RECHECK);
-                return true;
+                return Recheck::Hold;
             }
         };
         let block = self.diagnose_block(config, &target, pending, "").await;
         if block.cause == BlockCause::CheckNotRun {
-            self.check_not_run(&target, pending, block, asked).await;
-            return true;
+            return if self
+                .check_not_run(config, &target, pending, block, asked)
+                .await
+            {
+                Recheck::Settled
+            } else {
+                Recheck::Hold
+            };
         }
         if block.cause.in_settings() {
             self.keep_block(pending, block);
-            return true;
+            return Recheck::Hold;
         }
         let meta = &pending.meta;
         tracing::info!(event = "dispatch.merge_unblocked", issue = %meta.key, pull = pending.pull, "the branch rule no longer refuses the merge");
         merge_block::clear(&self.state_dir, &meta.account_id, &meta.repo, pending.pull);
         pending.blocked = None;
         pending.backoff.backoff.recovered();
-        false
+        Recheck::Go
     }
 
     /// `Some(true)` finishes the entry, `Some(false)` retries it next round, and `None`
@@ -11998,6 +12256,7 @@ impl Dispatcher {
                 pending.wait.set(PrReason::Checks);
                 pending.updates += 1;
                 pending.update_failures = 0;
+                pending.reruns.updated(&head, std::time::Instant::now());
                 if let Some(before) = &checked {
                     self.promises_after_update(pending, before, &head);
                 }
@@ -12015,6 +12274,8 @@ impl Dispatcher {
                 pending.wait.set(PrReason::Checks);
                 // The forge still says behind although the branch has the base: counted like an
                 // update, so a forge that keeps saying it cannot hold the pull request forever.
+                Self::note_current_head(target, pending).await;
+                let meta = &pending.meta;
                 pending.updates += 1;
                 pending.update_failures = 0;
                 tracing::info!(event = "dispatch.branch_current", issue = %meta.key, base = %base, "already contains the base; waiting");
@@ -12069,6 +12330,17 @@ impl Dispatcher {
                 pending.attempts = pending.attempts.saturating_sub(1);
                 false
             }
+        }
+    }
+
+    /// The branch already has the base: its head counts as updated ([`merge_block::Reruns`]).
+    async fn note_current_head(target: &Target, pending: &mut Pending) {
+        if let Ok(head) = target
+            .adapter
+            .pull_head_sha(&target.repo, pending.pull)
+            .await
+        {
+            pending.reruns.updated(&head, std::time::Instant::now());
         }
     }
 
@@ -13173,6 +13445,9 @@ impl Dispatcher {
         delivered: bool,
     ) {
         tracing::info!(event = "dispatch.worker_exit", issue = %meta.key, run_id = %meta.run_id, agent = meta.agent.program(), restarts, code = ?code, host_lost, "worker exited");
+        if !host_lost {
+            self.note_early_exit(&meta);
+        }
         let restarted_at = self
             .restarted_at
             .lock()
@@ -13246,7 +13521,7 @@ impl Dispatcher {
         let mut pending = Pending {
             pull: pull.number,
             meta,
-            spec,
+            spec: promise_runs::without_order(spec),
             restarts,
             attempts: 0,
             updates: 0,
@@ -13901,21 +14176,19 @@ impl Dispatcher {
                 tracing::info!(event = "dispatch.merge_retry_requested", issue = %pending.meta.key, pull = pending.pull, "a person asked to try the merge again now");
                 pending.backoff.backoff.recovered();
             }
-            if let Some(at) = pending.blocked {
-                let meta = &pending.meta;
-                let fixed = retry
-                    || merge_block::find(
-                        &self.state_dir,
-                        &meta.account_id,
-                        &meta.repo,
-                        pending.pull,
-                    )
-                    .is_some_and(|e| e.fixed);
-                if (now < at && !fixed) || self.recheck_block(&config, &mut pending, retry).await {
+            match self.held(&config, &mut pending, now, retry).await {
+                Recheck::Hold => {
                     // A setting refuses the merge: no attempt, no notification.
                     self.keep_waiting(pending).await;
                     continue;
                 }
+                Recheck::Settled => {
+                    let meta = &pending.meta;
+                    self.release_merge_turn(&meta.key);
+                    merge_block::clear(&self.state_dir, &meta.account_id, &meta.repo, pending.pull);
+                    continue;
+                }
+                Recheck::Go => {}
             }
             if !pending.backoff.due(now) {
                 // Backing off after failed merge calls: this round is not an attempt.
@@ -14329,6 +14602,8 @@ impl Dispatcher {
             merge.reset();
         }
         self.autoclean_tick();
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        crate::orphan_watch::tick(self.running_keys().len());
         resumed
     }
 
@@ -14571,6 +14846,10 @@ async fn dispatch_rounds(
                     push.reset();
                     "recovery"
                 }
+                () = dispatcher.fleet.ready_after_wake.notified() => {
+                    lanes.push.due(chores::Chore::Push);
+                    "host_woken"
+                }
                 _ = push.tick() => {
                     lanes.push.due(chores::Chore::Push);
                     "push"
@@ -14720,7 +14999,11 @@ impl Dispatcher {
         // Satellite workers outlive it too: taken over before the first remote poll.
         self.adopt_remote_runs(config);
         self.release_dead_leases();
-        tokio::spawn(control::serve(listener, Arc::clone(&self.hub)));
+        tokio::spawn(control::serve(
+            listener,
+            Arc::clone(&self.hub),
+            self.fleet.clone(),
+        ));
         tracing::info!(event = "dispatch.started", "dispatcher started");
         logins::mark_start();
         gitoodo_core::system_slots::forget_retired(&self.state_dir);
@@ -15511,6 +15794,105 @@ mod read_cache_tests {
 mod state_merge_tests {
     use super::*;
 
+    #[test]
+    fn a_ready_issue_wakes_its_sleeping_host_once_and_is_placed_when_it_answers() {
+        let dir = tempfile::tempdir().unwrap();
+        let (hub, _rx) = fast(6000, 1);
+        let d = bare_dispatcher(dir.path(), hub);
+        let mut config = Config::default();
+        config.dispatch.max_workers = 3;
+        config.local_host.max_workers = Some(1);
+        config.hosts = ["winpc", "other"]
+            .map(|name| gitoodo_core::orchestration::config::HostConfig {
+                name: name.into(),
+                ssh: name.into(),
+                max_workers: Some(1),
+                ..Default::default()
+            })
+            .to_vec();
+        let limits = Limits::from(&config.dispatch);
+        let model = serde_json::from_value(serde_json::json!({
+            "polled_at": null,
+            "repos": [{
+                "account_id": "a", "full_name": "o/app", "state": "active",
+                "issues": [{
+                    "number": 1, "title": "test", "html_url": "u",
+                    "labels": ["host:winpc"], "readiness": "ready", "dependencies": [],
+                    "cycle": false, "score": 0
+                }]
+            }]
+        }))
+        .unwrap();
+        let winpc = crate::fleet::SatFacts {
+            os: "windows".into(),
+            cores: 8,
+            free_memory_mb: 16_384,
+            online: true,
+            ..crate::fleet::SatFacts::default()
+        };
+        for name in ["winpc", "other"] {
+            d.fleet.set_for_test(
+                name,
+                crate::fleet::SatFacts {
+                    online: false,
+                    sleeping: true,
+                    os: winpc.os.clone(),
+                    ..crate::fleet::SatFacts::default()
+                },
+            );
+        }
+        let mut win_poll = d.fleet.host_poll("winpc");
+        let other_poll = d.fleet.host_poll("other");
+        let pick = || {
+            d.pick_in(
+                &config,
+                &model,
+                &limits,
+                (AgentKind::ClaudeCode, false),
+                "a",
+                "o/app",
+            )
+        };
+
+        let slots = d.fair_slots(&config, &limits, AgentKind::ClaudeCode);
+        let reserved = 1;
+        assert_eq!(
+            slots
+                .saturating_sub(d.global_count())
+                .saturating_sub(reserved),
+            0,
+            "sleeping hosts must not replace the reserved awake slot"
+        );
+        let (demands, places) = d.demands(&config, &model);
+        d.wake_waiting_issues(
+            &config,
+            &model,
+            &limits,
+            (AgentKind::ClaudeCode, false),
+            reserved,
+            (&demands, &places),
+        );
+        assert!(
+            win_poll.has_changed().unwrap(),
+            "the ready issue must request a wake"
+        );
+        assert!(
+            !other_poll.has_changed().unwrap(),
+            "the other host must stay asleep"
+        );
+        win_poll.borrow_and_update();
+        assert!(d.fleet.host_sleep()["winpc"].waking);
+        assert!(matches!(pick(), Pick::Skipped));
+        assert!(
+            !win_poll.has_changed().unwrap(),
+            "the retry must join the pending wake"
+        );
+
+        d.fleet.set_for_test("winpc", winpc);
+        assert!(matches!(pick(), Pick::Host(_, host, _) if host == "winpc"));
+        assert!(!d.fleet.host_sleep()["winpc"].waking);
+    }
+
     /// These fixtures have no connected repo lookup, so give the dispatcher a branch explicitly.
     pub(super) fn config_with_legacy_branch() -> Config {
         let mut config = Config::default();
@@ -16099,6 +16481,7 @@ mod state_merge_tests {
             gitoodo_core::service_rpc::write_message(
                 &mut write,
                 &Reply::Pong {
+                    full_disk_access: None,
                     version: "test-isolated".into(),
                 },
             )
@@ -16107,7 +16490,7 @@ mod state_merge_tests {
         });
         let reply = d.classifier(&Request::Ping).await;
         assert!(
-            matches!(reply, Some(Reply::Pong { ref version }) if version == "test-isolated"),
+            matches!(reply, Some(Reply::Pong { ref version, .. }) if version == "test-isolated"),
             "expected isolated test socket reply, got {reply:?}"
         );
         server.await.unwrap();
@@ -17159,6 +17542,34 @@ mod tests {
         crate::worker_broker::shown_error(&message)
     }
 
+    /// #2998: a worker's brief says where temp files and test servers belong, and a local
+    /// worker's temp variables name its run's folder; a worker machine sets its own.
+    #[test]
+    fn a_worker_is_told_and_given_its_run_temp_folder() {
+        use gitoodo_core::autoclean::run_tmp;
+        let dir = tempfile::tempdir().unwrap();
+        let (hub, _rx) = fast(60, 0);
+        let d = bare_dispatcher(dir.path(), hub);
+        let mut config = Config::default();
+        config.dispatch.agent_programs.claude_code =
+            dir.path().join("claude").display().to_string();
+        let m = meta("k-temp-2998");
+        let local = d.spec_on(&config, &m, "t", "", LOCAL).unwrap();
+        run_tmp::remove(&m.key);
+        let prompt = local.args.join(" ");
+        assert!(prompt.contains("under `$TMPDIR`"), "{prompt}");
+        assert!(prompt.contains("never `/tmp`"), "{prompt}");
+        assert!(
+            prompt.contains("stop a server before you delete its folder"),
+            "{prompt}"
+        );
+        for pair in run_tmp::env(&run_tmp::path(&m.key)) {
+            assert!(local.env.contains(&pair), "{pair:?}");
+        }
+        let remote = d.spec_on(&config, &m, "t", "", "box").unwrap();
+        assert!(!remote.env.iter().any(|(k, _)| k == "TMPDIR"));
+    }
+
     /// #2477: a Pi worker on this machine runs through its progress wrapper: the spawn program
     /// is this `gitoodo` with `pi-run`, Pi's own command line (the prompt last) follows the
     /// separator, and the wrapper adds the JSON mode when it starts Pi.
@@ -17347,8 +17758,19 @@ mod tests {
         let prompt = spec.args.last().unwrap();
         assert!(prompt.contains("gitoodo desktop guide"));
         assert!(!prompt.contains("Checks in native apps"));
-        let chars = prompt.chars().count();
-        assert!(chars <= 9000, "non-UI worker prompt: {chars} characters");
+        let guidance = format!(
+            "{}\n\n",
+            gitoodo_core::repository_instructions::Instructions::default()
+                .prompt(gitoodo_core::forge_language::Locale::En)
+        );
+        let (before, after) = prompt
+            .split_once(&guidance)
+            .expect("the worker prompt must contain the built-in repository guidance");
+        let chars = before.chars().count() + after.chars().count();
+        assert!(
+            chars <= 9000,
+            "non-UI worker prompt outside repository guidance: {chars} characters"
+        );
         assert!(!brief.contains("--resource"), "only result work");
 
         // whispaste #2467: a benchmark issue ends with its results or a report and hands back
@@ -18974,7 +19396,10 @@ mod tests {
     #[tokio::test]
     async fn a_blocked_codex_login_types_continue_as_a_paste_once_it_is_free() {
         use gitoodo_core::codex_usage::Report;
-        let (hub, mut rx) = fast(40, 3);
+        // The hang timeout counts ticks of 10 ms and runs again from the unlock until the worker
+        // exits, which waits for the paste's delayed Enter (250 ms) plus the shell's three
+        // processes; 40 ticks (400 ms) left too little room on a loaded machine (#3015).
+        let (hub, mut rx) = fast(150, 3);
         // Prints what the worker gets on one line, as raw bytes in hex.
         hub.start(
             codex("k934"),
@@ -18991,8 +19416,7 @@ mod tests {
             now,
         );
         assert!(hub.map().get("k934").unwrap().limited);
-        // Silent for many hang timeouts: waiting on the locked login, no restart. (The timeout
-        // outlasts the paste's delayed Enter below, which an issue worker's hang policy counts.)
+        // Silent for longer than the hang timeout: waiting on the locked login, no restart.
         tokio::time::sleep(Duration::from_millis(2000)).await;
         assert!(rx.try_recv().is_err());
         assert_eq!(hub.poll_unlock(now), 0, "still blocked");
@@ -19170,7 +19594,11 @@ mod tests {
         )
         .expect("start");
         let (client, server) = UnixStream::pair().expect("pair");
-        tokio::spawn(control::handle(server, Arc::clone(&hub)));
+        tokio::spawn(control::handle(
+            server,
+            Arc::clone(&hub),
+            crate::fleet::Fleet::default(),
+        ));
         let (read, mut write) = tokio::io::split(client);
         let mut reader = BufReader::new(read);
         write_message(
@@ -19238,7 +19666,11 @@ mod tests {
         tokio::io::WriteHalf<UnixStream>,
     ) {
         let (client, server) = UnixStream::pair().expect("pair");
-        tokio::spawn(control::handle(server, Arc::clone(hub)));
+        tokio::spawn(control::handle(
+            server,
+            Arc::clone(hub),
+            crate::fleet::Fleet::default(),
+        ));
         let (read, mut write) = tokio::io::split(client);
         write_message(
             &mut write,
@@ -20816,6 +21248,7 @@ mod tests {
                     ended: Some(ended),
                     needs: None,
                     resolved: None,
+                    error_line: None,
                 },
             );
             let hold = d.fleet.hold_delivery(key, || Ok::<_, ()>(())).unwrap();
@@ -23315,8 +23748,8 @@ mod tests {
         let there = "satellite: worktree: git fetch origin dev failed: fatal: could not read \
                      Username for 'http://forge:3300': terminal prompts disabled"
             .to_owned();
-        let offline = "fatal: unable to access 'http://192.0.2.10:3300/o/r.git/': Failed to \
-                       connect to 192.0.2.10 port 3300 after 0 ms: Couldn't connect to server";
+        let offline = "fatal: unable to access 'http://192.168.50.222:3300/o/r.git/': Failed to \
+                       connect to 192.168.50.222 port 3300 after 0 ms: Couldn't connect to server";
         let reason = with_copy_error(
             &m,
             "hpbox",
@@ -23576,8 +24009,16 @@ mod tests {
         Mock::given(method("GET"))
             .and(path("/api/v1/repos/o/r/pulls/3"))
             .respond_with(ResponseTemplate::new(200).set_body_json(
-                serde_json::json!({"number": 3, "head": {"sha": "abc123def456"}, "base": {"ref": "dev"}}),
+                serde_json::json!({"number": 3, "head": {"sha": "abc123def456"}, "base": {"ref": "dev"}, "merge_base": "tip"}),
             ))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/api/v1/repos/o/r/branches/dev"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!({"commit": {"id": "tip"}})),
+            )
             .mount(&server)
             .await;
         for state in ["closed", "open"] {
@@ -23637,16 +24078,28 @@ mod tests {
         let card = |d: &Dispatcher| merge_block::find(&d.state_dir, "a", "o/r", 3);
 
         // First look: started again, merges wait for the check, no card yet.
-        d.check_not_run(&target, &mut pending, block.clone(), false)
-            .await;
+        d.check_not_run(
+            &Config::default(),
+            &target,
+            &mut pending,
+            block.clone(),
+            false,
+        )
+        .await;
         assert_eq!(pending.reruns.done(), 1);
         let wait = pending.blocked.expect("merges wait for the check");
         assert!(wait > std::time::Instant::now() + merge_block::RERUN_WAIT / 2);
         assert!(card(&d).is_none(), "nobody is asked while a start may help");
 
         // Looked at again within the wait: no second start.
-        d.check_not_run(&target, &mut pending, block.clone(), false)
-            .await;
+        d.check_not_run(
+            &Config::default(),
+            &target,
+            &mut pending,
+            block.clone(),
+            false,
+        )
+        .await;
         assert_eq!(pending.reruns.done(), 1, "no loop");
 
         // The wait is over (as if the start were long ago): the second and last start.
@@ -23659,8 +24112,14 @@ mod tests {
             merge_block::RerunStep::Rerun
         );
         pending.reruns = aged;
-        d.check_not_run(&target, &mut pending, block.clone(), false)
-            .await;
+        d.check_not_run(
+            &Config::default(),
+            &target,
+            &mut pending,
+            block.clone(),
+            false,
+        )
+        .await;
         assert_eq!(pending.reruns.done(), merge_block::RERUNS_PER_HEAD);
 
         // Both starts brought nothing: the card asks the person and says what was tried.
@@ -23669,8 +24128,14 @@ mod tests {
             let _ = spent.next("abc123def456", long_ago, true);
         }
         pending.reruns = spent;
-        d.check_not_run(&target, &mut pending, block.clone(), false)
-            .await;
+        d.check_not_run(
+            &Config::default(),
+            &target,
+            &mut pending,
+            block.clone(),
+            false,
+        )
+        .await;
         let entry = card(&d).expect("the person is asked after the starts");
         assert_eq!(entry.block.cause, BlockCause::CheckNotRun);
         assert_eq!(entry.block.reruns, merge_block::RERUNS_PER_HEAD);
@@ -23680,13 +24145,155 @@ mod tests {
         assert_eq!(pending.reruns.done(), merge_block::RERUNS_PER_HEAD);
 
         // "Start the check again" on the card: one more start, and the card says so.
-        d.check_not_run(&target, &mut pending, block, true).await;
+        d.check_not_run(&Config::default(), &target, &mut pending, block, true)
+            .await;
         assert_eq!(pending.reruns.done(), merge_block::RERUNS_PER_HEAD + 1);
         assert_eq!(
             card(&d).unwrap().block.reruns,
             merge_block::RERUNS_PER_HEAD + 1
         );
         // The server expects exactly three closes and three reopens (checked on drop).
+    }
+
+    /// A required check missing on a head behind its base (#2972): the head may lack the workflow
+    /// that reports it, so the branch is updated and CI is not started again. A head Gitoodo
+    /// updated gets the usual wait instead of another update, unless it conflicts with the base,
+    /// which goes the update (and so conflict) way. Where the house rules forbid the update, the
+    /// card says the branch is behind.
+    #[tokio::test]
+    async fn a_missing_check_on_a_behind_branch_updates_it_instead_of_starting_ci() {
+        use base64::Engine as _;
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+        for (name, mergeable, never, updated) in [
+            ("behind", true, false, false),
+            ("conflict", false, false, true),
+            ("current-enough", true, false, true),
+            ("never", true, true, false),
+        ] {
+            let server = MockServer::start().await;
+            let get = |at: String, body: serde_json::Value| {
+                Mock::given(method("GET"))
+                    .and(path(format!("/api/v1/repos/o/{name}{at}")))
+                    .respond_with(ResponseTemplate::new(200).set_body_json(body))
+            };
+            let pull = serde_json::json!({"number": 3, "title": "t", "body": "", "html_url": "",
+                "state": "open", "merged": false, "mergeable": mergeable, "merge_base": "old",
+                "head": {"sha": "abc", "ref": "b"}, "base": {"ref": "dev"}});
+            get("/pulls/3".into(), pull.clone()).mount(&server).await;
+            get("/pulls".into(), serde_json::json!([pull]))
+                .mount(&server)
+                .await;
+            get(
+                "/branches/dev".into(),
+                serde_json::json!({"commit": {"id": "tip"}}),
+            )
+            .mount(&server)
+            .await;
+            get(
+                String::new(),
+                serde_json::json!({"default_branch": "main", "allow_rebase": true,
+                    "allow_merge_commits": true, "default_merge_style": "merge"}),
+            )
+            .mount(&server)
+            .await;
+            if never {
+                let rules = "# PR care\n\n## Base branch updates\nnever\n";
+                get(
+                    "/contents/.gitoodo/pr-care.md".into(),
+                    serde_json::json!({"type": "file", "sha": "s",
+                        "content": base64::engine::general_purpose::STANDARD.encode(rules)}),
+                )
+                .mount(&server)
+                .await;
+            }
+            // Closing the pull request would be a CI start.
+            Mock::given(method("PATCH"))
+                .respond_with(ResponseTemplate::new(201).set_body_json(serde_json::json!({})))
+                .expect(0)
+                .mount(&server)
+                .await;
+            let dir = tempfile::tempdir().unwrap();
+            let (hub, _rx) = fast(6000, 1);
+            let d = bare_dispatcher(dir.path(), hub);
+            let adapter =
+                gitoodo_core::forge::gitea::GiteaAdapter::new(&server.uri(), "t").unwrap();
+            let full = format!("o/{name}");
+            let target = Target {
+                adapter: Arc::new(adapter),
+                repo: gitoodo_core::model::Repo {
+                    full_name: full.clone(),
+                    owner: "o".into(),
+                    forge_id: 1,
+                    html_url: String::new(),
+                    size_kb: None,
+                },
+                config: serde_json::from_value(
+                    serde_json::json!({"account_id": "a", "full_name": full}),
+                )
+                .unwrap(),
+                writers: Vec::new(),
+                asked: None,
+            };
+            let mut issue = meta(&format!("a/{full}#2"));
+            issue.repo = full.clone();
+            let mut pending = Pending {
+                meta: issue,
+                spec: sh("true"),
+                restarts: 0,
+                pull: 3,
+                attempts: 1,
+                updates: 0,
+                update_failures: 0,
+                clock: HeadClock::default(),
+                backoff: MergeRetry::default(),
+                blocked: None,
+                reruns: merge_block::Reruns::default(),
+                since: 0,
+                review_at: None,
+                pr_review: None,
+                approval: None,
+                promise_change: None,
+                in_review_flagged: false,
+                wait: Default::default(),
+            };
+            if updated {
+                pending.reruns.updated("abc", std::time::Instant::now());
+            }
+            let block: merge_block::Block = serde_json::from_value(serde_json::json!({
+                "cause": "check_not_run", "forge": "gitea", "branch": "dev", "login": "bot",
+                "checks": ["gate"], "settings_url": ""
+            }))
+            .unwrap();
+            let settled = forge_round(d.check_not_run(
+                &Config::default(),
+                &target,
+                &mut pending,
+                block,
+                false,
+            ))
+            .await;
+            assert!(!settled, "{name}");
+            assert_eq!(pending.reruns.done(), 0, "{name}: CI not started");
+            let card = merge_block::find(&d.state_dir, "a", &full, 3);
+            // No account here, so an attempted update fails and is counted.
+            let attempted = pending.update_failures == 1;
+            match name {
+                "behind" | "conflict" => {
+                    assert!(attempted, "{name}: the branch is updated");
+                    assert!(card.is_none(), "{name}: no check card");
+                }
+                "current-enough" => {
+                    assert!(!attempted, "no second update");
+                    assert!(pending.blocked.is_some(), "waits for the check");
+                    assert!(card.is_none());
+                }
+                _ => {
+                    assert!(!attempted, "the house rules forbid it");
+                    assert!(card.expect("asked at once").block.behind);
+                }
+            }
+        }
     }
 
     /// Contract (#2137): a check the house rules of the pull request base mark flaky fails. CI for
@@ -24219,6 +24826,7 @@ mod tests {
                 ended: None,
                 needs: None,
                 resolved: None,
+                error_line: None,
             },
         );
         d.poll_remote(&Config::default(), now_secs()).await;
@@ -24589,6 +25197,36 @@ mod tests {
         assert!(Ledger::load(&d.state_dir).issues.is_empty());
     }
 
+    /// #3013: instant exits with the same output name that line and the machine; one that
+    /// ends otherwise takes it away again.
+    #[tokio::test]
+    async fn repeated_instant_exits_show_their_first_log_line() {
+        let dir = tempfile::tempdir().unwrap();
+        let (hub, mut rx) = fast(100_000, 3);
+        let d = bare_dispatcher(dir.path(), Arc::clone(&hub));
+        for (number, script, shown) in [
+            (1, "printf 'The syntax is wrong.\\n'; exit 255", false),
+            (2, "printf 'The syntax is wrong.\\n'; exit 255", false),
+            (3, "printf 'The syntax is wrong.\\n'; exit 255", true),
+            (4, "exit 0", false),
+            (5, "printf 'The syntax is wrong.\\n'; exit 255", false),
+        ] {
+            let key = format!("a/o/r#{number}");
+            hub.start(meta(&key), sh(script), 0).unwrap();
+            let Event::Exited { meta, .. } = event(&mut rx).await else {
+                panic!("expected the exit");
+            };
+            d.note_early_exit(&meta);
+            let faults = hub.status(now_secs()).machine_faults;
+            let line = faults.first().and_then(|f| f.log_line.as_deref());
+            assert_eq!(
+                line,
+                shown.then_some("The syntax is wrong."),
+                "run {number}"
+            );
+        }
+    }
+
     /// #1491: a passing start fault reaches nobody; the alert comes once the pause lasts.
     #[test]
     fn a_machine_fault_is_alerted_only_once_it_lasts() {
@@ -24789,6 +25427,7 @@ mod tests {
     pub(super) fn hosted(d: &Dispatcher) {
         d.hub.set_hosting(Hosting {
             exe: None,
+            supervisor: None,
             runs_dir: handover::runs_dir(&d.state_dir),
         });
     }
@@ -25506,6 +26145,32 @@ mod tests {
             next > now_s,
             "expected future next_run after catch-up, got {next} <= {now_s}"
         );
+    }
+}
+
+#[cfg(test)]
+mod session_hosting_tests {
+    use super::*;
+
+    /// #2999: on Windows only a host's job ends what a session's agent detached.
+    #[test]
+    fn an_automation_session_gets_a_supervised_host_on_windows_only() {
+        let (hub, _events) = Hub::new(
+            HangPolicy::from(&Config::default().dispatch),
+            Timing::PRODUCTION,
+        );
+        hub.set_hosting(Hosting {
+            exe: None,
+            runs_dir: PathBuf::from("runs"),
+            supervisor: None,
+        });
+        let session = hub.hosting_for(&format!("{SESSION_PREFIX}audit"));
+        assert_eq!(
+            session.map(|h| h.supervisor),
+            cfg!(windows).then(|| Some(std::process::id()))
+        );
+        let issue = hub.hosting_for("a/o/r#1").expect("hosted");
+        assert_eq!(issue.supervisor, None);
     }
 }
 

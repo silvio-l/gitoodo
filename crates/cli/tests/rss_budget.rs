@@ -42,21 +42,29 @@ const CLASSIFIER_RSS_BUDGET_KB: u64 = if cfg!(debug_assertions) {
 /// Classifier | 29.8 / 5.4–5.5              | 14.8 / 4.5
 /// Dispatcher | 37.7–37.8 / 6.9–7.0         | 16.2–16.3 / 4.9–5.0
 /// Satellite  | 26.4 / 4.8                  | 13.0 / 4.0
+///
+/// Measured at [`SETTLE`] since 0.1.1 (macOS arm64, 2026-12-09): the idle debug dispatcher has
+/// finished its start by then at 42–43 MiB resident and 8 MiB footprint, without any process
+/// watch as with it; at two seconds it had been at 23 / 5 MiB, before that work.
 const DISPATCHER_RSS_BUDGET_KB: u64 = if cfg!(debug_assertions) {
-    42 * MIB
+    48 * MIB
 } else {
     RSS_BUDGET_KB
 };
 /// The debug satellite reached 28 736 KB of 28 672 on 2026-11-30 (#2621) with its footprint
 /// unchanged: debug code pages again; private memory keeps catching real growth.
+/// At [`SETTLE`] (2026-12-09) the debug satellite sat at 31.2 MiB with a footprint of 5.7 MiB.
 const SATELLITE_RSS_BUDGET_KB: u64 = if cfg!(debug_assertions) {
-    32 * MIB
+    36 * MIB
 } else {
     15 * MIB
 };
 /// Private memory limits apply to both build profiles.
 const PRIVATE_BUDGET_KB: u64 = 12 * MIB;
 const SATELLITE_PRIVATE_BUDGET_KB: u64 = 8 * MIB;
+
+/// When an idle service is measured.
+const SETTLE: Duration = Duration::from_secs(6);
 
 #[test]
 fn idle_classifier_stays_under_the_memory_budget() {
@@ -94,12 +102,16 @@ fn assert_idle_under_budget(command: &str, rss_budget_kb: u64, private_budget_kb
         .stderr(Stdio::null())
         .spawn()
         .unwrap();
-    std::thread::sleep(Duration::from_secs(2));
-    let alive = child.try_wait().unwrap().is_none();
+    // Idle means after the first minute's work began: the services start their first process
+    // watch at once (#2996, #2997), and reading every process of the machine in the service
+    // itself once left an idle dispatcher at 18 MB instead of 5 (0.1.1); measuring at two
+    // seconds caught it only when the look happened to be quick.
+    std::thread::sleep(SETTLE);
     let pid = child.id();
+    let alive = child.try_wait().unwrap().is_none();
     let rss = alive.then(|| rss_kb(pid));
     let private = alive.then(|| private_kb(pid));
-    child.kill().unwrap();
+    let _ = child.kill();
     child.wait().unwrap();
     assert!(alive, "{command} exited early");
     let (rss, private) = (rss.unwrap(), private.unwrap());

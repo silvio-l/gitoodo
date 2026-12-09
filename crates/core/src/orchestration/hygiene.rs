@@ -214,6 +214,8 @@ pub(super) async fn reconcile(
                 .await?;
         }
     }
+    // Releases that are tagged already are no target of either pass (#3009).
+    let published = published_releases(target, config, &milestones).await;
     // The issues as the milestone pass leaves them, for the assignment rules after it.
     let mut after = issues.clone();
     if on(Rule::Milestones)
@@ -224,7 +226,7 @@ pub(super) async fn reconcile(
             config,
             intake,
             &mut after,
-            &milestones,
+            (&milestones, &published),
             &mut notices,
         )
         .await?;
@@ -244,6 +246,7 @@ pub(super) async fn reconcile(
             now: OffsetDateTime::now_utc(),
             milestones: on(Rule::Milestones),
             writers: &target.writers,
+            published: &published,
         };
         let applied =
             super::assignment::apply(&pass, &issues, &after, &milestones, &mut notices).await;
@@ -1190,12 +1193,27 @@ async fn apply_labels(
     Ok(())
 }
 
+/// The open releases of `target` that are tagged already; none while neither release pass runs.
+async fn published_releases(
+    target: &Target,
+    config: &Config,
+    milestones: &[Milestone],
+) -> BTreeSet<u64> {
+    if !target.config.releases && !target.config.rule_writes(Rule::Milestones) {
+        return BTreeSet::new();
+    }
+    let prefix = config
+        .version_config(&target.config.account_id, &target.repo.full_name)
+        .tag_prefix;
+    super::published::published(target.adapter.as_ref(), &target.repo, &prefix, milestones).await
+}
+
 async fn reconcile_milestones(
     target: &Target,
     config: &Config,
     intake: &mut Intake,
     issues: &mut [ManagedIssue],
-    milestones: &[Milestone],
+    (milestones, published): (&[Milestone], &BTreeSet<u64>),
     notices: &mut Vec<String>,
 ) -> Result<bool, ForgeError> {
     // Only milestones whose title is a version are releases; sprints and other milestones are
@@ -1204,7 +1222,8 @@ async fn reconcile_milestones(
     // queue takes first (`release::next_release_milestone`: earliest due date, else lowest
     // version, else oldest); only a real tie skips the allocation.
     let releases = super::release::open_releases(milestones).count();
-    let planned = match super::release::next_release_milestone(milestones) {
+    let upcoming = super::published::upcoming(milestones, published);
+    let planned = match super::release::next_release_milestone(&upcoming) {
         Ok(milestone) => milestone,
         Err(reason) => {
             notices.push(format!(

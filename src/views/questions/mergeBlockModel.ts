@@ -55,7 +55,9 @@ export function causeLine(entry: MergeBlockEntry): Line {
           ? "mergeBlocks.causeCheckMissing"
           : "mergeBlocks.causeCheckMissingUnseen";
       case "check_not_run":
-        return "mergeBlocks.causeCheckNotRun";
+        return entry.block.behind === true
+          ? "mergeBlocks.causeCheckBehind"
+          : "mergeBlocks.causeCheckNotRun";
       case "approvals":
         return "mergeBlocks.causeApprovals";
       case "unreadable":
@@ -143,6 +145,14 @@ export function opensPull(entry: MergeBlockEntry): boolean {
   return canRetry(entry) || entry.block.cause === "promise";
 }
 
+/**
+ * A merge held for promises offers "Run the check" and "Merge anyway" (#3003) once the card
+ * knows its head commit (entries written before do not).
+ */
+export function promiseActions(entry: MergeBlockEntry): boolean {
+  return entry.block.cause === "promise" && (entry.block.head ?? "") !== "";
+}
+
 /** What Gitoodo tried for a check that did not run for the head; `null` for the other causes. */
 export function triedLine(entry: MergeBlockEntry): Line | null {
   if (entry.block.cause !== "check_not_run") return null;
@@ -200,7 +210,9 @@ export function hintLine(entry: MergeBlockEntry): Line {
       case "check_missing":
         return "mergeBlocks.hintCheckMissing";
       case "check_not_run":
-        return "mergeBlocks.hintCheckNotRun";
+        return entry.block.behind === true
+          ? "mergeBlocks.hintCheckBehind"
+          : "mergeBlocks.hintCheckNotRun";
       case "approvals":
         return "mergeBlocks.hintApprovals";
       case "server":

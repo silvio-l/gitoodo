@@ -133,6 +133,7 @@ impl Dispatcher {
             self.hub.set_hosting(crate::pty_host::Hosting {
                 exe: Some(exe),
                 runs_dir: handover::runs_dir(&self.state_dir),
+                supervisor: None,
             });
         }
         self.adopt_runs(config, &Homes::from_env()).await

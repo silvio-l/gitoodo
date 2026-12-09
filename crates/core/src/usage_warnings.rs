@@ -304,6 +304,7 @@ mod tests {
             daily_runs: Vec::new(),
         };
         DispatcherStatus {
+            host_sleep: Default::default(),
             usage_agent: Some(AgentKind::ClaudeCode),
             providers: vec![ProviderUsage {
                 subscription_ended: false,
@@ -349,6 +350,7 @@ mod tests {
             machine_models: Vec::new(),
             machine_usage: Vec::new(),
             stopped: None,
+            full_disk_access: None,
             carry_leaving: Vec::new(),
             branch_notices: Vec::new(),
             files: std::collections::BTreeMap::new(),

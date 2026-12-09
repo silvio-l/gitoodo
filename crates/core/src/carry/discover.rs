@@ -1077,7 +1077,7 @@ mod tests {
         write(&home.join(".claude/notes.md"), b"plain notes\n", false);
         write(
             &home.join(".ssh/id_ed25519"),
-            b"-----REDACTED PRIVATE KEY-----\n",
+            concat!("-----BEGIN OPENSSH ", "PRIVATE KEY-----\n").as_bytes(),
             false,
         );
         write(

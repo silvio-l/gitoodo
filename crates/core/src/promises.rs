@@ -543,6 +543,61 @@ pub fn with_section(body: &str, section: &str) -> String {
     }
 }
 
+/// The first and last line of the order that sends a worker back to run checks (#3002). Only a
+/// prompt that ends with the order carries it into a resumed session ([`order_of`]), so quoted
+/// issue text can never pose as one.
+const ORDER_START: &str = "<!-- gitoodo:promise-checks -->";
+const ORDER_END: &str = "<!-- /gitoodo:promise-checks -->";
+
+/// The order for a worker sent back because pull request `pull` touches the promises `due` and
+/// their checks were not reported on its head commit `head`.
+#[must_use]
+pub fn order_section(pull: u64, head: &str, due: &[&Promise]) -> String {
+    let list: String = due
+        .iter()
+        .map(|p| format!("\n- {}: `{}`", p.text, p.check))
+        .collect();
+    format!(
+        "{ORDER_START}\n## Run the promise checks of pull request #{pull}\nGitoodo holds its \
+         merge: these promises are touched, and no check of them is reported for its head commit \
+         {head}.{list}\nBring your branch to that commit if it is behind (`git fetch origin`, then \
+         `git merge --ff-only` its branch on origin) and run `gitoodo worker pr`: it runs the \
+         checks and reports them, also when there is nothing to commit. Install a missing program \
+         first. If a check fails, fix the code, never the check, commit and deliver again.\n\
+         {ORDER_END}"
+    )
+}
+
+/// The order a worker's `prompt` ends with ([`order_section`]).
+#[must_use]
+pub fn order_of(prompt: &str) -> Option<&str> {
+    let body = prompt.trim_end().strip_suffix(ORDER_END)?;
+    let start = body.rfind(ORDER_START)?;
+    Some(&prompt.trim_end()[start..])
+}
+
+/// `prompt` ending with `order`, in place of an order it already ends with.
+#[must_use]
+pub fn with_order(prompt: &str, order: &str) -> String {
+    let old = order_of(prompt).map_or(0, str::len);
+    let kept = prompt.trim_end();
+    let kept = kept[..kept.len() - old].trim_end();
+    if kept.is_empty() {
+        order.to_owned()
+    } else {
+        format!("{kept}\n\n{order}")
+    }
+}
+
+/// `prompt` without the order it ends with; `None` when it ends with none. The order holds for
+/// the one run it was sent with (#3002): later starts of the issue never get it again.
+#[must_use]
+pub fn without_order(prompt: &str) -> Option<String> {
+    let order = order_of(prompt)?;
+    let kept = prompt.trim_end();
+    Some(kept[..kept.len() - order.len()].trim_end().to_owned())
+}
+
 /// Why a touched promise holds the merge.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -568,7 +623,7 @@ pub fn same_commit(a: &str, b: &str) -> bool {
 #[must_use]
 pub fn merge_hold(
     promises: &Promises,
-    files: &[String],
+    files: &crate::forge::pulls::PullFiles,
     head: &str,
     report: Option<&Report>,
 ) -> Vec<(String, Unmet)> {
@@ -578,8 +633,13 @@ pub fn merge_hold(
     let runs = report
         .filter(|r| same_commit(&r.commit, head))
         .map_or(&[][..], |r| r.runs.as_slice());
-    touched(promises, files)
-        .into_iter()
+    // A cut list cannot say what stays untouched: every promise counts.
+    let hit = if files.complete {
+        touched(promises, &files.paths)
+    } else {
+        promises.promises.iter().collect()
+    };
+    hit.into_iter()
         .filter_map(|p| {
             let run = runs.iter().rev().find(|r| r.promise == p.text);
             match run.map(|r| r.outcome) {
@@ -690,7 +750,8 @@ pub async fn view(
     let parsed = parse(&file.content);
     let green = store::green(state_dir, key);
     let head = adapter.branch_head(repo, &branch).await.ok().flatten();
-    // One comparison per distinct green commit.
+    // One comparison per distinct green commit. There is no pull request here, and the
+    // superset a forge may answer with is wanted: it only marks a check as due again (#3001).
     let mut compared: HashMap<String, Option<Vec<String>>> = HashMap::new();
     let mut promises = Vec::new();
     for promise in &parsed.promises {

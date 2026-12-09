@@ -23,9 +23,13 @@
 }
 
 .orch-finding__text {
-  flex: 1 1 16em;
   margin: 0;
   font-size: var(--text-sm);
+}
+
+/* In the card's column the text takes its own height; only in the confirm row it fills the line. */
+.orch-finding__confirm .orch-finding__text {
+  flex: 1 1 16em;
 }
 
 .orch-finding__options,

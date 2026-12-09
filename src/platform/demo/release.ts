@@ -48,6 +48,10 @@ let nextId = 100;
 const focusOf = new Map<string, ReleaseFocusChoice>();
 /** Per repo: the issues in no release may go while the focus holds (off unless set here). */
 const overflowOf = new Map<string, boolean>();
+/** The issues a person let start without a release, per repository. */
+const admittedOf = new Map<string, Set<number>>();
+/** The demo's urgent issue without a release, in a repository whose release is held. */
+const URGENT_DEMO = "tools-team/prism-infra";
 
 /**
  * What the choice means with the open releases `open` (next first), like the core's `focus`;
@@ -358,7 +362,11 @@ function model(): ReadModel {
       );
       const release = plan?.release ?? { enabled: true, items: [] };
       const next = release.releases?.find((r) => r.next === true);
-      return {
+      const key = `${repo.account_id}/${repo.full_name}`;
+      const admitted = admittedOf.get(key);
+      const urgent: number[] = [];
+      const admittedReady: number[] = [];
+      const mapped = {
         ...repo,
         release,
         issues: repo.issues.map((issue) => {
@@ -380,17 +388,45 @@ function model(): ReadModel {
           const inFocus =
             focus?.active !== true ||
             (focus.overflow === true && free) ||
+            (free && admitted?.has(issue.number) === true) ||
             (focused?.items.some((i) => i.number === issue.number) ?? false) ||
             ((focused === undefined || focused.next === true) && item !== undefined);
+          const own_labels = labelsFor(key, issue.number);
+          // The held demo repository's ready issue is urgent, so its card asks about it.
+          const labels =
+            repo.full_name === URGENT_DEMO && free && issue.readiness === "ready"
+              ? [
+                  ...own_labels.filter((l) => priorityOfLabel(l, DEFAULT_PRIORITY_NAMES) === null),
+                  "priority:p1",
+                ]
+              : own_labels;
+          if (focus?.held === true && free && issue.readiness === "ready") {
+            if (admitted?.has(issue.number) === true) admittedReady.push(issue.number);
+            else if (!inFocus && priorityOf(labels, DEFAULT_PRIORITY_NAMES) <= 1) {
+              urgent.push(issue.number);
+            }
+          }
           return {
             ...rest,
-            labels: labelsFor(`${repo.account_id}/${repo.full_name}`, issue.number),
+            labels,
             ...(member ? { milestone: own.title } : keep),
             ...(inFocus ? {} : { outside_focus: true }),
             ...(item === undefined ? {} : { release: item.reason, next_release: true }),
             ...(title === undefined ? {} : { release_title: title }),
           };
         }),
+      };
+      if (release.focus?.held !== true) return mapped;
+      return {
+        ...mapped,
+        release: {
+          ...release,
+          focus: {
+            ...release.focus,
+            urgent,
+            ...(admittedReady.length > 0 ? { admitted_ready: true } : {}),
+          },
+        },
       };
     }),
   };
@@ -743,6 +779,11 @@ function setFocus(args: Args): ReleaseFocusChoice {
   return choice;
 }
 
+function admit(args: Args): void {
+  const key = keyOf(args);
+  admittedOf.set(key, new Set([...(admittedOf.get(key) ?? []), ...numbersOf(args)]));
+}
+
 function setOverflow(args: Args): boolean {
   const allowed = args["allowed"] === true;
   overflowOf.set(keyOf(args), allowed);
@@ -771,6 +812,7 @@ export const releaseHandlers: Readonly<Record<string, (args: Args) => unknown>> 
   version_suggest: suggest,
   set_release_focus: setFocus,
   set_release_focus_overflow: setOverflow,
+  release_focus_admit: admit,
   change_issues_labels: changeLabels,
   set_issues_priority: setPriorities,
 };

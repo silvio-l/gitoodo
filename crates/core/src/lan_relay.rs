@@ -327,7 +327,7 @@ mod tests {
     #[test]
     fn the_local_network_is_private_link_local_and_unique_local() {
         for local in [
-            "192.0.2.10",
+            "192.168.50.222",
             "10.1.2.3",
             "172.16.0.1",
             "169.254.1.1",
@@ -346,8 +346,8 @@ mod tests {
     #[test]
     fn the_target_is_the_host_and_port_of_an_http_address() {
         assert_eq!(
-            target("http://192.0.2.10:3300/o/r.git"),
-            Some(("192.0.2.10".into(), 3300))
+            target("http://192.168.50.222:3300/o/r.git"),
+            Some(("192.168.50.222".into(), 3300))
         );
         assert_eq!(
             target("https://Forge.Example/o/r.git"),

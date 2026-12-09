@@ -245,7 +245,7 @@ pub struct Found {
 }
 
 /// One neighbour of a neighbour table listing (pure): IPv4 address, MAC address and, where the
-/// line starts with one, the host name (`name (192.0.2.10) at 0:1b:…` on macOS, `  192.0.2.10
+/// line starts with one, the host name (`name (192.168.50.2) at 0:1b:…` on macOS, `  192.168.50.2
 /// 00-1b-…  dynamic` on Windows, `/proc/net/arp` on Linux).
 #[must_use]
 pub fn parse_neighbors(text: &str) -> Vec<(Ipv4Addr, [u8; 6], Option<String>)> {
@@ -496,7 +496,7 @@ mod tests {
             dir.path(),
             Config {
                 devices: vec![Device {
-                    address: Some("192.0.2.10".into()),
+                    address: Some("192.168.50.20".into()),
                     ..device("NAS", "02:00:00:00:00:02", true)
                 }],
             },
@@ -509,42 +509,42 @@ mod tests {
 
     #[test]
     fn neighbour_tables_of_each_system_are_read() {
-        let macos = "router.lan (192.0.2.10) at 3c:a6:2f:1:2:3 on en0 ifscope [ethernet]\n\
-                     ? (192.0.2.10) at 0:11:22:33:44:55 on en0 ifscope [ethernet]\n\
-                     ? (192.0.2.10) at (incomplete) on en0 ifscope [ethernet]\n\
-                     ? (192.0.2.10) at ff:ff:ff:ff:ff:ff on en0 ifscope [ethernet]\n\
+        let macos = "router.lan (192.168.50.1) at 3c:a6:2f:1:2:3 on en0 ifscope [ethernet]\n\
+                     ? (192.168.50.42) at 0:11:22:33:44:55 on en0 ifscope [ethernet]\n\
+                     ? (192.168.50.50) at (incomplete) on en0 ifscope [ethernet]\n\
+                     ? (192.168.50.255) at ff:ff:ff:ff:ff:ff on en0 ifscope [ethernet]\n\
                      ? (224.0.0.251) at 1:0:5e:0:0:fb on en0 ifscope permanent [ethernet]\n";
         assert_eq!(
             parse_neighbors(macos),
             vec![
                 (
-                    Ipv4Addr::new(192, 168, 0, 1),
+                    Ipv4Addr::new(192, 168, 50, 1),
                     [0x3C, 0xA6, 0x2F, 1, 2, 3],
                     Some("router.lan".to_owned())
                 ),
                 (
-                    Ipv4Addr::new(192, 168, 0, 42),
+                    Ipv4Addr::new(192, 168, 50, 42),
                     [0, 0x11, 0x22, 0x33, 0x44, 0x55],
                     None
                 ),
             ]
         );
-        let windows = "\r\nSchnittstelle: 192.0.2.10 --- 0x7\r\n  Internetadresse       Physische Adresse     Typ\r\n  192.0.2.10           3c-a6-2f-01-02-03     dynamisch\r\n  192.0.2.10         ff-ff-ff-ff-ff-ff     statisch\r\n";
+        let windows = "\r\nSchnittstelle: 192.168.50.10 --- 0x7\r\n  Internetadresse       Physische Adresse     Typ\r\n  192.168.50.1           3c-a6-2f-01-02-03     dynamisch\r\n  192.168.50.255         ff-ff-ff-ff-ff-ff     statisch\r\n";
         assert_eq!(
             parse_neighbors(windows),
             vec![(
-                Ipv4Addr::new(192, 168, 0, 1),
+                Ipv4Addr::new(192, 168, 50, 1),
                 [0x3C, 0xA6, 0x2F, 1, 2, 3],
                 None
             )]
         );
         let linux = "IP address       HW type     Flags       HW address            Mask     Device\n\
-                     192.0.2.10      0x1         0x2         3c:a6:2f:01:02:03     *        eth0\n\
-                     192.0.2.10      0x1         0x0         00:00:00:00:00:00     *        eth0\n";
+                     192.168.50.1      0x1         0x2         3c:a6:2f:01:02:03     *        eth0\n\
+                     192.168.50.9      0x1         0x0         00:00:00:00:00:00     *        eth0\n";
         assert_eq!(
             parse_neighbors(linux),
             vec![(
-                Ipv4Addr::new(192, 168, 0, 1),
+                Ipv4Addr::new(192, 168, 50, 1),
                 [0x3C, 0xA6, 0x2F, 1, 2, 3],
                 None
             )]
@@ -554,13 +554,13 @@ mod tests {
     #[test]
     fn the_sweep_stays_inside_a_small_network() {
         let home = OwnNet {
-            address: Ipv4Addr::new(192, 168, 0, 10),
+            address: Ipv4Addr::new(192, 168, 50, 10),
             prefix: 24,
         };
         let targets = sweep_targets(home);
         assert_eq!(targets.len(), 253);
-        assert_eq!(targets.first(), Some(&Ipv4Addr::new(192, 168, 0, 1)));
-        assert_eq!(targets.last(), Some(&Ipv4Addr::new(192, 168, 0, 254)));
+        assert_eq!(targets.first(), Some(&Ipv4Addr::new(192, 168, 50, 1)));
+        assert_eq!(targets.last(), Some(&Ipv4Addr::new(192, 168, 50, 254)));
         assert!(!targets.contains(&home.address));
         let large = OwnNet {
             address: Ipv4Addr::new(10, 1, 2, 3),
@@ -575,7 +575,7 @@ mod tests {
     fn only_networks_with_a_broadcast_are_woken_on() {
         let nets = [
             OwnNet {
-                address: Ipv4Addr::new(192, 168, 0, 10),
+                address: Ipv4Addr::new(192, 168, 50, 10),
                 prefix: 24,
             },
             OwnNet {

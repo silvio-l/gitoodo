@@ -163,6 +163,28 @@ export const dashboard = defineMessages({
       "Das Repository hat sich inzwischen geändert. Prüfe den neuen Stand und versuche es erneut.",
     findingFailed: "Die Änderung ist fehlgeschlagen.",
     findingForgeError: "Die Forge hat die Änderung abgelehnt: {detail}",
+    findingPublishedTitle: "{title} ist veröffentlicht, hat aber noch offene Issues",
+    findingPublishedText: {
+      one: "1 Issue liegt noch in {title}. Das Release erscheint nicht noch einmal, das Issue würde dort liegen bleiben. Verschiebe es; ein noch offenes Release wird dabei geschlossen.",
+      other:
+        "{count} Issues liegen noch in {title}. Das Release erscheint nicht noch einmal, sie würden dort liegen bleiben. Verschiebe sie; ein noch offenes Release wird dabei geschlossen.",
+    },
+    findingMoveTo: "Nach „{title}“ verschieben",
+    findingMoveNone: "Ohne Release lassen",
+    findingMoveConfirm: {
+      one: "1 Issue nach „{title}“ verschieben und {from} abschließen?",
+      other: "{count} Issues nach „{title}“ verschieben und {from} abschließen?",
+    },
+    findingMoveNoneConfirm: {
+      one: "1 Issue aus {from} lösen und {from} abschließen?",
+      other: "{count} Issues aus {from} lösen und {from} abschließen?",
+    },
+    findingMoveApply: "Verschieben",
+    findingMoveBusy: "Issues werden verschoben …",
+    findingMoved: {
+      one: "Erledigt: 1 Issue verschoben.",
+      other: "Erledigt: {count} Issues verschoben.",
+    },
     orchCliMissing:
       "Das Gitoodo-Kommandozeilenwerkzeug wurde nicht gefunden. Installiere „gitoodo“ und versuche es erneut.",
     orchStartFailed: "Der Klassifizierer ließ sich nicht starten.",
@@ -600,6 +622,25 @@ export const dashboard = defineMessages({
     findingStale: "The repository changed in the meantime. Check the new state and try again.",
     findingFailed: "The change failed.",
     findingForgeError: "The forge refused the change: {detail}",
+    findingPublishedTitle: "{title} is published but still has open issues",
+    findingPublishedText: {
+      one: "1 issue is still in {title}. The release will not ship again, so it would stay there. Move it; a release that is still open is closed along the way.",
+      other:
+        "{count} issues are still in {title}. The release will not ship again, so they would stay there. Move them; a release that is still open is closed along the way.",
+    },
+    findingMoveTo: "Move to “{title}”",
+    findingMoveNone: "Leave without a release",
+    findingMoveConfirm: {
+      one: "Move 1 issue to “{title}” and wrap up {from}?",
+      other: "Move {count} issues to “{title}” and wrap up {from}?",
+    },
+    findingMoveNoneConfirm: {
+      one: "Take 1 issue out of {from} and wrap up {from}?",
+      other: "Take {count} issues out of {from} and wrap up {from}?",
+    },
+    findingMoveApply: "Move",
+    findingMoveBusy: "Moving issues …",
+    findingMoved: { one: "Done: 1 issue moved.", other: "Done: {count} issues moved." },
     orchCliMissing: "The Gitoodo command line tool was not found. Install “gitoodo” and try again.",
     orchStartFailed: "The classifier could not be started.",
     orchUnreachable: "The classifier does not answer.",

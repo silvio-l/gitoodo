@@ -13,12 +13,13 @@ use crate::error::CmdError;
 use crate::labels::{CONFIG_WRITE, orchestration};
 use crate::orchestrator::error;
 use gitoodo_core::checkouts::{self, Checkout, Target};
+use gitoodo_core::full_disk_access;
 use gitoodo_core::orchestration::dispatch::worktree::expand_home;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use tauri::State;
+use tauri::{AppHandle, State};
 
 /// Checkouts the last home scan found: lent to the clones as `--reference-if-able`, so a repo the
 /// user already has on disk transfers only what that copy lacks.
@@ -160,12 +161,15 @@ pub async fn copies_scan(
 /// those the system refuses come back in `denied`.
 #[tauri::command]
 pub async fn copies_suggest(
+    app: AppHandle,
     state: State<'_, AppState>,
     repos: Vec<RepoRef>,
     guarded: Option<bool>,
 ) -> Result<HomeSuggest, CmdError> {
     let targets = targets(&state, &repos);
     let with_guarded = guarded.unwrap_or(false);
+    let config_dir =
+        crate::app_dirs::config_dir(&app).map_err(|err| CmdError::Window(err.to_string()))?;
     blocking(move || {
         let home = home();
         let mut found = checkouts::scan_home(&home, checkouts::HOME_SCAN_BUDGET);
@@ -173,6 +177,13 @@ pub async fn copies_suggest(
         let (left_out, denied) = if with_guarded {
             let scan = checkouts::scan_guarded(&guarded, checkouts::HOME_SCAN_BUDGET);
             found.extend(scan.found);
+            // A declined prompt makes Full Disk Access worth offering (#2788).
+            if !cfg!(feature = "store")
+                && let Err(err) =
+                    full_disk_access::record_listing(&config_dir, &scan.denied, &scan.listed)
+            {
+                tracing::warn!(event = "folder_refusal_not_saved", error = %err);
+            }
             (Vec::new(), scan.denied)
         } else {
             (guarded, Vec::new())

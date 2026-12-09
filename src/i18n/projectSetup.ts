@@ -81,6 +81,9 @@ export const projectSetup = defineMessages({
     stepProtectRelease: "Release-Branch schützen",
     stepLabels: "Labels",
     stepCi: "CI-Gate-Workflow",
+    stepTestGuidance: "Testhinweise",
+    fileSuggestion: "Vorschlag für {path}",
+    resultGuidancePull: "Als Pull Request #{number} vorgeschlagen.",
 
     detailCreateRepo: "{detail} · Sichtbarkeit: {visibility}",
     detailMergeStyle: "{detail} wird erlaubt.",
@@ -94,7 +97,8 @@ export const projectSetup = defineMessages({
     skipUnsupported: "Diese Forge bietet das nicht an.",
     skipDenied: "Das Token darf das nicht lesen.",
     skipNoCi: "CI ist für dieses Repo aus oder der Basis-Branch fehlt.",
-    skipNoTemplate: "Für diese Forge gibt es keine Vorlage.",
+    skipNoTemplate: "Keine CI-Vorlage für den erkannten Stack verfügbar.",
+    skipGuidancePullOpen: "Ein Pull Request mit den Testhinweisen ist bereits offen.",
     skipNoRunner:
       "Die Forge listet keinen Runner, der den Workflow ausführen könnte. Ohne ihn wird der Check nicht Pflicht.",
     skipNoBranch:
@@ -270,6 +274,9 @@ export const projectSetup = defineMessages({
     stepProtectRelease: "Protect release branch",
     stepLabels: "Labels",
     stepCi: "CI gate workflow",
+    stepTestGuidance: "Test guidance",
+    fileSuggestion: "Suggestion for {path}",
+    resultGuidancePull: "Proposed in pull request #{number}.",
 
     detailCreateRepo: "{detail} · visibility: {visibility}",
     detailMergeStyle: "{detail} will be allowed.",
@@ -283,7 +290,8 @@ export const projectSetup = defineMessages({
     skipUnsupported: "This forge does not offer it.",
     skipDenied: "The token may not read this.",
     skipNoCi: "CI is off for this repo or the base branch is missing.",
-    skipNoTemplate: "There is no template for this forge.",
+    skipNoTemplate: "No CI template is available for the detected stack.",
+    skipGuidancePullOpen: "A pull request with the test guidance is already open.",
     skipNoRunner:
       "The forge lists no runner that could run the workflow. Without one, the check is not made required.",
     skipNoBranch:

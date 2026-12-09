@@ -335,7 +335,10 @@ mod tests {
         assert!(!secret_content(
             "sha=3f786850e387550fdab836ed7e6dc881de23001b3f786850e387550f"
         ));
-        assert!(secret_content("-----REDACTED PRIVATE KEY-----\nabc"));
+        assert!(secret_content(concat!(
+            "--",
+            "---BEGIN OPENSSH PRIVATE KEY-----\nabc"
+        )));
         assert!(!secret_content(
             "#!/bin/sh\n. \"$HOME/.config/x.env\"\ncurl -H \"Authorization: token $FORGEJO_TOKEN\" x\n"
         ));

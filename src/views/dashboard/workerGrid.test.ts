@@ -345,6 +345,14 @@ describe("machine waits in the repository queue", () => {
     );
     expect(tiles[0]?.desktopWait).toEqual(wait);
   });
+  it("carries the emergency brake's note into the running tile", () => {
+    const stop = { program: "vite", reason: "deleted_open", freed: 65, at: 1 };
+    const tiles = dashboardTiles(
+      [worker("acc/acme/atlas#1", "local")],
+      [repo([{ emergency_stop: stop }])],
+    );
+    expect(tiles[0]?.emergencyStop).toEqual(stop);
+  });
   it("carries the machine a run was moved to for its desktop tests", () => {
     const tiles = dashboardTiles(
       [worker("acc/acme/atlas#1", "laptop")],

@@ -1659,6 +1659,26 @@ impl ForgeAdapter for GithubAdapter {
         Ok(d.changed_files())
     }
 
+    async fn pull_files(
+        &self,
+        repo: &Repo,
+        number: u64,
+    ) -> Result<Option<super::pulls::PullFiles>, ForgeError> {
+        let (owner, name) = split_repo(repo)?;
+        let number = number.to_string();
+        let pull: super::pulls::PullDiffDto = self
+            .get(&["repos", owner, name, "pulls", &number], &[])
+            .await?;
+        let entries = self
+            .pages(&["repos", owner, name, "pulls", &number, "files"], &[])
+            .await?;
+        Ok(Some(super::pulls::PullFiles::read(
+            entries,
+            pull.listed_files(),
+            Some(3000),
+        )))
+    }
+
     async fn merge_options(&self, repo: &Repo) -> Result<MergeOptions, ForgeError> {
         let (owner, name) = split_repo(repo)?;
         let d: RepoMergeDto = self.get(&["repos", owner, name], &[]).await?;

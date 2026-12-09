@@ -16,7 +16,9 @@ use gitoodo_core::orchestration::host_labels::{self, Removal, UnknownHostLabel};
 use gitoodo_core::orchestration::local_host::NameError;
 use gitoodo_core::remote_machine::Agent;
 use gitoodo_core::remote_version::{RELEASE_DOWNLOAD, VersionReport, check, update};
-use gitoodo_core::satellite_host::{HostError, HostState, Tools, install, machine_check, probe};
+use gitoodo_core::satellite_host::{
+    HostError, HostState, Tools, install, machine_check, probe, probe_waking,
+};
 use serde::Serialize;
 use tauri::State;
 
@@ -221,16 +223,144 @@ pub async fn host_agents_check(state: State<'_, AppState>, name: String) -> Resu
     Ok(host_checks::record(state.dir(), &name, report.agents)?)
 }
 
-/// Connects to the satellite once and reports its state (never an error for an offline host).
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum SleepState {
+    /// `wakeable`: a saved Wake-on-LAN plan exists, so "Wake now" can send a packet.
+    Sleeping {
+        wakeable: bool,
+    },
+    Waking,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(untagged)]
+pub enum HostProbe {
+    Sleep(SleepState),
+    Checked(HostState),
+}
+
+const FLEET_SLEEP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
+
+async fn fleet_sleep_within<F>(
+    name: &str,
+    limit: std::time::Duration,
+    status: F,
+) -> Option<gitoodo_core::dispatcher_rpc::HostSleep>
+where
+    F: std::future::Future<Output = Option<gitoodo_core::dispatcher_rpc::DispatcherStatus>>,
+{
+    tokio::time::timeout(limit, status)
+        .await
+        .ok()??
+        .host_sleep
+        .get(name)
+        .copied()
+}
+
+async fn fleet_sleep(name: &str) -> Option<gitoodo_core::dispatcher_rpc::HostSleep> {
+    fleet_sleep_within(
+        name,
+        FLEET_SLEEP_TIMEOUT,
+        crate::dispatcher::current_status(),
+    )
+    .await
+}
+
+fn passive_probe_state(
+    result: Result<
+        gitoodo_core::satellite_client::HostFacts,
+        gitoodo_core::satellite_client::PassiveFailure,
+    >,
+    is_test: bool,
+    sleep: Option<gitoodo_core::dispatcher_rpc::HostSleep>,
+) -> HostProbe {
+    use gitoodo_core::satellite_client::HelloError;
+    use gitoodo_core::ssh_failure::Cause;
+    match result {
+        Ok(facts) => HostProbe::Checked(HostState::from_handshake(Ok(facts))),
+        // A test machine counts as asleep without a wake plan, but an unresolvable name only
+        // where it resolved before: a new or mistyped name stays a connection error.
+        Err(failure)
+            if sleep.is_none()
+                && match failure.error {
+                    HelloError::Unreachable {
+                        cause: Cause::NoAnswer,
+                        ..
+                    } => failure.wakeable || is_test,
+                    HelloError::Unreachable {
+                        cause: Cause::NameUnresolved,
+                        ..
+                    } => failure.wakeable || (is_test && failure.known_address),
+                    _ => false,
+                } =>
+        {
+            HostProbe::Sleep(SleepState::Sleeping {
+                wakeable: failure.wakeable,
+            })
+        }
+        Err(failure) => HostProbe::Checked(HostState::from_handshake(Err(failure.error))),
+    }
+}
+
+/// Reads fleet sleep state, or checks the link without sending Wake-on-LAN.
 #[tauri::command]
-pub async fn host_probe(state: State<'_, AppState>, name: String) -> Result<HostState, CmdError> {
+pub async fn host_probe(state: State<'_, AppState>, name: String) -> Result<HostProbe, CmdError> {
     ensure_supported()?;
-    let link = link_of(&orchestration(&state)?, &name)?;
-    let found = probe(&Tools::from_env(), &link).await;
-    if let HostState::Online { os, .. } = &found {
+    let config = orchestration(&state)?;
+    let host = config
+        .hosts
+        .iter()
+        .find(|h| h.name == name)
+        .ok_or_else(|| error("unknown_host", format!("unknown host {name}")))?;
+    let link = host.link();
+    let is_test = host.is_test();
+    let sleep = fleet_sleep(&name).await;
+    if let Some(sleep) = sleep {
+        if sleep.waking {
+            return Ok(HostProbe::Sleep(SleepState::Waking));
+        }
+        if sleep.sleeping {
+            return Ok(HostProbe::Sleep(SleepState::Sleeping {
+                wakeable: sleep.wakeable,
+            }));
+        }
+    }
+    let found = passive_probe_state(
+        gitoodo_core::satellite_client::handshake_passive(&Tools::from_env().ssh, &link)
+            .await
+            .map(|(_session, facts)| facts),
+        is_test,
+        sleep,
+    );
+    if let HostProbe::Checked(HostState::Online { os, .. }) = &found {
         note_platform(&state, &name, os)?;
     }
     Ok(found)
+}
+
+/// Explicit wake: join the fleet's wake round, or use the saved Wake-on-LAN link directly
+/// when no dispatcher tracks this host.
+#[tauri::command]
+pub async fn hosts_wake(state: State<'_, AppState>, name: String) -> Result<HostProbe, CmdError> {
+    ensure_supported()?;
+    let link = link_of(&orchestration(&state)?, &name)?;
+    if fleet_sleep(&name).await.is_some() {
+        use gitoodo_core::dispatcher_rpc::{Request, socket_path};
+        let socket = socket_path().map_err(|message| error("wake_failed", message))?;
+        gitoodo_core::dispatcher_client::steer(
+            &socket,
+            &Request::WakeDesktop { host: name.clone() },
+        )
+        .await
+        .map_err(|err| error("wake_failed", err.to_string()))?;
+        return host_probe(state, name).await;
+    }
+    let found = probe_waking(&Tools::from_env(), &link).await;
+    if let HostState::Online { os, .. } = &found {
+        note_platform(&state, &name, os)?;
+    }
+    Ok(HostProbe::Checked(found))
 }
 
 /// Machines set up before their system was stored (#995) get it without anyone opening the
@@ -257,8 +387,11 @@ pub fn spawn_platform_fill<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
             }
             let tools = Tools::from_env();
             for host in unknown {
-                if let HostState::Online { os, .. } = probe(&tools, &host.link()).await
-                    && let Err(err) = note_platform(&state, &host.name, &os)
+                if let Ok((_session, facts)) =
+                    gitoodo_core::satellite_client::handshake_passive(&tools.ssh, &host.link())
+                        .await
+                    && facts.outdated.is_none()
+                    && let Err(err) = note_platform(&state, &host.name, &facts.os)
                 {
                     tracing::warn!(event = "hosts.platform_not_saved", host = %host.name, error = ?err, "the machine's system could not be saved");
                 }
@@ -1359,5 +1492,65 @@ mod tests {
         }
         .into();
         assert_eq!(reason(&err), "checksum_mismatch");
+    }
+
+    #[test]
+    fn passive_probe_treats_unanswered_test_machines_as_sleeping_without_dispatcher() {
+        use gitoodo_core::satellite_client::{HelloError, PassiveFailure};
+        use gitoodo_core::ssh_failure::Cause;
+
+        let failure = |cause: Cause, wakeable: bool, known_address: bool| {
+            Err(PassiveFailure {
+                error: HelloError::Unreachable {
+                    cause,
+                    message: "offline".into(),
+                },
+                wakeable,
+                known_address,
+            })
+        };
+        assert_eq!(
+            passive_probe_state(failure(Cause::NoAnswer, false, false), true, None),
+            HostProbe::Sleep(SleepState::Sleeping { wakeable: false })
+        );
+        assert_eq!(
+            passive_probe_state(failure(Cause::NoAnswer, true, false), false, None),
+            HostProbe::Sleep(SleepState::Sleeping { wakeable: true })
+        );
+        assert_eq!(
+            passive_probe_state(failure(Cause::NameUnresolved, false, true), true, None),
+            HostProbe::Sleep(SleepState::Sleeping { wakeable: false })
+        );
+        assert!(matches!(
+            passive_probe_state(failure(Cause::NameUnresolved, false, false), true, None),
+            HostProbe::Checked(HostState::Unreachable {
+                cause: Some(Cause::NameUnresolved),
+                ..
+            })
+        ));
+        for cause in [Cause::NoAnswer, Cause::NameUnresolved] {
+            assert!(matches!(
+                passive_probe_state(failure(cause, false, false), false, None),
+                HostProbe::Checked(HostState::Unreachable { .. })
+            ));
+        }
+        assert!(matches!(
+            passive_probe_state(failure(Cause::LoginRefused, false, false), true, None),
+            HostProbe::Checked(HostState::Unreachable {
+                cause: Some(Cause::LoginRefused),
+                ..
+            })
+        ));
+    }
+
+    #[tokio::test]
+    async fn a_hanging_dispatcher_does_not_block_fleet_sleep() {
+        let sleep = fleet_sleep_within(
+            "lab",
+            std::time::Duration::from_millis(20),
+            std::future::pending::<Option<gitoodo_core::dispatcher_rpc::DispatcherStatus>>(),
+        )
+        .await;
+        assert_eq!(sleep, None);
     }
 }

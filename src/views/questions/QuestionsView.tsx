@@ -54,6 +54,7 @@ import { MergeBlocks } from "./MergeBlocks";
 import { ReplyReminders } from "./ReplyReminders";
 import { useWaitingBlocks } from "./mergeBlockStore";
 import { MemoryCards } from "./MemoryCards";
+import { FullDiskHint } from "./FullDiskHint";
 import { useWaitingMemory } from "./memoryInboxStore";
 import { HostNeeds } from "./HostNeeds";
 import { StalledIssues } from "./StalledIssues";
@@ -995,6 +996,7 @@ export function QuestionsView() {
   return (
     <div ref={viewRef} className="questions-view" data-testid="questions-view">
       <Attention account={null} counted testId="questions-attention" />
+      <FullDiskHint />
       {/* Questions, tasks and approvals first: they are what the user acts on; the issues the
           autopilot is stuck on follow below them. */}
       {body}

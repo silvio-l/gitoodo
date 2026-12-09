@@ -10,6 +10,7 @@ import type {
   ReleaseItem,
   RepoModel,
 } from "../../core/types";
+import type { ReleaseDestination } from "../../core/api";
 import { t, tp } from "../../i18n";
 import { READINESS_LABEL } from "./boardLabels";
 import { heldRoots, type HeldRoot } from "./heldRoots";
@@ -143,6 +144,49 @@ interface HeldRootView {
   readonly holds: string | null;
 }
 
+/** The urgent issues without a release a held focus asks the person about. */
+interface HeldUrgentView {
+  readonly account: string;
+  readonly repo: string;
+  /** "2 urgent issues wait without a release". */
+  readonly title: string;
+  /** "Add to v1.0". */
+  readonly include: string;
+  /** Where "include" puts them. */
+  readonly destination: ReleaseDestination;
+  /** Every one of them: both choices act on all. */
+  readonly numbers: readonly number[];
+  /** The first [`HELD_ROOTS`] of them. */
+  readonly shown: readonly {
+    readonly number: number;
+    readonly title: string;
+    readonly url: string;
+  }[];
+  readonly more: string | null;
+}
+
+function heldUrgent(repo: RepoModel, focus: ReleaseFocus): HeldUrgentView | null {
+  const numbers = new Set(focus.urgent ?? []);
+  const issues = repo.issues.filter(
+    (i) => numbers.has(i.number) && (i.lease ?? null) === null && i.triage_waiting === undefined,
+  );
+  if (issues.length === 0) return null;
+  const rest = issues.length - HELD_ROOTS;
+  return {
+    account: repo.account_id,
+    repo: repo.full_name,
+    title: tp("releaseFocus.urgentTitle", issues.length),
+    include: t("releaseFocus.urgentInclude", { title: focusShort(focus) }),
+    destination:
+      focus.release_id === undefined ? { kind: "next" } : { kind: "release", id: focus.release_id },
+    numbers: issues.map((i) => i.number),
+    shown: issues
+      .slice(0, HELD_ROOTS)
+      .map((i) => ({ number: i.number, title: i.title, url: i.html_url })),
+    more: rest > 0 ? tp("releaseFocus.rootMore", rest) : null,
+  };
+}
+
 /** The queue's card for a repository whose focus holds ([`focusHeld`]). */
 export interface FocusHeldView {
   readonly key: string;
@@ -154,6 +198,8 @@ export interface FocusHeldView {
   readonly sentence: string;
   /** The autopilot takes the issues in no release meanwhile (the person allowed it). */
   readonly overflow: boolean;
+  /** Urgent issues without a release to decide about; `null` when none waits. */
+  readonly urgent: HeldUrgentView | null;
   /** The first [`HELD_ROOTS`] root blockers. */
   readonly roots: readonly HeldRootView[];
   /** "+2 more" for the roots not listed; `null` when every one is. */
@@ -189,8 +235,13 @@ export function focusHeld(repos: readonly RepoModel[]): readonly FocusHeldView[]
         key: `${r.account_id}/${r.full_name}`,
         repo: repos.length > 1 ? r.full_name : null,
         title: t("releaseFocus.heldTitle", { title: focusShort(focus) }),
-        sentence: overflow ? t("releaseFocus.heldOverflows") : t("releaseFocus.heldStops"),
+        sentence: overflow
+          ? t("releaseFocus.heldOverflows")
+          : focus.admitted_ready === true
+            ? t("releaseFocus.heldAdmitted")
+            : t("releaseFocus.heldStops"),
         overflow,
+        urgent: heldUrgent(r, focus),
         roots: shown.map((root) => ({
           number: root.item.number,
           title: root.item.title,

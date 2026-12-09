@@ -22,18 +22,21 @@ runs are left to that cleanup and never counted twice.
 
 ### Tier A
 
-| Code | Item                                                                            | Interval   |
-| ---- | ------------------------------------------------------------------------------- | ---------- |
-| A1   | `npm cache verify` (the tool's own garbage collection)                          | 7 days     |
-| A2   | `uv cache prune` (`UV_LOCK_TIMEOUT=60`)                                         | 7 days     |
-| A4   | Each local worker gets its own `TMPDIR`/`TEMP`/`TMP`; removed when its run ends | 6 hours    |
-| A5   | Workers build without incremental caches (`CARGO_INCREMENTAL=0`)                | each start |
+| Code | Item                                                                      | Interval   |
+| ---- | ------------------------------------------------------------------------- | ---------- |
+| A1   | `npm cache verify` (the tool's own garbage collection)                    | 7 days     |
+| A2   | `uv cache prune` (`UV_LOCK_TIMEOUT=60`)                                   | 7 days     |
+| A4   | Each worker gets its own `TMPDIR`/`TEMP`/`TMP`; removed when its run ends | 6 hours    |
+| A5   | Workers build without incremental caches (`CARGO_INCREMENTAL=0`)          | each start |
 
 A4: the folder is `<Gitoodo temp root>/runs/<12 hex characters of the issue key's hash>`
-(owner-only on Unix, short so socket paths stay within the system's limit). It is created when
-a local worker starts and removed when its lease is released. A folder whose run ended without
-that (a crash) and that has been idle for an hour is removed by the orphan pass; folders of runs
-with a lease are never touched. Workers on other machines keep their system temp folder.
+(owner-only on Unix, short so socket paths stay within the system's limit). It is created on
+the computer the worker runs on when the worker starts. On the main host it is removed when
+its lease is released; a folder whose run ended without that (a crash) and that has been idle
+for an hour is removed by the orphan pass, which never touches folders of runs with a lease. A
+worker machine holds no leases: there the orphan pass removes the folders of issues without a
+running worker once they have been idle for an hour. The worker's brief tells it to keep temp
+files and test servers there (`orchestration::brief::TEMP_FILES_RULE`).
 
 A5 (`autoclean::lean_build`): a worker builds its worktree once or a few times and then goes;
 cargo's incremental caches (`target/<profile>/incremental`, often the largest part of `target/`)

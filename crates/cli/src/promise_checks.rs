@@ -84,7 +84,18 @@ pub(crate) async fn due(dir: &Path) -> Option<Due> {
         return None;
     }
     let fork = git(dir, &["merge-base", &base, "HEAD"]).await?;
-    let changed = git(dir, &["diff", "--name-only", fork.trim(), "HEAD"]).await?;
+    let changed = git(
+        dir,
+        &[
+            "diff",
+            "--name-only",
+            // A file moved out of a covered path touches it too, as on the forge.
+            "--no-renames",
+            fork.trim(),
+            "HEAD",
+        ],
+    )
+    .await?;
     let changed: Vec<String> = changed.lines().map(str::to_owned).collect();
     let touched: Vec<Promise> = promises::touched(&read, &changed)
         .into_iter()
@@ -458,6 +469,15 @@ mod tests {
         let report = promises::take_report(&body).1.unwrap();
         let named: Vec<_> = report.runs.iter().map(|r| r.promise.as_str()).collect();
         assert_eq!(named, ["Never charged twice for one purchase"]);
+    }
+
+    /// #3002: a file moved out of a covered path owes the check too, as the merge step sees it.
+    #[tokio::test]
+    async fn a_file_moved_out_of_the_paths_owes_the_check() {
+        let dir = repo();
+        let work = dir.path().join("work");
+        sh(&work, "git mv src/pay/ok moved && git commit -qm move");
+        assert!(due(&work).await.is_some());
     }
 
     #[tokio::test]

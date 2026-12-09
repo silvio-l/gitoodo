@@ -94,6 +94,29 @@ describe("worker count in the status bar", () => {
     expect(offlineStale).toMatchObject({ kind: "counting", running: 4, places: 5, free: 1 });
   });
 
+  it("shows sleeping test machines and waking workers without counting their slots", () => {
+    setLanguage("en");
+    const count = workerCount(
+      reply({
+        places: [
+          machine("macstudio", 2, 3, { local: true }),
+          machine("box", 1, 2, { online: false }),
+        ],
+        host_sleep: {
+          lab: { sleeping: true, waking: false },
+          box: { sleeping: true, waking: true },
+        },
+      }),
+      true,
+      false,
+    );
+    expect(count).toMatchObject({ running: 2, places: 3, free: 1 });
+    const title = workerCountTexts(count)?.title;
+    expect(title).toContain("lab is asleep.");
+    expect(title).toContain("box is waking up…");
+    expect(title).not.toContain("box unreachable");
+  });
+
   it("holds the places to the total limit and says so", () => {
     setLanguage("de");
     const count = workerCount(reply({ places: fleet, max_workers: 4 }), true, false);

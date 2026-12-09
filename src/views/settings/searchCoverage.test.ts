@@ -6,25 +6,28 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { tIn, type MessageKey } from "../../i18n";
+import { defaultSettings } from "../../platform/demo/data";
+import { findSettings, settingsSearchSource } from "./SettingsGroups";
 import {
   ENTRY_LABELS,
   GROUP_TITLES,
   LAYOUT,
   SETTINGS_GROUPS,
+  entryShown,
   groupOf,
   searchSettings,
   searchTerms,
   type SettingsEntry,
 } from "./structure";
 
-type Lang = "de" | "en";
+type Lang = Parameters<typeof tIn>[0];
 
 /** Every entry as the settings search lists it; the worker account only in orchestrator mode. */
 function items(lang: Lang, orchestrator: boolean) {
   const translate = (key: MessageKey) => tIn(lang, key);
   const english = (key: MessageKey) => tIn("en", key);
   return SETTINGS_GROUPS.flatMap((group) => [...LAYOUT[group].common, ...LAYOUT[group].advanced])
-    .filter((id) => id !== "worker" || orchestrator)
+    .filter((id) => entryShown(id, orchestrator ? "orchestrator" : "direct", "macos"))
     .map((id) => ({
       id,
       label: translate(ENTRY_LABELS[id]),
@@ -37,7 +40,42 @@ function find(query: string, lang: Lang = "de", orchestrator = true): SettingsEn
   return searchSettings(query, items(lang, orchestrator)).map((hit) => hit.id);
 }
 
+describe("permissions search by build", () => {
+  it("finds macOS permissions in both builds, with Full Disk Access only in the direct build", () => {
+    const settings = defaultSettings();
+    const direct = settingsSearchSource(settings, { build: { os: "macos", store: false } });
+    const store = settingsSearchSource(settings, { build: { os: "macos", store: true } });
+    const windows = settingsSearchSource(settings, { build: { os: "windows", store: false } });
+    const ids = (query: string, source: typeof direct) =>
+      findSettings(query, source).entries.map(({ id }) => id);
+    expect(ids("local network", direct)).toContain("permissions");
+    expect(ids("local network", store)).toContain("permissions");
+    expect(ids("local network", windows)).not.toContain("permissions");
+    expect(ids("full disk access", direct)).toContain("permissions");
+    expect(ids("full disk access", store)).not.toContain("permissions");
+  });
+});
+
 describe("words from the pages find their page (#1337)", () => {
+  it.each([
+    ["de", "Festplattenvollzugriff"],
+    ["en", "full disk access"],
+    ["es", "acceso total al disco"],
+    ["ar", "الوصول الكامل إلى القرص"],
+    ["hi", "पूर्ण डिस्क ऐक्सेस"],
+    ["zh-Hans", "完全磁盘访问权限"],
+  ] as const)("finds Full Disk Access in %s", (lang, query) => {
+    expect(find(query, lang)).toContain("permissions");
+    expect(find("full disk access", lang)).toContain("permissions");
+  });
+
+  it.each(["Netzwerk", "Mitteilungen", "Bedienungshilfen", "Datenschutz"])(
+    "finds the permissions overview by %s",
+    (query) => {
+      expect(find(query)).toContain("permissions");
+    },
+  );
+
   it.each<[string, SettingsEntry]>([
     ["Host", "hosts"],
     ["Hosts", "hosts"],
@@ -106,6 +144,7 @@ const VIEWS = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PAGE_ROOTS: Readonly<Partial<Record<SettingsEntry, readonly [string, string]>>> = {
   repos: ["settings/SectionPages.tsx", "ReposPage"],
   views: ["settings/SectionPages.tsx", "ViewsPage"],
+  permissions: ["settings/PermissionsPage.tsx", "PermissionsContent"],
   notifications: ["settings/SectionPages.tsx", "NotificationsPage"],
   chat: ["settings/SectionPages.tsx", "ChatPage"],
   mobile: ["settings/MobilePage.tsx", "MobilePage"],
@@ -129,7 +168,7 @@ const PAGE_ROOTS: Readonly<Partial<Record<SettingsEntry, readonly [string, strin
 
 /** Components whose `label` or `title` names a setting: switches, fields and section headings. */
 const LABELLED =
-  /<(Page|Section|SubSection|SectionHeader|Group|Switch|Field|TextField|TextInput|Input|NumberField|LimitInput|PickField|ListField|DaysField|NameInput|HostNameField)\b(?:[^<>]|=>)*?\b(?:label|title)=\{t\("([\w.]+)"/gu;
+  /<(Page|Section|SubSection|SectionHeader|PermissionSection|Group|Switch|Field|TextField|TextInput|Input|NumberField|LimitInput|PickField|ListField|DaysField|NameInput|HostNameField)\b(?:[^<>]|=>)*?\b(?:label|title)=\{t\("([\w.]+)"/gu;
 
 /** Top-level components of the settings folders by name; names defined twice are left out. */
 function components(): Map<string, string> {

@@ -1,7 +1,10 @@
 use super::*;
 use std::fs;
 
-const KEY: &str = "-----REDACTED PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----\n";
+const KEY: &str = concat!(
+    "--",
+    "---BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----\n"
+);
 
 fn write(path: &Path, text: &str) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -72,7 +75,7 @@ fn world() -> World {
         &home.join(".claude/CLAUDE.md"),
         &format!(
             "# Mine\n\
-             @internal-notes\n\
+             @manual/standards.md\n\
              House style: [style](~/notes/style.md).\n\
              Handbook: `{handbook_ref}`\n\
              Keys in `~/.ssh/config.md` and ~/app/.env and ~/private/service.md.\n\
@@ -82,18 +85,18 @@ fn world() -> World {
         ),
     );
     write(
-        &home.join(".claude/internal-notes"),
+        &home.join(".claude/manual/standards.md"),
         "# Standards\nThe quality bar is in ~/notes/quality/ . Back: ../CLAUDE.md. More: deeper.md\n",
     );
     write(
-        &home.join(".claude/internal-notes"),
+        &home.join(".claude/manual/deeper.md"),
         "# Deeper\nSee level3.md\n",
     );
     write(
-        &home.join(".claude/internal-notes"),
+        &home.join(".claude/manual/level3.md"),
         "# Level three\nSee level4.md\n",
     );
-    write(&home.join(".claude/internal-notes"), "# Level four\n");
+    write(&home.join(".claude/manual/level4.md"), "# Level four\n");
     write(
         &home.join("notes/style.md"),
         "# House style\nShort sentences.\n",
@@ -111,10 +114,10 @@ fn world() -> World {
     write(&home.join("bin/run.sh"), "echo\n");
     write(
         &home.join("dev/app/CLAUDE.md"),
-        "# App\nArchitecture: internal-notes\n",
+        "# App\nArchitecture: manual/arch.md\n",
     );
     write(
-        &home.join("dev/app/internal-notes"),
+        &home.join("dev/app/manual/arch.md"),
         "# Architecture\nOur guide: ~/notes/repo-guide.md\n",
     );
     write(&home.join("notes/repo-guide.md"), "# Repo guide\n");
@@ -145,14 +148,14 @@ fn references_are_imports_links_code_spans_and_paths() {
     let home = Path::new("/h");
     let base = Path::new("/h/.claude");
     let found = references(
-        "@internal-notes and [b](~/notes/b.md \"B\") and `/abs/c d/` and ~/e/ and ./f.txt and \
+        "@manual/a.md and [b](~/notes/b.md \"B\") and `/abs/c d/` and ~/e/ and ./f.txt and \
          ../g.md and $HOME/h.md and plain.md and `C:\\win\\dir\\` and D:/win/notes.md and \
          `\\\\?\\E:\\verbatim/handbook/` and C:\\ and https://x.org/y.md and me@x.org and --flag/x",
         base,
         home,
     );
     for want in [
-        "/h/.claude/internal-notes",
+        "/h/.claude/manual/a.md",
         "/h/notes/b.md",
         "/abs/c d/",
         "/h/e/",
@@ -180,11 +183,11 @@ fn discovery_follows_references_to_files_and_folders_with_their_chain() {
     let found = discover(&w.ctx, &[], &[]);
     let got = paths(&found);
     for want in [
-        "~/.claude/internal-notes",
+        "~/.claude/manual/standards.md",
         "~/notes/style.md",
         "~/notes/quality",
-        "~/.claude/internal-notes",
-        "~/.claude/internal-notes",
+        "~/.claude/manual/deeper.md",
+        "~/.claude/manual/level3.md",
         "~/notes/repo-guide.md",
     ] {
         assert!(got.contains(&want), "{want} missing in {got:?}");
@@ -202,7 +205,7 @@ fn discovery_follows_references_to_files_and_folders_with_their_chain() {
         quality.chain,
         [
             "~/.claude/CLAUDE.md",
-            "~/.claude/internal-notes",
+            "~/.claude/manual/standards.md",
             "~/notes/quality"
         ]
     );
@@ -218,7 +221,7 @@ fn discovery_follows_references_to_files_and_folders_with_their_chain() {
         guide.chain,
         [
             "~/dev/app/CLAUDE.md",
-            "~/dev/app/internal-notes",
+            "~/dev/app/manual/arch.md",
             "~/notes/repo-guide.md"
         ]
     );
@@ -233,8 +236,8 @@ fn discovery_stops_after_three_steps_and_once_per_path() {
     let w = world();
     let found = discover(&w.ctx, &[], &[]);
     let got = paths(&found);
-    assert!(got.contains(&"~/.claude/internal-notes"));
-    assert!(!got.contains(&"~/.claude/internal-notes"), "{got:?}");
+    assert!(got.contains(&"~/.claude/manual/level3.md"));
+    assert!(!got.contains(&"~/.claude/manual/level4.md"), "{got:?}");
     let mut unique = got.clone();
     unique.sort_unstable();
     unique.dedup();
@@ -276,7 +279,7 @@ fn known_and_dismissed_proposals_stay_out() {
     assert!(!got.contains(&"~/notes/style.md"), "{got:?}");
     assert!(!got.contains(&"~/notes/quality"), "{got:?}");
     assert!(!got.contains(&handbook.as_str()), "{got:?}");
-    assert!(got.contains(&"~/.claude/internal-notes"));
+    assert!(got.contains(&"~/.claude/manual/standards.md"));
     // Still dismissed when the memory is opened again.
     drop(store);
     let store = Store::open_in(dir.path()).unwrap();
@@ -385,7 +388,7 @@ fn discovery_proposes_no_temp_log_skill_worktree_or_checkout_folders() {
     write(&home.join("Documents/plan.md"), "# Plan\n");
     write(
         &home.join("dev/app/CLAUDE.md"),
-        "# App\nArchitecture: internal-notes\n\
+        "# App\nArchitecture: manual/arch.md\n\
          Logs: ~/Library/Logs/app/ Skills: ~/.claude/skills/ Trees: ~/work/worktrees/app/\n\
          Lib: ~/code/lib/ and ~/code/lib/README.md\n\
          Keys: ~/.config/app-signing/ Crates: ~/.cargo/registry/ Docs: ~/Documents/ System: /Applications/\n",

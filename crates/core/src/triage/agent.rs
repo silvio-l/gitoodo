@@ -622,8 +622,10 @@ impl Agent for CliAgent {
         // An empty folder: the agent sees no repository, no project settings, no memory file.
         let dir = tempfile::tempdir().map_err(|_| CallError::Start)?;
         let dir_text = dir.path().to_string_lossy().into_owned();
-        let mut command = tokio::process::Command::new(&program);
+        let shim = crate::agent::win_shim::direct(&program);
+        let mut command = tokio::process::Command::new(&shim.program);
         command
+            .args(&shim.args)
             .args(args(kind, model, system, &dir_text))
             .current_dir(dir.path())
             .stdin(std::process::Stdio::piped())
@@ -639,6 +641,7 @@ impl Agent for CliAgent {
         {
             command.env("NODE_EXTRA_CA_CERTS", ca);
         }
+        shim.set_path(command.as_std_mut());
         #[cfg(windows)]
         {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;

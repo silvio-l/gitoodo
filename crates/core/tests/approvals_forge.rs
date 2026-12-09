@@ -76,7 +76,7 @@ const DOCS_AND_PROTECTED_POLICY: &str = "\
 mode: enforce
 rules:
   - purpose: Doku ohne Freigabe nach Review
-    paths: [\"docs/**\", \"*.md\"]
+    paths: [\"manual/**\", \"*.md\"]
     seats: 0
     gitoodo: merges
     override:
@@ -137,14 +137,14 @@ async fn forgejo_docs_pr_auto_merges_after_review_and_reads_default_branch() {
     Mock::given(method("GET"))
         .and(path("/api/v1/repos/acme/app/pulls/12/files"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!([
-            {"filename": "internal-notes", "status": "modified", "additions": 4, "deletions": 1}
+            {"filename": "manual/guide.md", "status": "modified", "additions": 4, "deletions": 1}
         ])))
         .mount(&server)
         .await;
     Mock::given(method("GET"))
         .and(path("/api/v1/repos/acme/app/pulls/12.diff"))
         .respond_with(ResponseTemplate::new(200).set_body_string(
-            "diff --git a/internal-notes b/internal-notes\n@@ -1 +1 @@\n-old\n+new\n",
+            "diff --git a/manual/guide.md b/manual/guide.md\n@@ -1 +1 @@\n-old\n+new\n",
         ))
         .mount(&server)
         .await;
@@ -262,7 +262,7 @@ async fn mount_forgejo_protected_pr(server: &MockServer) {
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "type": "file",
             "sha": "newsha",
-            "content": b64("mode: observe\nrules:\n  - purpose: Docs\n    paths: [docs/]\n    seats: 0\n"),
+            "content": b64("mode: observe\nrules:\n  - purpose: Docs\n    paths: [manual/]\n    seats: 0\n"),
             "encoding": "base64"
         })))
         .mount(server)
@@ -861,7 +861,7 @@ async fn forgejo_pull_facts_fails_on_unreadable_commits_or_diff() {
         Mock::given(method("GET"))
             .and(path("/api/v1/repos/acme/app/pulls/12/files"))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!([
-                {"filename": "internal-notes", "status": "modified", "additions": 1, "deletions": 0}
+                {"filename": "manual/a.md", "status": "modified", "additions": 1, "deletions": 0}
             ])))
             .mount(&server)
             .await;
@@ -870,7 +870,8 @@ async fn forgejo_pull_facts_fails_on_unreadable_commits_or_diff() {
             .respond_with(if broken == "diff" {
                 ResponseTemplate::new(500)
             } else {
-                ResponseTemplate::new(200).set_body_string("diff --git a/internal-notes b/internal-notes\n")
+                ResponseTemplate::new(200)
+                    .set_body_string("diff --git a/manual/a.md b/manual/a.md\n")
             })
             .mount(&server)
             .await;

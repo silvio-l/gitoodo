@@ -245,13 +245,49 @@ fn worker_host_exit_ends_a_detached_process() {
     };
     let (host, _) = start_host(&spec);
     let _host = TestProcess(host);
-    let pid = wait_for_detached_pid(dir.path());
+    let pids = wait_for_detached_pids(dir.path());
     std::fs::write(dir.path().join("agent.exit"), "").unwrap();
 
     // No dispatcher reattaches to take the exit. The host can still serve the next
     // dispatcher while the job's remaining processes must already have ended.
-    assert_job_cleanup(dir.path(), pid);
+    assert_job_cleanup(dir.path(), &pids);
     assert!(info(&socket).exited);
+}
+
+/// #2999: a supervised host (an automation session) ends the worker and everything it detached
+/// when its supervisor ends.
+#[cfg(windows)]
+#[test]
+fn a_supervised_hosts_end_of_supervisor_ends_detached_processes() {
+    let dir = tempfile::tempdir().unwrap();
+    let host_id = handover::new_host_id().unwrap();
+    let mut supervisor = TestProcess(
+        Command::new("ping.exe")
+            .args(["-n", "60", "127.0.0.1"])
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
+    let spec = HostSpec {
+        program: std::env::current_exe().unwrap().display().to_string(),
+        args: fixture_args().into_iter().map(String::from).collect(),
+        cwd: dir.path().into(),
+        env: vec![fixture_env(dir.path())],
+        clean_env: false,
+        agent: None,
+        transcript: None,
+        socket: handover::host_socket(dir.path(), &host_id),
+        runs_dir: dir.path().into(),
+        host_id,
+        orphan_secs: 600,
+        supervisor_pid: Some(supervisor.0.id()),
+    };
+    let (host, ready) = start_host(&spec);
+    let _host = TestProcess(host);
+    let mut pids = wait_for_detached_pids(dir.path());
+    pids.extend(ready.agent_pid);
+    supervisor.0.kill().unwrap();
+    assert_job_cleanup(dir.path(), &pids);
 }
 
 #[cfg(windows)]
@@ -312,53 +348,63 @@ fn windows_satellite_ends_a_detached_worker_process() {
     pipe.read_line(&mut line).unwrap();
     assert_eq!(serde_json::from_str::<Reply>(&line).unwrap(), Reply::Ok);
 
-    let pid = wait_for_detached_pid(&worktree);
+    let pids = wait_for_detached_pids(&worktree);
     std::fs::write(worktree.join("agent.exit"), "").unwrap();
-    assert_job_cleanup(&worktree, pid);
+    assert_job_cleanup(&worktree, &pids);
 }
 
+/// The ids of the fixture's detached helpers, each seen running.
 #[cfg(windows)]
-fn wait_for_detached_pid(dir: &Path) -> u32 {
+fn wait_for_detached_pids(dir: &Path) -> Vec<u32> {
     let started = Instant::now();
-    let pid: u32 = loop {
-        if let Ok(value) = std::fs::read_to_string(dir.join("detached.pid"))
-            && let Ok(pid) = value.parse()
+    let read = |kind: &str| {
+        std::fs::read_to_string(dir.join(format!("{kind}.pid")))
+            .ok()
+            .and_then(|value| value.parse::<u32>().ok())
+    };
+    let pids: Vec<u32> = loop {
+        let breakaway = read("breakaway");
+        if let (Some(detached), Some(start_b)) = (read("detached"), read("start_b"))
+            && (breakaway.is_some() || dir.join("breakaway.refused").is_file())
         {
-            break pid;
+            break [detached, start_b].into_iter().chain(breakaway).collect();
         }
         assert!(
             started.elapsed() < Duration::from_secs(15),
-            "detached child did not start"
+            "detached children did not start"
         );
         std::thread::sleep(Duration::from_millis(50));
     };
-    assert!(
-        process_is_running(pid),
-        "detached child {pid} already ended"
-    );
-
-    pid
+    for &pid in &pids {
+        assert!(
+            process_is_running(pid),
+            "detached child {pid} already ended"
+        );
+    }
+    pids
 }
 
 #[cfg(windows)]
-fn assert_job_cleanup(dir: &Path, pid: u32) {
+fn assert_job_cleanup(dir: &Path, pids: &[u32]) {
     let stopping = Instant::now();
     loop {
-        let running = process_is_running(pid);
         let log = std::fs::read_to_string(dir.join("logs/worker-host.jsonl")).unwrap_or_default();
-        let logged = log
+        let logged: Vec<_> = log
             .lines()
             .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
-            .any(|event| {
-                event["event"] == "worker_host.job_process_cleanup"
-                    && event["ctx"]["process_pid"] == pid
-            });
-        if !running && logged {
+            .filter(|event| event["event"] == "worker_host.job_process_cleanup")
+            .filter_map(|event| event["ctx"]["process_pid"].as_u64())
+            .collect();
+        let left: Vec<_> = pids
+            .iter()
+            .filter(|&&pid| process_is_running(pid) || !logged.contains(&u64::from(pid)))
+            .collect();
+        if left.is_empty() {
             return;
         }
         assert!(
             stopping.elapsed() < Duration::from_secs(10),
-            "detached child {pid} after agent exit: running={running}, logged={logged}"
+            "detached children {left:?} still run or were not logged"
         );
         std::thread::sleep(Duration::from_millis(50));
     }
@@ -374,11 +420,11 @@ fn process_is_running(pid: u32) -> bool {
         .output()
         .unwrap();
     assert!(output.stderr.is_empty(), "{output:?}");
-    match output.status.code() {
-        Some(0) => true,
-        Some(1) => false,
-        _ => panic!("checking process {pid}: {output:?}"),
-    }
+    assert!(
+        matches!(output.status.code(), Some(0 | 1)),
+        "checking process {pid}: {output:?}"
+    );
+    output.status.success()
 }
 
 #[cfg(windows)]
@@ -397,33 +443,62 @@ fn fixture_env(dir: &Path) -> (String, String) {
 #[cfg(windows)]
 #[test]
 #[ignore = "subprocess fixture for worker_host_exit_ends_a_detached_process"]
+#[expect(
+    clippy::zombie_processes,
+    reason = "the helpers must outlive the fixture agent so the Windows job can end them"
+)]
 fn worker_job_fixture() {
     use std::os::windows::process::CommandExt as _;
+    const DETACHED_PROCESS: u32 = 0x0000_0008;
+    const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
 
     let Some(dir) = std::env::var_os("GITOODO_TEST_WORKER_JOB_DIR").map(std::path::PathBuf::from)
     else {
         return;
     };
-    // Both fixture processes have a deadline so a failed assertion cannot leave them behind.
+    // All fixture processes have a deadline so a failed assertion cannot leave them behind.
     let started = Instant::now();
-    let detached = std::env::var_os("GITOODO_TEST_DETACHED_CHILD").is_some();
-    if detached {
-        std::fs::write(dir.join("detached.pid"), std::process::id().to_string()).unwrap();
+    let helper = std::env::var("GITOODO_TEST_DETACHED_CHILD").ok();
+    if let Some(kind) = &helper {
+        std::fs::write(
+            dir.join(format!("{kind}.pid")),
+            std::process::id().to_string(),
+        )
+        .unwrap();
     } else {
-        const DETACHED_PROCESS: u32 = 0x0000_0008;
-        let _child = Command::new(std::env::current_exe().unwrap())
-            .args(fixture_args())
-            .env("GITOODO_TEST_DETACHED_CHILD", "1")
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .creation_flags(DETACHED_PROCESS)
-            .spawn()
-            .unwrap();
+        let exe = std::env::current_exe().unwrap();
+        let start = |mut command: Command, kind: &str| {
+            command
+                .env("GITOODO_TEST_DETACHED_CHILD", kind)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+        };
+        let fixture = |flags: u32| {
+            let mut command = Command::new(&exe);
+            command.args(fixture_args()).creation_flags(flags);
+            command
+        };
+        start(fixture(DETACHED_PROCESS), "detached").unwrap();
+        // `start /b`; the empty argument is the window title it expects first.
+        let mut shell = Command::new("cmd.exe");
+        shell
+            .args(["/c", "start", "", "/b"])
+            .arg(&exe)
+            .args(fixture_args());
+        start(shell, "start_b").unwrap();
+        // The job allows no breakaway: Windows may refuse the start, or keep the child inside.
+        if let Err(error) = start(
+            fixture(DETACHED_PROCESS | CREATE_BREAKAWAY_FROM_JOB),
+            "breakaway",
+        ) {
+            std::fs::write(dir.join("breakaway.refused"), error.to_string()).unwrap();
+        }
     }
     while started.elapsed() < Duration::from_secs(45)
         && dir.is_dir()
-        && (detached || !dir.join("agent.exit").is_file())
+        && (helper.is_some() || !dir.join("agent.exit").is_file())
     {
         std::thread::sleep(Duration::from_millis(100));
     }

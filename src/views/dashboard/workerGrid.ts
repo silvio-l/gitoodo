@@ -5,6 +5,7 @@
 import type {
   AgentKind,
   DesktopWait,
+  EmergencyStop,
   DispatcherWorker,
   HostWait,
   HostWaitReasonKind,
@@ -65,6 +66,8 @@ export interface WorkerTileModel {
   readonly desktopWait?: DesktopWait;
   /** The machine the run was moved to for its desktop tests. */
   readonly desktopMoved?: string;
+  /** The emergency brake ended a process of this run: a finished note, no question (#2997). */
+  readonly emergencyStop?: EmergencyStop;
 }
 
 /** Remember the terminal heading after the dispatcher stops listing the worker. */
@@ -191,6 +194,7 @@ export function dashboardTiles(
         w.limited === true && typeof w.limited_until === "number" ? w.limited_until * 1000 : null,
       ...(issue?.desktop_wait === undefined ? {} : { desktopWait: issue.desktop_wait }),
       ...(issue?.desktop_moved === undefined ? {} : { desktopMoved: issue.desktop_moved }),
+      ...(issue?.emergency_stop === undefined ? {} : { emergencyStop: issue.emergency_stop }),
     });
   }
   return tiles.sort(

@@ -930,13 +930,16 @@ mod tests {
         )
     }
 
-    const LEAKY: &str = "Worker on buildbox pushed to http://forge.example.net:3000/team-org/widget/pulls/9 \
+    const LEAKY: &str = concat!(
+        "Worker on buildbox pushed to http://forge.example.net:3000/team-org/widget/pulls/9 \
         (see https://192.168.1.20:3000/x and 10.0.0.7:22, host nas.local).\n\
         Also team-org/billing#4 and TEAM-ORG. gitoodo-worker said hi.\n\
         Extern: https://github.com/acme/widget/issues/164\n\
         <!-- gitoodo:auto -->\n<!-- gitoodo:lease worker=x -->\n\
-        token REDACTED\n\
-        Public: https://github.com/acme/widget/issues/164#issuecomment-1 and https://docs.example.com/a.";
+        token gh",
+        "p_abcdefghijklmnopqrstuvwxyz0123456789\n\
+        Public: https://github.com/acme/widget/issues/164#issuecomment-1 and https://docs.example.com/a."
+    );
 
     fn work() -> super::super::work::WorkFacts {
         super::super::work::WorkFacts {

@@ -73,6 +73,8 @@ gitoodo-pipe-security.workspace = true
 # Antigravity's sign-in in the Credential Manager under its own target name
 # (`agent::antigravity_login`); the store `keyring` brings, already in the tree through it.
 keyring-core = "1"
+# The working folders of running programs (`autoclean::system`, #2893); the CLI uses it already.
+sysinfo = { version = "0.38.4", default-features = false, features = ["system"] }
 
 [dev-dependencies]
 # The native phone app's client against the real server (`mobile::server` tests).

@@ -14,6 +14,7 @@ use tauri::{AppHandle, Emitter as _, Manager as _, Runtime, State};
 pub const EVENT_NOTIFICATION_OPEN: &str = "notification-open";
 
 /// Separates the unique part of a macOS request identifier from the target it carries.
+#[cfg(any(target_os = "macos", test))]
 const TARGET_SEPARATOR: char = '|';
 
 /// What a notification is about, as the window opens it.
@@ -40,6 +41,8 @@ pub enum NotifyTarget {
     Status,
     /// Settings → Storage: what fills the disk (#970).
     Storage,
+    /// Settings → Permissions: the missing Full Disk Access (#2790).
+    Permissions,
 }
 
 impl NotifyTarget {
@@ -57,6 +60,7 @@ impl NotifyTarget {
 
 /// A macOS request identifier: the unique part, followed by the target when there is one, so the
 /// click still knows it after the app was restarted.
+#[cfg(any(target_os = "macos", test))]
 #[must_use]
 pub fn with_target(unique: &str, target: Option<&NotifyTarget>) -> String {
     match target {
@@ -66,6 +70,7 @@ pub fn with_target(unique: &str, target: Option<&NotifyTarget>) -> String {
 }
 
 /// The target carried by a request identifier from [`with_target`].
+#[cfg(any(target_os = "macos", test))]
 #[must_use]
 pub fn target_of(identifier: &str) -> Option<NotifyTarget> {
     let (_, json) = identifier.split_once(TARGET_SEPARATOR)?;
@@ -115,6 +120,7 @@ fn kind_name(target: &NotifyTarget) -> &'static str {
         NotifyTarget::Hosts => "hosts",
         NotifyTarget::Status => "status",
         NotifyTarget::Storage => "storage",
+        NotifyTarget::Permissions => "permissions",
     }
 }
 
@@ -155,6 +161,10 @@ mod tests {
         assert_eq!(
             NotifyTarget::decode(r#"{"kind":"storage"}"#),
             Some(NotifyTarget::Storage)
+        );
+        assert_eq!(
+            NotifyTarget::decode(r#"{"kind":"permissions"}"#),
+            Some(NotifyTarget::Permissions)
         );
     }
 

@@ -22,6 +22,14 @@
 //! when the agent exits, before waiting for a dispatcher to take its exit code. The host owns
 //! the only handle, so Windows also ends them when the host is forcibly terminated.
 //!
+//! Every autopilot start on Windows goes through such a host (#2999): issue workers on the main
+//! host, automation sessions (supervised by the dispatcher, so they still end with it) and all
+//! workers of a satellite. A host that cannot create or join its job starts no worker. The job
+//! allows no breakaway. The one host without a job is the person's own session
+//! ([`gitoodo_core::own_session::NEVER_ORPHAN`]): what they start there is theirs to keep.
+//! Programs another system service starts on request (WMI, Task Scheduler, a Windows service)
+//! are not the worker's descendants and no job holds them.
+//!
 //! On macOS a launchd job stands in front of the host (`worker-host --io <dir>`, #1933, see
 //! `worker_host_client`): it reads the start command and its starter's environment from the pipe
 //! `<dir>/in`, starts the host as its child with that environment, passes the host's line on

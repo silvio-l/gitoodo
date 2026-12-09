@@ -186,7 +186,11 @@ fn the_merge_holds_for_touched_promises_that_did_not_pass() {
         code: None,
     };
     let charge = "A customer is never charged twice for one purchase";
-    let billing = files(&["src/billing/a.rs"]);
+    let listed = |paths: &[&str]| crate::forge::pulls::PullFiles {
+        paths: files(paths),
+        complete: true,
+    };
+    let billing = listed(&["src/billing/a.rs"]);
     let head = "0123456789abcdef";
     let on = |commit: &str, runs: Vec<CheckRun>| Report {
         commit: commit.into(),
@@ -211,9 +215,15 @@ fn the_merge_holds_for_touched_promises_that_did_not_pass() {
         merge_hold(&read, &billing, head, Some(&older)),
         [(charge.to_owned(), Unmet::NotRun)]
     );
-    assert!(merge_hold(&read, &files(&["README.md"]), head, None).is_empty());
+    assert!(merge_hold(&read, &listed(&["README.md"]), head, None).is_empty());
     let allow = parse(&FILE.replace("merge: hold", "merge: allow"));
     assert!(merge_hold(&allow, &billing, head, None).is_empty());
+    // A cut file list leaves no promise out (#3001).
+    let cut = crate::forge::pulls::PullFiles {
+        complete: false,
+        ..listed(&["README.md"])
+    };
+    assert!(!merge_hold(&read, &cut, head, None).is_empty());
 }
 
 #[test]

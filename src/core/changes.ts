@@ -29,6 +29,7 @@ export const CHANGE_COMMANDS: ReadonlySet<string> = new Set([
   "adopt_repo",
   "set_release_focus",
   "set_release_focus_overflow",
+  "release_focus_admit",
   "release_cut",
   "release_create",
   "release_assign",

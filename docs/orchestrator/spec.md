@@ -471,7 +471,7 @@ The dispatcher starts one session per issue; `next`/`done` of today's daemon are
    system stored at its setup, `hosts[].platform`), `os_mismatch` (the named host,
    or every host of the `host:` platform, runs another system than `os:`), `test_machine` (the
    named host is a test machine, which never runs an AI worker), `offline` (set up but
-   does not answer), `machine_paused` (answers, but paused after a failed start until its retry,
+   does not answer), `sleeping` (asleep or waking), `machine_paused` (answers, but paused after a failed start until its retry,
    #982), `disk_low` (answers, but its disk is nearly full, #970; neither of the two reads as
    offline, #1643), `build_budget` (answers, but the build a worker of the issue's
    repository would make does not fit there above what stays free for the user, or within a build
@@ -841,16 +841,17 @@ dependent ones only after their prerequisites (5.4).
   scrollback, feeds output to hang and limit detection, accepts input, streams to the app, and lets
   `gitoodo attach <issue>` (local or `ssh host gitoodo attach 42`) attach; the most recently active
   viewer sets the terminal size. Workers keep running when SSH drops or the main host sleeps.
-- Sleep lock (#2536, `keep_awake`): while the computer is a worker computer, the satellite keeps it
-  from idle sleep, on battery too; the display may turn off. macOS holds a
+- Sleep lock (#2536, #2819, `keep_awake`): the satellite keeps its computer from idle sleep only
+  while a job runs there (a worker process, or a desktop turn on its desktop), on battery too; the
+  display may turn off. A main host listing, polling or subscribing takes no lock. macOS holds a
   `PreventUserIdleSystemSleep` assertion (`pmset -g assertions`), Windows a
   `PowerRequestSystemRequired` request, never a display request (`powercfg /requests`, SYSTEM),
   Linux a logind `sleep:idle` inhibitor through `systemd-inhibit` (`systemd-inhibit --list`);
-  without logind it holds nothing and logs why. It counts as a worker computer while a main host
-  is subscribed, a worker runs there, or a main host reported, claimed or started a worker within
-  the last 7 days. Removing the computer (app or `gitoodo host remove`) records a drop that ends
-  with `Retire`; the lock ends as soon as the computer gets it (until a main host uses it again).
-  It also ends with the service.
+  without logind it holds nothing and logs why. It also ends with the service.
+- Sleeping satellites (#2819): background checks are passive (no Wake-on-LAN), the subscription
+  pauses while no worker is there, and the app shows the machine as asleep instead of a fault.
+  Only demand wakes it: a ready issue no awake machine has a place for, a desktop check, or "Wake
+  now" ([satellites](satellites.md#sleeping-machines-2819)).
 - Delivery from a satellite (#582): `gitoodo worker push|pr` there sends the assigned branch as a git
   bundle (commits beyond `origin/<base>`, at most 16 MiB) over the satellite's subscribe connection
   (`DeliverForward`/`DeliverDone`, like questions). The main host checks that the satellite holds the

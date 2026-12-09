@@ -531,10 +531,19 @@ impl PlannedMilestone {
 pub async fn planned_milestone(
     adapter: &dyn ForgeAdapter,
     full_name: &str,
+    tag_prefix: &str,
 ) -> Result<PlannedMilestone, AnswerError> {
     let target = find_repo(adapter, full_name).await?;
     match adapter.milestones(&target).await {
-        Ok(milestones) => Ok(PlannedMilestone::of(&milestones)),
+        Ok(milestones) => {
+            use crate::orchestration::{published, release};
+            let upcoming = published::upcoming_of(adapter, &target, tag_prefix, &milestones).await;
+            Ok(PlannedMilestone {
+                // Every open release counts, also a published one.
+                open: release::open_releases(&milestones).count(),
+                ..PlannedMilestone::of(&upcoming)
+            })
+        }
         Err(err) => Err(SnapshotError::from_forge(err, adapter).await.into()),
     }
 }

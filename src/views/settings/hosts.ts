@@ -3,6 +3,7 @@
 import {
   hostErrorReason,
   type DesktopUse,
+  type HostProbe,
   type HostState,
   type MachineFacts,
 } from "../../core/hostsApi";
@@ -10,21 +11,24 @@ import type {
   AgentKind,
   DispatcherStatus,
   DispatcherStatusReply,
+  HostSleep,
   LoginUnavailable,
   MachineUpdate,
   MachineUpdatePhase,
 } from "../../core/types";
 import type { AgentId, UnreachCause } from "../../core/hostsApi";
+import type { SleepState } from "../../core/hostSleep";
 import type { MessageKey } from "../../i18n";
 
 /** What a row shows while (or after) the host is contacted. */
 export type Probe =
-  | { readonly phase: "checking" }
+  | { readonly phase: "checking" | "waking" }
+  | { readonly phase: "sleeping"; readonly wakeable?: boolean }
   | { readonly phase: "done"; readonly state: HostState }
   | { readonly phase: "failed"; readonly reason: string | null; readonly message: string };
 
 export type Chip =
-  "checking" | "online" | "mismatch" | "updating" | "missing" | "offline" | "error";
+  SleepState | "checking" | "online" | "mismatch" | "updating" | "missing" | "offline" | "error";
 
 /**
  * Who keeps a machine's build current (#1181): the dispatcher by itself (`auto`), the user
@@ -81,9 +85,20 @@ export function upkeepProblem(upkeep: Upkeep): {
   return { reason, message: update.message ?? "" };
 }
 
-export function chipOf(probe: Probe, upkeep: Upkeep = MANUAL): Chip {
-  if (probe.phase === "checking") return "checking";
+export function checkedProbe(result: HostProbe): Probe {
+  if (result.state === "sleeping") {
+    return result.wakeable === undefined
+      ? { phase: "sleeping" }
+      : { phase: "sleeping", wakeable: result.wakeable };
+  }
+  if (result.state === "waking") return { phase: "waking" };
+  return { phase: "done", state: result };
+}
+
+export function chipOf(probe: Probe, upkeep: Upkeep = MANUAL, sleep?: SleepState): Chip {
+  if (sleep !== undefined) return sleep;
   if (probe.phase === "failed") return "error";
+  if (probe.phase !== "done") return probe.phase;
   switch (probe.state.state) {
     case "online":
       return "online";
@@ -104,6 +119,8 @@ export function chipOf(probe: Probe, upkeep: Upkeep = MANUAL): Chip {
 
 export const CHIP_LABELS: Readonly<Record<Chip, MessageKey>> = {
   checking: "hosts.stateChecking",
+  sleeping: "hosts.stateSleeping",
+  waking: "hosts.stateWaking",
   online: "hosts.stateOnline",
   mismatch: "hosts.stateMismatch",
   updating: "hosts.stateUpdating",
@@ -114,6 +131,7 @@ export const CHIP_LABELS: Readonly<Record<Chip, MessageKey>> = {
 
 /** Every reason `src-tauri/src/hosts.rs` names, with its title. */
 const ERROR_TITLES: Readonly<Record<string, MessageKey>> = {
+  wake_failed: "hosts.errWakeFailed",
   unsupported: "hosts.errUnsupported",
   invalid_name: "hosts.errInvalidName",
   invalid_target: "hosts.errInvalidTarget",
@@ -238,6 +256,125 @@ export function stateReason(state: HostState): string | null {
 /** Why a state that is not online was not reached (#2538); `null` where it does not say. */
 export function stateCause(state: HostState): UnreachCause | null {
   return state.state === "unreachable" ? (state.cause ?? null) : null;
+}
+
+interface HostProblem {
+  readonly reason: string | null;
+  readonly message: string;
+  readonly cause?: UnreachCause | null;
+}
+
+/** The problem a finished probe stands for, if the host is not online. */
+function probeProblem(probe: Probe): HostProblem | null {
+  if (probe.phase === "failed") return { reason: probe.reason, message: probe.message };
+  if (probe.phase !== "done") return null;
+  const message = stateMessage(probe.state);
+  return message === null
+    ? null
+    : { reason: stateReason(probe.state), message, cause: stateCause(probe.state) };
+}
+
+/**
+ * What a row's problem box shows: a sleeping or waking machine hides passive reachability,
+ * upkeep and desktop rollout errors, while errors of manual actions on the row (saving a
+ * setting, removing the machine) remain visible (`wake_failed` has its own quiet status line
+ * while resting).
+ */
+export function rowProblem({
+  resting,
+  outdated,
+  problem,
+  upkeep,
+  probe,
+  desktop,
+}: {
+  readonly resting: boolean;
+  readonly outdated: boolean;
+  readonly problem: HostProblem | null;
+  readonly upkeep: Upkeep;
+  readonly probe: Probe;
+  readonly desktop: HostProblem | null;
+}): HostProblem | null {
+  const activeProblem =
+    problem?.reason === "wake_failed" &&
+    probe.phase === "done" &&
+    probe.state.state !== "unreachable"
+      ? null
+      : problem;
+  if (resting) return activeProblem?.reason === "wake_failed" ? null : activeProblem;
+  return (
+    activeProblem ?? (outdated ? upkeepProblem(upkeep) : null) ?? probeProblem(probe) ?? desktop
+  );
+}
+
+function sleepCompatibleProbe(probe: Probe): boolean {
+  if (probe.phase === "done") {
+    if (probe.state.state !== "unreachable") return false;
+    const { cause } = probe.state;
+    return cause === undefined || cause === "no_answer" || cause === "name_unresolved";
+  }
+  return probe.phase !== "failed" || probe.reason === null || probe.reason === "unreachable";
+}
+
+function isWakeable(probe: Probe, fleetSleep?: HostSleep): boolean {
+  if (fleetSleep?.wakeable !== undefined) return fleetSleep.wakeable;
+  if (probe.phase === "sleeping" && probe.wakeable !== undefined) return probe.wakeable;
+  return true;
+}
+
+/** Whether a finished probe shows the machine is no longer stuck after a failed wake. */
+export function clearsWakeFailure(probe: Probe): boolean {
+  if (probe.phase === "sleeping" || probe.phase === "waking") return true;
+  if (probe.phase !== "done") return false;
+  return !sleepCompatibleProbe(probe);
+}
+
+/**
+ * Reconciles a rejected `hosts_wake` call with the immediate passive follow-up probe: if the
+ * machine is already online (or answered with a non-unreachable state), no `wake_failed` problem
+ * is recorded.
+ */
+export function afterFailedWakeCall(
+  failed: { readonly message: string },
+  found: Probe,
+): {
+  readonly probe: Probe;
+  readonly wakeFailed: boolean;
+  readonly problem: { readonly reason: "wake_failed"; readonly message: string } | null;
+} {
+  if (found.phase === "done") {
+    if (found.state.state !== "unreachable") {
+      return { probe: found, wakeFailed: false, problem: null };
+    }
+    const probe: Probe =
+      failed.message === ""
+        ? found
+        : { phase: "done", state: { ...found.state, message: failed.message } };
+    return { probe, wakeFailed: !clearsWakeFailure(probe), problem: null };
+  }
+  return {
+    probe: found,
+    wakeFailed: true,
+    problem: { reason: "wake_failed", message: failed.message },
+  };
+}
+
+/**
+ * Whether a row offers "Wake now": while waking, while sleeping with a usable Wake-on-LAN plan,
+ * and after a failed wake attempt as long as the machine is wakeable and still does not answer.
+ */
+export function wakeOffered(
+  chip: Chip,
+  probe: Probe,
+  fleetSleep?: HostSleep,
+  localWakeFailed = false,
+): boolean {
+  if (chip === "waking") return true;
+  if (!isWakeable(probe, fleetSleep)) return false;
+  if (chip === "sleeping") return true;
+  if (chip !== "offline" && chip !== "error") return false;
+  if (fleetSleep?.wake_failed !== true && !localWakeFailed) return false;
+  return sleepCompatibleProbe(probe);
 }
 
 /** "This machine" on every system: the wording stays the same on macOS, Windows and Linux. */

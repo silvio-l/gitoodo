@@ -26,6 +26,7 @@ import {
   hostCarryLeaving,
   type CarryLeaving,
   hostsList,
+  hostsWake,
   localHostAliasAdd,
   localHostAliasRemove,
   localHostRename,
@@ -39,7 +40,8 @@ import {
   type LocalHost,
   type UnknownHostLabel,
 } from "../../core/hostsApi";
-import type { DesktopPermission } from "../../core/api";
+import { dispatcherStatus, type DesktopPermission } from "../../core/api";
+import { sleepingHosts, sleepState, type SleepState } from "../../core/hostSleep";
 import { LOCAL_ROW_ID, LocalHostRow, UnknownLabels } from "./LocalHostParts";
 import { LOCALES, formatAge, formatDateTime, lang, t } from "../../i18n";
 import { desktopSystem, permissionName } from "./DesktopControl";
@@ -54,6 +56,7 @@ import {
   DesktopUseField,
   MaxWorkersField,
   ProblemNote,
+  WakeHostButton,
   RoleField,
   desktopUseLabel,
   type Problem,
@@ -68,29 +71,31 @@ import { HostCiRunner } from "./HostCiRunner";
 import { CARRY_EXPIRY_DAYS } from "./hostCarryModel";
 import { takeHostSetup } from "./hostSetupRequest";
 import { Chip, type ChipTone } from "../../ui/Chip";
+import { useFocusRescue } from "../../ui/focusRescue";
 import {
   CHIP_LABELS,
+  afterFailedWakeCall,
   autoWorkers,
   chipOf,
+  checkedProbe,
+  clearsWakeFailure,
   failureOf,
   hostSlug,
   installOffered,
   machineFacts,
   memoryKnown,
-  stateMessage,
+  rowProblem,
   stateVersion,
-  stateReason,
-  stateCause,
   signedOutAgents,
   upkeepOf,
-  upkeepProblem,
+  wakeOffered,
   withoutHost,
   withoutRemoved,
   type Probe,
   type Upkeep,
 } from "./hosts";
 import { useDispatcherStatus } from "../shell/useDispatcherStatus";
-import type { AccountConfig, DispatcherStatus } from "../../core/types";
+import type { AccountConfig, DispatcherStatus, HostSleep } from "../../core/types";
 import { Button } from "../../ui/Button";
 import { EmptyState } from "../../ui/EmptyState";
 import { Card } from "../../ui/Card";
@@ -117,7 +122,7 @@ type Load =
     };
 
 /** What one row is doing right now: `agents` saves the agent switches. */
-type Work = "install" | "remove" | "limit" | "agents";
+type Work = "install" | "remove" | "limit" | "agents" | "wake";
 
 /**
  * Scrolls only the pane that holds `el`, so the app shell around it stays put (`scrollIntoView`
@@ -194,6 +199,7 @@ export function HostsPage({ onBack, settings }: PageProps) {
   const [probes, setProbes] = useState<Readonly<Record<string, Probe>>>({});
   const [work, setWork] = useState<Readonly<Record<string, Work>>>({});
   const [problems, setProblems] = useState<Readonly<Record<string, Problem>>>({});
+  const [wakeFailed, setWakeFailed] = useState<Readonly<Record<string, true>>>({});
   const [confirming, setConfirming] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   // Where focus goes once the page has rendered (#1336): opening or closing a confirmation,
@@ -268,8 +274,16 @@ export function HostsPage({ onBack, settings }: PageProps) {
     setProbes((all) => ({ ...all, [name]: { phase: "checking" } }));
     return hostProbe(name).then(
       (state): Probe => {
-        const done: Probe = { phase: "done", state };
+        const done = checkedProbe(state);
         setProbes((all) => ({ ...all, [name]: done }));
+        if (clearsWakeFailure(done)) {
+          setWakeFailed((all) => withEntry(all, name, null));
+        }
+        if (done.phase === "done" && done.state.state !== "unreachable") {
+          setProblems((all) =>
+            all[name]?.reason === "wake_failed" ? withEntry(all, name, null) : all,
+          );
+        }
         return done;
       },
       (err: unknown): Probe => {
@@ -280,43 +294,46 @@ export function HostsPage({ onBack, settings }: PageProps) {
     );
   }, []);
 
+  const refreshDetails = useCallback((host: HostEntry, found: Probe) => {
+    // An outdated machine answers too: its agents are checked over ssh, not its service.
+    if (found.phase !== "done" || machineFacts(found.state) === null) return;
+    const { name, checked } = host;
+    if (checked === null || Date.now() - checked.checked_at * 1000 >= AGENTS_STALE_MS) {
+      hostAgentsCheck(name).then(
+        (fresh) => {
+          patchHostRef.current(name, { checked: fresh });
+        },
+        () => {
+          // The row keeps its last result; the next round tries again.
+        },
+      );
+    }
+    // Permissions granted or revoked there show up without a button.
+    if (host.desktop?.version !== undefined) {
+      hostDesktopPermissions(name, false).then(
+        (permissions) => {
+          patchHostRef.current(name, {
+            desktop: withPermissions(host.desktop, permissions),
+          });
+        },
+        () => {
+          // Unreadable now: the row keeps its last state until the next round.
+        },
+      );
+    }
+  }, []);
+
   /**
    * Reachability and version, then the coding agents when their last check is older than
    * [`AGENTS_STALE_MS`]; a machine that cannot be reached skips the agents.
    */
   const refresh = useCallback(
     (host: HostEntry) => {
-      const { name } = host;
-      void probe(name).then((found) => {
-        // An outdated machine answers too: its agents are checked over ssh, not its service.
-        if (found.phase !== "done" || machineFacts(found.state) === null) return;
-        const checked = host.checked;
-        if (checked === null || Date.now() - checked.checked_at * 1000 >= AGENTS_STALE_MS) {
-          hostAgentsCheck(name).then(
-            (fresh) => {
-              patchHostRef.current(name, { checked: fresh });
-            },
-            () => {
-              // The row keeps its last result; the next round tries again.
-            },
-          );
-        }
-        // Permissions granted or revoked there show up without a button.
-        if (host.desktop?.version !== undefined) {
-          hostDesktopPermissions(name, false).then(
-            (permissions) => {
-              patchHostRef.current(name, {
-                desktop: withPermissions(host.desktop, permissions),
-              });
-            },
-            () => {
-              // Unreadable now: the row keeps its last state until the next round.
-            },
-          );
-        }
+      void probe(host.name).then((found) => {
+        refreshDetails(host, found);
       });
     },
-    [probe],
+    [probe, refreshDetails],
   );
 
   const reload = useCallback(() => {
@@ -343,6 +360,26 @@ export function HostsPage({ onBack, settings }: PageProps) {
   }, [refresh, scanLabels]);
 
   useEffect(reload, [reload]);
+
+  // A passive probe skips a sleeping machine. Refresh its details as soon as the fleet
+  // reports that the machine answered or ran out of wake attempts.
+  const asleep = useRef<readonly string[]>([]);
+  useEffect(() => {
+    if (dispatcher === undefined || dispatcher === null) return;
+    const sleeping = sleepingHosts(dispatcher.host_sleep).map(({ host }) => host);
+    const previous = asleep.current;
+    asleep.current = sleeping;
+    if (load.state !== "ready") return;
+    for (const host of load.hosts) {
+      if (
+        previous.includes(host.name) &&
+        !sleeping.includes(host.name) &&
+        work[host.name] !== "wake"
+      ) {
+        refresh(host);
+      }
+    }
+  }, [dispatcher, load, refresh, work]);
   // Checks itself (no button): every few minutes while the page is open.
   useEffect(() => {
     const timer = window.setInterval(reload, RECHECK_MS);
@@ -355,7 +392,12 @@ export function HostsPage({ onBack, settings }: PageProps) {
   // "Updating automatically …" instead of flashing "Checking"), so "Current" follows soon.
   const updatingNames = Object.entries(probes)
     .filter(
-      ([name, p]) => chipOf(p, upkeepOf(watch.orchestrator, watch.reply, name)) === "updating",
+      ([name, p]) =>
+        chipOf(
+          p,
+          upkeepOf(watch.orchestrator, watch.reply, name),
+          sleepState(dispatcher?.host_sleep?.[name]),
+        ) === "updating",
     )
     .map(([name]) => name)
     .sort()
@@ -366,7 +408,7 @@ export function HostsPage({ onBack, settings }: PageProps) {
       for (const name of updatingNames.split("\n")) {
         hostProbe(name).then(
           (state) => {
-            setProbes((all) => ({ ...all, [name]: { phase: "done", state } }));
+            setProbes((all) => ({ ...all, [name]: checkedProbe(state) }));
           },
           () => {
             // The next round or the regular check tells.
@@ -660,6 +702,46 @@ export function HostsPage({ onBack, settings }: PageProps) {
     setProblems((all) => withEntry(all, name, next));
   };
 
+  const wake = async (name: string) => {
+    setRowWork(name, "wake");
+    setRowProblem(name, null);
+    setStatus(null);
+    try {
+      const result = await hostsWake(name);
+      const done = checkedProbe(result);
+      setProbes((all) => ({ ...all, [name]: done }));
+      setWakeFailed((all) =>
+        withEntry(
+          all,
+          name,
+          done.phase === "done" && done.state.state === "unreachable" ? true : null,
+        ),
+      );
+      const host = load.state === "ready" ? load.hosts.find((h) => h.name === name) : undefined;
+      if (host !== undefined) refreshDetails(host, done);
+    } catch (err) {
+      const failed = failureOf(err);
+      const found = await probe(name);
+      const outcome = afterFailedWakeCall(failed, found);
+      setProbes((all) => ({ ...all, [name]: outcome.probe }));
+      setWakeFailed((all) => withEntry(all, name, outcome.wakeFailed ? true : null));
+      setRowProblem(name, outcome.problem);
+      if (outcome.probe.phase === "done" && outcome.probe.state.state !== "unreachable") {
+        const host = load.state === "ready" ? load.hosts.find((h) => h.name === name) : undefined;
+        if (host !== undefined) refreshDetails(host, outcome.probe);
+      }
+    } finally {
+      if (watch.orchestrator === true) {
+        try {
+          watch.update(await dispatcherStatus());
+        } catch {
+          // The regular status poll will catch up.
+        }
+      }
+      setRowWork(name, null);
+    }
+  };
+
   const [updatingAll, setUpdatingAll] = useState(false);
 
   const install = (name: string, appVersion: string): Promise<void> => {
@@ -668,7 +750,8 @@ export function HostsPage({ onBack, settings }: PageProps) {
     setStatus(t("hosts.installing", { name }));
     return hostInstall(name)
       .then(async (state) => {
-        setProbes((all) => ({ ...all, [name]: { phase: "done", state } }));
+        setProbes((all) => ({ ...all, [name]: checkedProbe(state) }));
+        setWakeFailed((all) => withEntry(all, name, null));
         const checked = await hostAgentsCheck(name);
         patchHost(name, { checked });
         setStatus(
@@ -731,7 +814,8 @@ export function HostsPage({ onBack, settings }: PageProps) {
     if (out.state !== null && plan.target !== null) {
       const { ssh, port } = plan.target;
       const state = out.state;
-      setProbes((all) => ({ ...all, [name]: { phase: "done", state } }));
+      setProbes((all) => ({ ...all, [name]: checkedProbe(state) }));
+      setWakeFailed((all) => withEntry(all, name, null));
       patchHost(name, { ssh, port });
     }
     if (!out.ok) return failureOf(out.error);
@@ -750,6 +834,7 @@ export function HostsPage({ onBack, settings }: PageProps) {
       setProbes((all) => renameKey(all, name, to));
       setWork((all) => renameKey(all, name, to));
       setProblems((all) => renameKey(all, name, to));
+      setWakeFailed((all) => renameKey(all, name, to));
       scanLabels();
     }
     setStatus(
@@ -800,6 +885,7 @@ export function HostsPage({ onBack, settings }: PageProps) {
       () => {
         setRowWork(name, null);
         setConfirming(null);
+        setWakeFailed((all) => withEntry(all, name, null));
         // The next machine's remove button, the previous one's at the end, else "Add".
         const names = load.state === "ready" ? load.hosts.map((h) => h.name) : [];
         const at = names.indexOf(name);
@@ -848,7 +934,9 @@ export function HostsPage({ onBack, settings }: PageProps) {
       .filter((name) => {
         const p = probes[name];
         return (
-          p !== undefined && chipOf(p, upkeep(name)) === "mismatch" && work[name] === undefined
+          p !== undefined &&
+          chipOf(p, upkeep(name), sleepState(dispatcher?.host_sleep?.[name])) === "mismatch" &&
+          work[name] === undefined
         );
       }) ?? [];
 
@@ -975,6 +1063,12 @@ export function HostsPage({ onBack, settings }: PageProps) {
                       appVersion={ready.appVersion}
                       probe={probes[host.name] ?? { phase: "checking" }}
                       upkeep={upkeep(host.name)}
+                      sleep={sleepState(dispatcher?.host_sleep?.[host.name])}
+                      fleetSleep={dispatcher?.host_sleep?.[host.name]}
+                      wakeFailed={wakeFailed[host.name] === true}
+                      onWake={() => {
+                        void wake(host.name);
+                      }}
                       work={work[host.name] ?? null}
                       problem={problems[host.name] ?? null}
                       fault={faultText(dispatcher, host.name)}
@@ -1124,18 +1218,19 @@ const CHIP_TONES: Record<ReturnType<typeof chipOf>, ChipTone> = {
   offline: "error",
   error: "error",
   checking: "neutral",
+  sleeping: "neutral",
+  waking: "neutral",
 };
 
 function StateChip({
   probe,
-  upkeep,
+  chip,
   testId,
 }: {
   readonly probe: Probe;
-  readonly upkeep: Upkeep;
+  readonly chip: ReturnType<typeof chipOf>;
   readonly testId: string;
 }) {
-  const chip = chipOf(probe, upkeep);
   // The version is a detail on demand: the chip says whether the machine is current.
   const version = probe.phase === "done" ? stateVersion(probe.state) : null;
   return (
@@ -1144,6 +1239,8 @@ function StateChip({
       className={`automation-chip host-chip host-chip--${chip}`}
       data-testid={`${testId}-state`}
       data-state={chip}
+      aria-live="polite"
+      tabIndex={-1}
       {...(version === null ? {} : { title: `Gitoodo ${version}` })}
     >
       {chip === "online" && <Icon name="check" />}
@@ -1162,6 +1259,7 @@ function StateChip({
 function setupNeeded(host: HostEntry, probe: Probe, upkeep: Upkeep): boolean {
   if (probe.phase === "checking") return false;
   if (probe.phase === "failed") return true;
+  if (probe.phase !== "done") return false;
   const state = probe.state;
   if (state.state !== "online") return installOffered(state, upkeep);
   const hasDesktop = desktopSystem(state.os) !== null;
@@ -1191,16 +1289,6 @@ function desktopProblem(host: HostEntry): Problem | null {
     reason: record.needs_permission === true ? "desktop_permission" : "desktop_update",
     message: record.error,
   };
-}
-
-/** The problem a finished probe stands for, if the host is not online. */
-function probeProblem(probe: Probe): Problem | null {
-  if (probe.phase === "checking") return null;
-  if (probe.phase === "failed") return { reason: probe.reason, message: probe.message };
-  const message = stateMessage(probe.state);
-  return message === null
-    ? null
-    : { reason: stateReason(probe.state), message, cause: stateCause(probe.state) };
 }
 
 function HostFacts({
@@ -1255,11 +1343,15 @@ function faultText(
   return { text: problemText(problem, undefined, params), detail: readableReason(fault.reason) };
 }
 
-function HostRow({
+export function HostRow({
   host,
   appVersion,
   probe,
   upkeep,
+  sleep,
+  fleetSleep,
+  wakeFailed,
+  onWake,
   work,
   problem,
   fault,
@@ -1313,6 +1405,10 @@ function HostRow({
   readonly appVersion: string;
   readonly probe: Probe;
   readonly upkeep: Upkeep;
+  readonly sleep: SleepState | undefined;
+  readonly fleetSleep?: HostSleep | undefined;
+  readonly wakeFailed?: boolean | undefined;
+  readonly onWake: () => void;
   readonly work: Work | null;
   readonly problem: Problem | null;
   /** Why new workers do not start there, with what to do; replaces "set up". */
@@ -1343,23 +1439,37 @@ function HostRow({
   const testId = hostTestId(name);
   // "Checked 2 days ago" stays current while the page is open.
   const now = useNow(60_000);
-  const checking = probe.phase === "checking";
+  const chip = chipOf(probe, upkeep, work === "wake" ? "waking" : sleep);
+  const resting = chip === "sleeping" || chip === "waking";
+  const canWake = wakeOffered(chip, probe, fleetSleep, wakeFailed === true);
+  const checking = !resting && probe.phase === "checking";
   const busy = work !== null || checking;
-  const chip = chipOf(probe, upkeep);
+  const rescueWakeFocus = useFocusRescue(canWake, () =>
+    document.querySelector<HTMLElement>(`[data-testid="${testId}-state"]`),
+  );
   // Another build or version runs there and Gitoodo does not (or no longer) update it by
   // itself: the button updates it, and the problem box says what the automatic update hit.
   const outdated = chip === "mismatch";
-  const shown =
-    problem ??
-    (outdated ? upkeepProblem(upkeep) : null) ??
-    probeProblem(probe) ??
-    desktopProblem(host);
-  const needsInstall = setupNeeded(host, probe, upkeep);
-  const setUp = probe.phase === "done" && probe.state.state === "online" && !needsInstall;
+  const shown = rowProblem({
+    resting,
+    outdated,
+    problem,
+    upkeep,
+    probe,
+    desktop: desktopProblem(host),
+  });
+  const needsInstall = !resting && setupNeeded(host, probe, upkeep);
+  const setUp =
+    !resting && probe.phase === "done" && probe.state.state === "online" && !needsInstall;
   // A test machine never runs an agent: no agents, sign-ins or worker count to show there.
   const test = isTestMachine(host);
   return (
-    <li className="automation-row" aria-busy={busy} data-testid={testId} data-state={chip}>
+    <li
+      className="automation-row"
+      aria-busy={busy && chip !== "waking"}
+      data-testid={testId}
+      data-state={chip}
+    >
       <div className="automation-row__head">
         <span className="list-row__text host-row__text">
           <span className="list-row__label" data-testid={`${testId}-name`}>
@@ -1384,7 +1494,7 @@ function HostRow({
             <Icon name="pencil" />
           </button>
         )}
-        <StateChip probe={probe} upkeep={upkeep} testId={testId} />
+        <StateChip probe={probe} chip={chip} testId={testId} />
       </div>
       {edit.open && (
         <HostEditForm
@@ -1408,7 +1518,7 @@ function HostRow({
           }}
         />
       ))}
-      {probe.phase === "done" && <HostFacts state={probe.state} testId={testId} />}
+      {!resting && probe.phase === "done" && <HostFacts state={probe.state} testId={testId} />}
       <div className="host-fields">
         <RoleField
           testId={`${testId}-role`}
@@ -1512,7 +1622,8 @@ function HostRow({
           </p>
         )}
       {/* Installed already, the switch waits for the workers there (the chip says the rest). */}
-      {probe.phase === "done" &&
+      {!resting &&
+        probe.phase === "done" &&
         probe.state.state === "version_mismatch" &&
         probe.state.updating === true &&
         !(upkeep.kind === "auto" && upkeep.building === true) &&
@@ -1532,6 +1643,11 @@ function HostRow({
           data-testid={`${testId}-installing`}
         >
           {t("hosts.installing", { name })}
+        </p>
+      )}
+      {resting && problem?.reason === "wake_failed" && work === null && (
+        <p className="settings-switch__hint" role="status" title={problem.message}>
+          {t("hosts.errWakeFailed")}
         </p>
       )}
       {shown !== null && work === null && !checking && (
@@ -1557,6 +1673,16 @@ function HostRow({
       )}
       {!confirming && (
         <div className="automation-actions">
+          {canWake && (
+            <WakeHostButton
+              busy={work !== null || chip === "waking"}
+              onWake={() => {
+                rescueWakeFocus();
+                onWake();
+              }}
+              testId={testId}
+            />
+          )}
           {needsInstall && (
             <Button
               variant="primary"

@@ -69,14 +69,17 @@ pub fn app_server_args(mcp_servers: &[McpServer]) -> Vec<String> {
 /// key is ever added).
 #[must_use]
 pub fn app_server_command(config: &AgentConfig) -> Command {
-    let mut command = Command::new(&config.program);
+    let shim = super::win_shim::direct(&config.program);
+    let mut command = Command::new(&shim.program);
     command
+        .args(&shim.args)
         .args(app_server_args(&config.mcp_servers))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .kill_on_drop(true);
     env::apply(&mut command, config.env.clone());
+    shim.set_path(command.as_std_mut());
     if let Some(cwd) = &config.cwd {
         command.current_dir(cwd);
     }
@@ -305,8 +308,10 @@ const MAX_PAGES: u64 = 20;
 /// # Errors
 /// Codex cannot be started, ends early, answers with an error or takes longer than 20 s.
 pub async fn list_models(program: &std::path::Path) -> Result<Vec<ListedModel>, String> {
-    let mut command = Command::new(program);
+    let shim = super::win_shim::direct(program);
+    let mut command = Command::new(&shim.program);
     command
+        .args(&shim.args)
         .args(app_server_args(&[]))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -316,6 +321,7 @@ pub async fn list_models(program: &std::path::Path) -> Result<Vec<ListedModel>, 
         &mut command,
         super::detect::launch_env(program, &super::detect::search_dirs()),
     );
+    shim.set_path(command.as_std_mut());
     let mut child = command
         .spawn()
         .map_err(|e| format!("{} could not be started: {e}", program.display()))?;

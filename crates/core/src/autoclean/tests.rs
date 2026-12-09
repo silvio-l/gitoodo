@@ -1,7 +1,7 @@
 //! The engine against a scripted machine and temporary folders only: no real tool, no real
 //! home folder is ever touched.
 
-use super::system::{Cmd, Owner, Proc, Ran, System};
+use super::system::{Cmd, Host, Owner, Proc, Ran, System};
 use super::*;
 use std::sync::Mutex;
 use std::time::SystemTime;
@@ -1586,4 +1586,80 @@ fn build_output_in_temp_that_is_open_or_built_stays() {
     std::fs::write(s.temp.join("claude/young"), "x").unwrap();
     let _ = run_automatic_cleanup(&c, low(0), Mode::Real);
     assert!(live_target.exists());
+}
+
+/// A daemon of a finished run: out of its worker's process tree (parent `init`), working in
+/// the run's folder and holding a file there open.
+#[cfg(unix)]
+fn daemon_in(dir: &Path, marker: &Path) -> u32 {
+    let script = format!(
+        "perl -MPOSIX -e 'my ($d,$m)=@ARGV; fork && exit; POSIX::setsid(); fork && exit; \
+         chdir $d; open my $f, \">\", \"$d/server.log\"; \
+         open my $p, \">\", \"$m.tmp\"; print $p $$; close $p; rename \"$m.tmp\", $m; \
+         $SIG{{TERM}}=\"IGNORE\"; sleep 120' '{}' '{}'",
+        dir.display(),
+        marker.display()
+    );
+    let status = std::process::Command::new("/bin/sh")
+        .arg("-c")
+        .arg(script)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .unwrap();
+    assert!(status.success());
+    for _ in 0..200 {
+        if let Some(pid) = std::fs::read_to_string(marker)
+            .ok()
+            .and_then(|t| t.trim().parse().ok())
+        {
+            return pid;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    panic!("the daemon did not start");
+}
+
+#[cfg(unix)]
+fn pid_alive(pid: u32) -> bool {
+    let out = std::process::Command::new("/bin/ps")
+        .args(["-p", &pid.to_string(), "-o", "stat="])
+        .output()
+        .unwrap();
+    // A zombie is gone for this purpose.
+    let stat = String::from_utf8_lossy(&out.stdout);
+    !stat.trim().is_empty() && !stat.trim().starts_with('Z')
+}
+
+#[cfg(unix)]
+#[test]
+fn a_run_folder_goes_only_after_the_daemon_in_it_ended_and_a_persons_process_stays() {
+    let s = sandbox();
+    let runs = s.temp.join("gitoodo/runs");
+    // Case 1 of #2987: the folder carries its renamed name when the cleanup sees it.
+    let orphan = leftover(&runs, ".tmpwvlzXm", 1_000);
+    let outside = s.temp.join("elsewhere");
+    std::fs::create_dir_all(&outside).unwrap();
+    let daemon = daemon_in(&orphan, &s.temp.join("daemon.pid"));
+    let mut person = std::process::Command::new("/bin/sleep")
+        .arg("60")
+        .current_dir(&orphan)
+        .spawn()
+        .unwrap();
+    age(&orphan, 1);
+    let mut c = ctx(&s, &Host);
+    only(&mut c, &[Item::RunTemp]);
+    run_automatic_cleanup(&c, Reason::Scheduled, Mode::Real);
+    let daemon_left = pid_alive(daemon);
+    let person_left = person.try_wait().unwrap().is_none();
+    let _ = person.kill();
+    let _ = person.wait();
+    if daemon_left {
+        let _ = std::process::Command::new("/bin/kill")
+            .args(["-9", &daemon.to_string()])
+            .status();
+    }
+    assert!(!daemon_left, "the daemon ended");
+    assert!(person_left, "a person's process (it has a parent) stays");
 }

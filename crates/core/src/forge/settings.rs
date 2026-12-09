@@ -23,6 +23,8 @@ pub struct RepoSettings {
     pub required_checks_project_wide: Option<bool>,
     /// The repo runs CI (Gitea Actions / GitLab pipelines enabled); `None` when not reported.
     pub ci_enabled: Option<bool>,
+    /// GitLab uses a configured pipeline source in place of its default file.
+    pub custom_ci_config: bool,
 }
 
 /// Protection of one branch. `required_checks` is `None` when the forge does not report it; the
@@ -271,6 +273,7 @@ impl RepoAdmin<'_> {
                 can_manage_labels: v["permissions"]["push"].as_bool(),
                 required_checks_project_wide: None,
                 ci_enabled: v["has_actions"].as_bool(),
+                custom_ci_config: false,
             },
             ForgeKind::GitHub => RepoSettings {
                 default_branch: text("default_branch"),
@@ -280,6 +283,7 @@ impl RepoAdmin<'_> {
                 can_manage_labels: v["permissions"]["push"].as_bool(),
                 required_checks_project_wide: None,
                 ci_enabled: None,
+                custom_ci_config: false,
             },
             ForgeKind::GitLab => RepoSettings {
                 default_branch: text("default_branch"),
@@ -293,6 +297,9 @@ impl RepoAdmin<'_> {
                 ci_enabled: v["builds_access_level"]
                     .as_str()
                     .map(|level| level != "disabled"),
+                custom_ci_config: v["ci_config_path"].as_str().is_some_and(|path| {
+                    !matches!(path.trim(), "" | ".gitlab-ci.yml" | "./.gitlab-ci.yml")
+                }),
             },
         })
     }

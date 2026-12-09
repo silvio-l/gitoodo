@@ -63,13 +63,13 @@ pub fn focus_refresh_due(age: Option<Duration>) -> bool {
     age.is_none_or(|age| age >= FOCUS_REFRESH_AFTER)
 }
 
-/// Full names of `repos`, sorted case-insensitively, without duplicates: the order of every
-/// repo list the app shows.
+/// Full names of `repos`, sorted and deduplicated case-insensitively: the order of every
+/// repo list the app shows. The first spelling in sorted order is kept.
 #[must_use]
 pub fn sorted_names(repos: &[crate::model::Repo]) -> Vec<String> {
     let mut names: Vec<String> = repos.iter().map(|r| r.full_name.clone()).collect();
     names.sort_by_cached_key(|n| (n.to_lowercase(), n.clone()));
-    names.dedup();
+    names.dedup_by(|a, b| a.to_lowercase() == b.to_lowercase());
     names
 }
 
@@ -103,6 +103,25 @@ mod tests {
     #[test]
     fn a_renamed_case_is_the_same_repo() {
         assert!(diff(Some(&names(&["O/Repo"])), &names(&["o/repo"])).is_empty());
+    }
+
+    #[test]
+    fn sorted_names_deduplicates_case_variants_in_case_insensitive_order() {
+        let repos: Vec<_> = ["o/Äpfel", "o/Zulu", "o/alpha", "o/äpfel", "o/alpha"]
+            .into_iter()
+            .map(|name| crate::model::Repo {
+                full_name: name.to_owned(),
+                owner: "o".to_owned(),
+                forge_id: 0,
+                html_url: String::new(),
+                size_kb: None,
+            })
+            .collect();
+
+        assert_eq!(
+            sorted_names(&repos),
+            names(&["o/alpha", "o/Zulu", "o/Äpfel"])
+        );
     }
 
     #[test]

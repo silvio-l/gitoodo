@@ -431,6 +431,7 @@ const fn op_name(op: &Op) -> &'static str {
         Op::Overview(_) => "overview",
         Op::Feedback(_) => "feedback",
         Op::Remember(_) => "remember",
+        Op::MergeBlock(_) => "merge_block",
         Op::Unsupported => "unsupported",
     }
 }

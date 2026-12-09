@@ -3,7 +3,7 @@ import { hostsList, localHostAliasAdd, type LocalHost } from "../../core/hostsAp
 import { t, tp } from "../../i18n";
 import { Button } from "../../ui/Button";
 import { onlyBuildBudget, type HostWaitSummary } from "../dashboard/control";
-import { hostWaitReasonLines, platformLine } from "./hostWaitText";
+import { hostWaitReasonLines, platformLine, sleepWaitLines } from "./hostWaitText";
 import { BuildWaitHelp, useBuildWaitFacts } from "./BuildWaitHelp";
 import type { StorageSection } from "../../state/router";
 import { HOST_LABEL_PREFIX } from "../../core/hostName";
@@ -158,6 +158,11 @@ export function HostWaitHelp({
         </>
       )}
       {others.map((text) => (
+        <p key={text} className="host-wait-help__text">
+          {text}
+        </p>
+      ))}
+      {sleepWaitLines(summary.sleepWaits).map((text) => (
         <p key={text} className="host-wait-help__text">
           {text}
         </p>

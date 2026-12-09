@@ -112,6 +112,8 @@ pub struct HostCandidate {
     pub aliases: Vec<String>,
     /// Reachable (local, or SSH answered).
     pub online: bool,
+    /// A passive poll found the host asleep or its requested wake is in progress.
+    pub sleeping: bool,
     /// Paused after a failed start until its retry (#982): it answers, but takes no new worker
     /// for now.
     pub paused: bool,
@@ -454,6 +456,8 @@ pub enum WaitReason {
     TestMachine,
     /// The matching host is set up but does not answer.
     Offline,
+    /// The matching host is asleep or waking and cannot take work yet.
+    Sleeping,
     /// The matching host answers but is paused after a failed start until its retry (#982).
     /// Ends by itself; the machine's own notice says why it failed.
     MachinePaused,
@@ -499,12 +503,13 @@ pub enum WaitReason {
 
 impl WaitReason {
     /// Every reason, in check order.
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 19] = [
         Self::UnknownHost,
         Self::NoPlatform,
         Self::OsMismatch,
         Self::TestMachine,
         Self::Offline,
+        Self::Sleeping,
         Self::MachinePaused,
         Self::DiskLow,
         Self::BuildBudget,
@@ -529,6 +534,7 @@ impl WaitReason {
             Self::OsMismatch => "os_mismatch",
             Self::TestMachine => "test_machine",
             Self::Offline => "offline",
+            Self::Sleeping => "sleeping",
             Self::MachinePaused => "machine_paused",
             Self::DiskLow => "disk_low",
             Self::BuildBudget => "build_budget",
@@ -604,6 +610,7 @@ impl WaitReason {
             Self::OsMismatch => "the host runs another operating system".to_owned(),
             Self::TestMachine => "test machine: runs no AI workers".to_owned(),
             Self::Offline => "the host does not answer".to_owned(),
+            Self::Sleeping => "the host needs to wake up".to_owned(),
             Self::MachinePaused => {
                 "the host is paused after a failed start until its retry".to_owned()
             }
@@ -646,7 +653,11 @@ pub fn unmet(host: &HostCandidate, limits: &Limits) -> Option<WaitReason> {
     if host.test_machine {
         Some(WaitReason::TestMachine)
     } else if !host.online {
-        Some(WaitReason::Offline)
+        Some(if host.sleeping {
+            WaitReason::Sleeping
+        } else {
+            WaitReason::Offline
+        })
     } else if host.paused {
         Some(WaitReason::MachinePaused)
     } else if host.disk_low {
@@ -769,6 +780,7 @@ pub fn held_by<'a>(
     if !matches!(
         reason,
         WaitReason::Offline
+            | WaitReason::Sleeping
             | WaitReason::MachinePaused
             | WaitReason::DiskLow
             | WaitReason::BuildBudget
@@ -1232,15 +1244,17 @@ mod tests {
 
     #[test]
     fn every_wait_names_its_reason() {
-        let pinned = |host: &str| Constraint {
-            host: Some(host.to_owned()),
-            ..Constraint::default()
-        };
-        let on = |os: &str| Constraint {
-            os: Some(os.to_owned()),
-            ..Constraint::default()
-        };
+        let pinned = |host: &str| Constraint::from_labels(&[format!("host:{host}")]);
+        let on = |os: &str| Constraint::from_labels(&[format!("os:{os}")]);
         let full = host_capacity(8, &LIMITS);
+        let offline = HostCandidate {
+            online: false,
+            ..host("ubu", 8, 0)
+        };
+        let sleeping = HostCandidate {
+            sleeping: true,
+            ..offline.clone()
+        };
         let cases: Vec<(&str, Vec<HostCandidate>, Constraint, u32, WaitReason)> = vec![
             (
                 "unknown host",
@@ -1266,11 +1280,7 @@ mod tests {
             (
                 "named host on another os",
                 vec![this_machine(&["mac"])],
-                Constraint {
-                    os: Some("windows".into()),
-                    host: Some("mac".into()),
-                    ..Constraint::default()
-                },
+                Constraint::from_labels(&["os:windows", "host:mac"]),
                 0,
                 WaitReason::OsMismatch,
             ),
@@ -1286,13 +1296,17 @@ mod tests {
             ),
             (
                 "offline",
-                vec![HostCandidate {
-                    online: false,
-                    ..host("ubu", 8, 0)
-                }],
+                vec![offline],
                 pinned("ubu"),
                 0,
                 WaitReason::Offline,
+            ),
+            (
+                "sleeping",
+                vec![sleeping],
+                pinned("ubu"),
+                0,
+                WaitReason::Sleeping,
             ),
             (
                 "agent missing",

@@ -165,7 +165,7 @@ await build({
     target: "es2022",
     modulePreload: false,
     chunkSizeWarningLimit: 600,
-    rollupOptions: {
+    rolldownOptions: {
       input: {
         system: join(site, "src", "system", "system.ts"),
         hero: join(site, "src", "system", "hero.ts"),

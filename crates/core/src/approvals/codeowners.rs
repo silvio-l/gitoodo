@@ -341,7 +341,7 @@ mod tests {
 # Code owners
 
 *                    @acme/core
-/docs/               @alice @acme/docs   # docs team
+/manual/               @alice @acme/docs   # docs team
 *.md                 @alice
 
 /src/billing/        @bob @acme/finance
@@ -368,7 +368,7 @@ mod tests {
         assert_eq!(import.rules, 4);
 
         let docs = rule(&policy, 4);
-        assert_eq!(docs.paths, vec!["/docs/", "!*.md"]);
+        assert_eq!(docs.paths, vec!["/manual/", "!*.md"]);
         assert_eq!(docs.outcome.seats, 1);
         assert_eq!(docs.outcome.from, vec!["alice", "acme/docs"]);
 
@@ -380,16 +380,16 @@ mod tests {
         let all = rule(&policy, 3);
         assert_eq!(all.outcome.from, vec!["acme/core"]);
         assert!(all.covers("Cargo.toml"));
-        assert!(!all.covers("docs/guide.txt"));
+        assert!(!all.covers("manual/guide.txt"));
         assert!(!all.covers("README.md"));
         assert!(!all.covers("src/billing/pay.rs"));
         // A line without owners frees its files from earlier rules.
         assert!(!all.covers("src/legacy/old.rs"));
         // An untransferable line takes nothing out, so its files keep the earlier owners.
         assert!(all.covers("src/mail/send.rs"));
-        // `*.md` is later than `/docs/`, so it owns internal-notes.
-        assert!(!docs.covers("internal-notes"));
-        assert!(rule(&policy, 5).covers("internal-notes"));
+        // `*.md` is later than `/manual/`, so it owns manual/readme.md.
+        assert!(!docs.covers("manual/readme.md"));
+        assert!(rule(&policy, 5).covers("manual/readme.md"));
     }
 
     #[test]
@@ -412,15 +412,15 @@ mod tests {
 
     #[test]
     fn lines_of_a_skipped_section_header_keep_their_files_with_earlier_rules() {
-        let text = "[Docs] @@maintainer\n/docs/ @alice\n/docs/api/\n";
+        let text = "[Docs] @@maintainer\n/manual/ @alice\n/manual/api/\n";
         let (text, import) = starter(".gitlab/CODEOWNERS", text);
         let lines: Vec<(usize, SkipReason)> =
             import.skipped.iter().map(|s| (s.line, s.reason)).collect();
         assert_eq!(lines, vec![(1, SkipReason::Owner), (3, SkipReason::Owner)]);
         let policy = policy::parse(&text.unwrap()).unwrap();
         let docs = rule(&policy, 2);
-        assert_eq!(docs.paths, vec!["/docs/"]);
-        assert!(docs.covers("internal-notes"));
+        assert_eq!(docs.paths, vec!["/manual/"]);
+        assert!(docs.covers("manual/api/x.md"));
     }
 
     #[test]
@@ -461,26 +461,26 @@ mod tests {
 
     #[test]
     fn gitlab_sections_give_default_owners_and_keep_their_own_order() {
-        let text = "[Docs] @acme/docs\n/docs/\n\n^[Backend][2] @acme/backend\n/docs/api/\n";
+        let text = "[Docs] @acme/docs\n/manual/\n\n^[Backend][2] @acme/backend\n/manual/api/\n";
         let (text, _) = starter(".gitlab/CODEOWNERS", text);
         let policy = policy::parse(&text.unwrap()).unwrap();
         assert_eq!(policy.rules.len(), 2);
         let docs = rule(&policy, 2);
         assert_eq!(docs.outcome.from, vec!["acme/docs"]);
         // Sections apply side by side: the later section does not take files out.
-        assert!(docs.covers("internal-notes"));
+        assert!(docs.covers("manual/api/x.md"));
         assert_eq!(rule(&policy, 5).outcome.from, vec!["acme/backend"]);
     }
 
     #[test]
     fn section_names_may_hold_spaces() {
-        let text = "[Docs] @acme/docs\n/docs/\n\n^[Development Team][2] @acme/dev # devs\n/docs/api/\n/src/\n";
+        let text = "[Docs] @acme/docs\n/manual/\n\n^[Development Team][2] @acme/dev # devs\n/manual/api/\n/src/\n";
         let (text, import) = starter(".gitlab/CODEOWNERS", text);
         assert!(import.skipped.is_empty(), "{:?}", import.skipped);
         let policy = policy::parse(&text.unwrap()).unwrap();
         assert_eq!(policy.rules.len(), 3);
         // The new section does not take files out of the one before.
-        assert_eq!(rule(&policy, 2).paths, vec!["/docs/"]);
+        assert_eq!(rule(&policy, 2).paths, vec!["/manual/"]);
         assert_eq!(rule(&policy, 5).outcome.from, vec!["acme/dev"]);
         assert_eq!(rule(&policy, 6).outcome.from, vec!["acme/dev"]);
         // A pattern with a character class is still no section header.
@@ -492,11 +492,11 @@ mod tests {
     fn a_later_line_with_the_same_path_takes_its_files() {
         let (text, _) = starter(
             "CODEOWNERS",
-            "/docs/ @a\n/docs/ @b\n/src/legacy/ @x\n/src/legacy/\n",
+            "/manual/ @a\n/manual/ @b\n/src/legacy/ @x\n/src/legacy/\n",
         );
         let policy = policy::parse(&text.unwrap()).unwrap();
-        assert!(!rule(&policy, 1).covers("internal-notes"));
-        assert!(rule(&policy, 2).covers("internal-notes"));
+        assert!(!rule(&policy, 1).covers("manual/a.md"));
+        assert!(rule(&policy, 2).covers("manual/a.md"));
         assert!(!rule(&policy, 3).covers("src/legacy/old.rs"));
     }
 
@@ -518,13 +518,21 @@ mod tests {
     fn patterns_keep_their_code_owners_meaning() {
         let cases: [(&str, &[&str], &[&str]); 7] = [
             ("*.js", &["a.js", "src/x/b.js"], &["a.ts"]),
-            ("docs/", &["internal-notes", "src/internal-notes"], &["documents/a"]),
+            (
+                "manual/",
+                &["manual/a.md", "src/manual/b.md"],
+                &["documents/a"],
+            ),
             (
                 "/build/logs/",
                 &["build/logs/a", "build/logs/x/y"],
                 &["src/build/logs/a"],
             ),
-            ("docs/*", &["internal-notes"], &["internal-notes", "src/internal-notes"]),
+            (
+                "manual/*",
+                &["manual/a.md"],
+                &["manual/x/b.md", "src/manual/a.md"],
+            ),
             ("**/logs", &["logs/a", "x/y/logs/b"], &["blogs/a"]),
             (
                 "apps/github",
@@ -556,9 +564,9 @@ mod tests {
 
     #[test]
     fn disjoint_folders_do_not_list_each_other() {
-        let (text, _) = starter("CODEOWNERS", "/docs/ @a\n/src/ @b\n");
+        let (text, _) = starter("CODEOWNERS", "/manual/ @a\n/src/ @b\n");
         let policy = policy::parse(&text.unwrap()).unwrap();
-        assert_eq!(rule(&policy, 1).paths, vec!["/docs/"]);
+        assert_eq!(rule(&policy, 1).paths, vec!["/manual/"]);
     }
 
     #[test]

@@ -27,6 +27,25 @@ pub struct Green {
 pub struct Pull {
     pub at: i64,
     pub report: Report,
+    /// The last time a worker was sent back to run checks for it (#3002).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<Order>,
+    /// The head commit a person let merge although its promise checks are open (#3003); a new
+    /// commit is checked afresh.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waived: Option<String>,
+    /// The head commit a person asked to run the checks for again (#3003), until the dispatcher
+    /// took the request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rerun: Option<String>,
+}
+
+/// A worker sent back for the checks of one head commit.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Order {
+    pub head: String,
+    /// What the worker was told ([`super::order_section`]).
+    pub text: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -55,16 +74,17 @@ fn load(state_dir: &Path) -> File {
         .unwrap_or_default()
 }
 
-fn save(state_dir: &Path, file: &File) {
+fn save(state_dir: &Path, file: &File) -> bool {
     let result = serde_json::to_vec_pretty(file)
         .map_err(std::io::Error::other)
         .and_then(|bytes| {
             crate::store::fsutil::write_atomic(&path_in(state_dir), &bytes)
                 .map_err(std::io::Error::other)
         });
-    if let Err(err) = result {
+    if let Err(err) = &result {
         tracing::warn!(event = "promises.not_written", error = %err, "promise checks not recorded");
     }
+    result.is_ok()
 }
 
 /// The record key of `repo` (`owner/name`) of `account`.
@@ -134,6 +154,108 @@ pub fn carry(state_dir: &Path, key: &str, pull: u64, from: &str, to: &str) -> bo
     entry.report.commit = to.to_owned();
     save(state_dir, &file);
     true
+}
+
+/// Keeps that a worker is sent back for pull request `pull` of the repository `key` with `order`.
+/// `false` when one was sent for that head before, or it cannot be written: then nobody is sent,
+/// so a head never gets a second run, also after a restart of the service.
+pub fn send(state_dir: &Path, key: &str, pull: u64, order: Order, now: i64) -> bool {
+    let mut file = load(state_dir);
+    let record = file.repos.entry(key.to_owned()).or_default();
+    let entry = record.pulls.entry(pull).or_default();
+    if entry
+        .order
+        .as_ref()
+        .is_some_and(|o| super::same_commit(&o.head, &order.head))
+    {
+        return false;
+    }
+    entry.at = now;
+    entry.order = Some(order);
+    save(state_dir, &file)
+}
+
+/// "Merge anyway" on the card (#3003): lets pull request `pull` of the repository `key` merge on
+/// `head` alone, whatever its promise checks say. `false` when `head` is empty or the
+/// record cannot be written.
+pub fn waive(state_dir: &Path, key: &str, pull: u64, head: &str) -> bool {
+    if head.is_empty() {
+        return false;
+    }
+    let mut file = load(state_dir);
+    let entry = file
+        .repos
+        .entry(key.to_owned())
+        .or_default()
+        .pulls
+        .entry(pull)
+        .or_default();
+    entry.waived = Some(head.to_owned());
+    save(state_dir, &file)
+}
+
+/// Whether a person let pull request `pull` of the repository `key` merge on `head`.
+#[must_use]
+pub fn waived(state_dir: &Path, key: &str, pull: u64, head: &str) -> bool {
+    self::pull(state_dir, key, pull)
+        .and_then(|p| p.waived)
+        .is_some_and(|w| super::same_commit(&w, head))
+}
+
+/// "Run the check" on the card (#3003): asks the dispatcher to send a worker back for `head`
+/// again, although one was sent for it before. `false` when `head` is empty or the record cannot
+/// be written.
+pub fn ask_rerun(state_dir: &Path, key: &str, pull: u64, head: &str) -> bool {
+    if head.is_empty() {
+        return false;
+    }
+    let mut file = load(state_dir);
+    let entry = file
+        .repos
+        .entry(key.to_owned())
+        .or_default()
+        .pulls
+        .entry(pull)
+        .or_default();
+    entry.rerun = Some(head.to_owned());
+    save(state_dir, &file)
+}
+
+/// Takes the request of [`ask_rerun`] for `head`: it ends, and the earlier order for that head
+/// goes, so [`send`] takes one again. `false` when nobody asked for that head.
+pub fn take_rerun(state_dir: &Path, key: &str, pull: u64, head: &str) -> bool {
+    let mut file = load(state_dir);
+    let Some(entry) = file.repos.get_mut(key).and_then(|r| r.pulls.get_mut(&pull)) else {
+        return false;
+    };
+    if !entry
+        .rerun
+        .as_ref()
+        .is_some_and(|h| super::same_commit(h, head))
+    {
+        return false;
+    }
+    entry.rerun = None;
+    if entry
+        .order
+        .as_ref()
+        .is_some_and(|o| super::same_commit(&o.head, head))
+    {
+        entry.order = None;
+    }
+    save(state_dir, &file)
+}
+
+/// The order for `head` among the pull requests of the repository `key`.
+#[must_use]
+pub fn order_for(state_dir: &Path, key: &str, head: &str) -> Option<Order> {
+    load(state_dir)
+        .repos
+        .remove(key)?
+        .pulls
+        .into_values()
+        .filter_map(|p| p.order)
+        .find(|o| super::same_commit(&o.head, head))
 }
 
 /// The checks reported for pull request `pull` of the repository `key`; none when there are none.

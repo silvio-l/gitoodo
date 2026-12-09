@@ -3,6 +3,28 @@ import { defineMessages } from "./define";
 /** System permissions: calm hints with a way to the system settings, and the store-build folder step. */
 export const permissions = defineMessages({
   de: {
+    title: "Berechtigungen",
+    fullDiskAccess: "Festplattenvollzugriff",
+    fullDiskAccessHint:
+      "Damit können Gitoodo und Gitoodo Service auf Repositorys und Arbeitskopien in geschützten Ordnern sowie auf Wechsel- und Netzlaufwerken zugreifen.",
+    app: "Gitoodo-App",
+    classifier: "Dienst (Klassifizierer)",
+    dispatcher: "Dienst (Dispatcher)",
+    accessibilityOverview: "Damit können Worker Fenster, Menüs und Tastatureingaben steuern.",
+    localNetwork: "Lokales Netzwerk",
+    localNetworkOverview:
+      "Erlaubt Gitoodo den Zugriff auf Server im lokalen Netzwerk. Den Status siehst du in den Systemeinstellungen.",
+    notifications: "Mitteilungen",
+    unknown: "Unbekannt",
+    unavailable: "Nicht verfügbar",
+    checking: "Wird geprüft …",
+    diskHintTitle: "Festplattenvollzugriff fehlt",
+    diskHintText:
+      "Gitoodo nutzt Ordner, die macOS schützt. Ohne Festplattenvollzugriff kann macOS nachfragen oder den Zugriff verweigern.",
+    diskHintShow: "Berechtigungen ansehen",
+    diskHintDismiss: "Nicht mehr fragen",
+    synPermissions: "Datenschutz Sicherheit Zugriff Freigabe Benachrichtigungen",
+    synFullDiskAccess: "FDA Dateizugriff Wechseldatenträger Netzlaufwerk",
     openSettings: "Systemeinstellungen öffnen",
     openFailed: "Die Systemeinstellungen ließen sich nicht öffnen.",
 
@@ -48,6 +70,28 @@ export const permissions = defineMessages({
       "Alternativ: Öffne die App „Terminal“, füge den Befehl mit Cmd+V ein und drücke die Eingabetaste.",
   },
   en: {
+    title: "Permissions",
+    fullDiskAccess: "Full Disk Access",
+    fullDiskAccessHint:
+      "Lets Gitoodo and Gitoodo Service reach repositories and working copies in protected folders and on removable or network drives.",
+    app: "Gitoodo app",
+    classifier: "Service (classifier)",
+    dispatcher: "Service (dispatcher)",
+    accessibilityOverview: "Lets workers operate windows, menus and keyboard controls.",
+    localNetwork: "Local Network",
+    localNetworkOverview:
+      "Lets Gitoodo reach servers on your local network. You can check its status in System Settings.",
+    notifications: "Notifications",
+    unknown: "Unknown",
+    unavailable: "Unavailable",
+    checking: "Checking …",
+    diskHintTitle: "Full Disk Access is missing",
+    diskHintText:
+      "Gitoodo uses folders that macOS protects. Without Full Disk Access, macOS may keep asking or refuse access.",
+    diskHintShow: "View permissions",
+    diskHintDismiss: "Don’t ask again",
+    synPermissions: "privacy security authorization authorisation grants",
+    synFullDiskAccess: "FDA file access removable drives network volumes",
     openSettings: "Open System Settings",
     openFailed: "System Settings could not be opened.",
 

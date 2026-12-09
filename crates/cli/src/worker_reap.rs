@@ -23,7 +23,7 @@ use sysinfo::{ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, UpdateKind};
 
 /// One value per worker start, inherited by what it starts. The run ID alone is not enough: a
 /// run that is started again would end its successor.
-pub const MARKER_ENV: &str = "GITOODO_WORKER_ID";
+pub use crate::orphan_watch::MARKER_ENV;
 
 /// How long a process has between `SIGTERM` and `SIGKILL`.
 const GRACE: Duration = Duration::from_secs(10);

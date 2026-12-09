@@ -170,8 +170,8 @@ fn confirmed(reply: Result<Reply, String>) -> Result<bool, String> {
 
 /// Drops on the machine at `link` everything this computer (`source`, its main host id) gave
 /// it: the sign-ins it was handed (#1259), the carried setup with its credentials and the copies
-/// of the chosen files, and ends its sleep lock (#2536). `Ok` once
-/// the machine confirmed it (or is too old to hold any of it).
+/// of the chosen files, and ends its sleep lock (#2536). Connects without waking the machine
+/// (#2974). `Ok` once the machine confirmed it (or is too old to hold any of it).
 ///
 /// # Errors
 /// The machine cannot be reached or did not confirm; the text names no value.
@@ -185,9 +185,9 @@ pub async fn deliver(link: &Link, source: &str) -> Result<(), String> {
 /// As [`deliver`].
 pub async fn deliver_with(program: &str, link: &Link, source: &str) -> Result<(), String> {
     use crate::agent::AgentKind;
-    let (mut session, _) = crate::satellite_client::handshake(program, link)
+    let (mut session, _) = crate::satellite_client::handshake_passive(program, link)
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(|failure| failure.error.to_string())?;
     let logins = Request::Logins {
         grants: Vec::new(),
         revoke: vec![AgentKind::ClaudeCode, AgentKind::Codex, AgentKind::Gemini],
@@ -205,7 +205,7 @@ pub async fn deliver_with(program: &str, link: &Link, source: &str) -> Result<()
     )? {
         return Ok(());
     }
-    // It is no worker computer of this one any more: it may sleep again (#2536).
+    // Tell it that it was removed; satellites before #2819 end their sleep lock here (#2536).
     if !confirmed(session.call(&Request::Retire).await)? {
         return Ok(());
     }

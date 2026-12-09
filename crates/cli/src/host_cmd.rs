@@ -226,8 +226,7 @@ async fn run_inner(command: HostCommand) -> Result<(), String> {
 }
 
 /// Records that the removed machine is owed a drop, as the app does on removal: the dispatcher
-/// delivers it at the machine's next contact, which also ends its sleep lock (#2536) and takes
-/// back what this computer carried there.
+/// delivers it at the machine's next contact, which takes back what this computer carried there.
 fn record_drop(host: &HostConfig) {
     use gitoodo_core::carry::{lifetime, revoke};
     let Ok(state_dir) = gitoodo_core::paths::state_dir() else {

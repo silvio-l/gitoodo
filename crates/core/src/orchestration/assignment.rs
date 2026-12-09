@@ -567,6 +567,8 @@ pub struct Releases<'a> {
     /// Only `release:next` may be written (the milestone rule is off): the next release is the
     /// label, and a rule whose release is a milestone does not act.
     labels_only: bool,
+    /// Open releases that are tagged already ([`super::published`]): no rule's target.
+    published: BTreeSet<u64>,
 }
 
 impl<'a> Releases<'a> {
@@ -576,6 +578,7 @@ impl<'a> Releases<'a> {
             milestones,
             next: super::release::next_release_milestone(milestones),
             labels_only: false,
+            published: BTreeSet::new(),
         }
     }
 
@@ -587,7 +590,27 @@ impl<'a> Releases<'a> {
             milestones,
             next: Ok(None),
             labels_only: true,
+            published: BTreeSet::new(),
         }
+    }
+
+    /// These releases without the `published` ones as targets (#3009); issues already in one are
+    /// still recognised there.
+    #[must_use]
+    pub fn without_published(mut self, published: &BTreeSet<u64>) -> Self {
+        self.published = published.clone();
+        if !self.labels_only {
+            let upcoming = super::published::upcoming(self.milestones, published);
+            let milestones = self.milestones;
+            self.next = super::release::next_release_milestone(&upcoming)
+                .map(|next| next.and_then(|n| milestones.iter().find(|m| m.id == n.id)));
+        }
+        self
+    }
+
+    /// An open release that is not published: a rule may put issues into it.
+    fn is_target(&self, id: u64) -> bool {
+        self.is_open_release(id) && !self.published.contains(&id)
     }
 
     fn next_id(&self) -> Option<u64> {
@@ -768,7 +791,8 @@ pub fn plan(
             out.skipped.extend(problems);
         }
     }
-    for p in check_releases(rules, releases.milestones) {
+    let targets = super::published::upcoming(releases.milestones, &releases.published);
+    for p in check_releases(rules, &targets) {
         if let Some(index) = p
             .field
             .strip_prefix("rules[")
@@ -785,9 +809,7 @@ pub fn plan(
     let parent_release = |parent: u64| -> Option<Place> {
         let parent = by_number.get(&parent)?;
         match releases.place_of(parent, profile)? {
-            Place::Milestone { id } if releases.is_open_release(id) => {
-                Some(Place::Milestone { id })
-            }
+            Place::Milestone { id } if releases.is_target(id) => Some(Place::Milestone { id }),
             Place::Milestone { .. } => None,
             // A parent in the next release by label: the follow-up goes there too.
             Place::Next => releases.next_place(),
@@ -828,7 +850,7 @@ pub fn plan(
                 Target::Next => releases.next_place(),
                 Target::Parent => facts.parent_release,
                 Target::Named { title } => {
-                    named_release(releases.milestones, title).map(|m| Place::Milestone { id: m.id })
+                    named_release(&targets, title).map(|m| Place::Milestone { id: m.id })
                 }
             };
             // A milestone cannot be written without the milestone rule.
@@ -1150,6 +1172,8 @@ pub struct Pass<'a> {
     /// The logins Gitoodo wrote with before the adapter's ([`super::Target::writers`]): split
     /// parts they opened count as dependencies of their parent (#2061).
     pub writers: &'a [String],
+    /// Open releases that are tagged already: nothing joins them.
+    pub published: &'a BTreeSet<u64>,
 }
 
 /// What a pass wrote.
@@ -1194,6 +1218,7 @@ async fn join_dependencies(
     let mut members: Vec<(usize, u64, Place)> = places
         .iter()
         .filter(|(n, _)| open.contains(n))
+        .filter(|(_, p)| !matches!(p, Place::Milestone { id } if pass.published.contains(id)))
         .filter_map(|(n, place)| Some((rank(*place)?, *n, *place)))
         .collect();
     if members.is_empty() {
@@ -1287,7 +1312,8 @@ pub async fn apply(
         Releases::new(milestones)
     } else {
         Releases::labels_only(milestones)
-    };
+    }
+    .without_published(pass.published);
     let started = pass
         .state_dir
         .map(|dir| load(dir, pass.account, &pass.repo.full_name))
@@ -1535,6 +1561,7 @@ pub async fn approve(
     account: &str,
     full_name: &str,
     issue: u64,
+    tag_prefix: &str,
 ) -> Result<Option<Approved>, AnswerError> {
     let memory = load(state_dir, account, full_name);
     let Some(suggestion) = memory
@@ -1550,7 +1577,8 @@ pub async fn approve(
     let issues = forge(adapter, listed).await?;
     let read = adapter.milestones(&repo).await;
     let milestones = forge(adapter, read).await?;
-    let releases = Releases::new(&milestones);
+    let published = super::published::published(adapter, &repo, tag_prefix, &milestones).await;
+    let releases = Releases::new(&milestones).without_published(&published);
     let drop_it = |memory: &mut RepoMemory| memory.suggestions.retain(|s| s.issue != issue);
     let Some(item) = issues.iter().find(|i| i.issue.number == issue) else {
         update(state_dir, account, full_name, drop_it).map_err(AnswerError::Invalid)?;
@@ -1561,10 +1589,12 @@ pub async fn approve(
         return Ok(None);
     }
     let place = match suggestion.place {
-        Place::Milestone { id } if releases.is_open_release(id) => Place::Milestone { id },
+        Place::Milestone { id } if releases.is_target(id) => Place::Milestone { id },
         Place::Milestone { .. } => {
             update(state_dir, account, full_name, drop_it).map_err(AnswerError::Invalid)?;
-            return Err(AnswerError::Invalid("the release is closed".into()));
+            return Err(AnswerError::Invalid(
+                "the release is closed or published".into(),
+            ));
         }
         Place::Next => releases.next_place().unwrap_or(Place::Next),
     };

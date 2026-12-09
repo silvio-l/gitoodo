@@ -1200,6 +1200,53 @@ async fn fresh_worktree_changes(
     crate::satellite::check_close_worktree(link, key, repo, scratch.path(), base, head).await
 }
 
+/// Whether `branch` on the forge changes a file against its merge base with `base`, fetched
+/// into a scratch repository (#3001): the forge's comparison also names what merges of the base
+/// brought in. `None` when git cannot tell (no such branch, no token, a failed fetch).
+async fn branch_net_changes(
+    account: &gitoodo_core::store::settings::AccountConfig,
+    target: &gitoodo_core::orchestration::Target,
+    config: &gitoodo_core::orchestration::config::Config,
+    (branch, base): (&str, &str),
+) -> Option<bool> {
+    use gitoodo_core::secrets::{KeyringStore, SecretStore, ServiceEnvStore};
+    use gitoodo_core::worker_pr::{fetch_base, push_username, remote_url};
+    let repo = &target.repo.full_name;
+    target
+        .adapter
+        .branch_head(&target.repo, branch)
+        .await
+        .ok()??;
+    let token = ServiceEnvStore::new(KeyringStore::new())
+        .get(&account.id)
+        .ok()??;
+    let url = remote_url(&account.base_url, repo).ok()?;
+    let exe = std::env::current_exe().ok()?;
+    let user = push_username(account.kind, &account.login);
+    let login = (user.as_str(), &token, exe.as_path());
+    let scratch = gitoodo_core::hygiene::temp::scratch("close-branch").ok()?;
+    crate::worker_cmd::git_local(scratch.path(), &["init", "--bare", "--quiet"])
+        .await
+        .ok()?;
+    crate::worker_cmd::borrow_local_copy(
+        scratch.path(),
+        (config.clone(), account.id.clone(), account.base_url.clone()),
+        repo.clone(),
+        base,
+    )
+    .await;
+    let base = fetch_base(scratch.path(), &url, base, login).await.ok()?;
+    let head = fetch_base(scratch.path(), &url, branch, login).await.ok()?;
+    let range = format!("{base}...{head}");
+    let path = scratch.path().to_owned();
+    tokio::task::spawn_blocking(move || {
+        gitoodo_core::orchestration::dispatch::worktree::differs(&path, &range)
+    })
+    .await
+    .ok()?
+    .ok()
+}
+
 /// Checks and closes issue `number` of `repo` for its `worker` (#1816, #1880), with the
 /// account's token, once the caller authorized the worker against the lease: the broker here, the
 /// main host for a satellite's worker (`satellite::close_forwarded`). An umbrella closes after
@@ -1251,7 +1298,9 @@ pub(crate) async fn close_for_worker(
                 tracing::warn!(event = "dispatch.close_worktree_unread", issue = %key, error = %e, "the worktree could not be verified against a fresh base");
                 umbrella::LocalCheckFailed
             });
+    let net = branch_net_changes(account_config, target, &config, (branch, &target_branch)).await;
     let run = umbrella::RunChanges {
+        net,
         branch,
         base: &target_branch,
         local,

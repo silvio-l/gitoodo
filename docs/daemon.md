@@ -17,7 +17,8 @@ gitoodo usage [--refresh] [--json]
 
 - `status` prints one line per open issue and pull request of the covered repos, grouped like
   the `lage` picture: repo, `issue#N` / `pr#N`, status labels, age bucket, warnings, title, and a
-  summary line at the end. Issues without status labels show `[ohne Einordnung]`. An account the
+  summary line at the end. Issues without status labels show `[ohne Einordnung]`, `ready` issues
+  the release focus holds back `outside focus (<release>)` (also in `--json`). An account the
   last poll could not read (server unreachable, token missing) adds `, 1 account not read` to the
   summary line, its errors go to stderr with a hint to check address, network and token and run
   `gitoodo doctor`, and the command exits 3: an unreachable forge never looks like an empty one.

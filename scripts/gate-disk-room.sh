@@ -30,7 +30,7 @@ case "$free_kb" in
 esac
 need_kb=$((need_gb * 1024 * 1024))
 if [ "$free_kb" -lt "$need_kb" ]; then
-  free_gb="$(awk -v kb="$free_kb" 'BEGIN { printf "%.1f", kb / 1048576 }')"
+  free_gb="$(LC_ALL=C awk -v kb="$free_kb" 'BEGIN { printf "%.1f", kb / 1048576 }')"
   echo "not enough disk space for the Rust gates: ${free_gb} GB free on the volume of $target, ${need_gb} GB needed." >&2
   echo "Free up space (e.g. \`cargo clean\` in other checkouts) and run the gates again;" >&2
   echo "GATES_MIN_FREE_GB=<n> sets the requirement, 0 switches this check off." >&2

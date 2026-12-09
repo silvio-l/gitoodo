@@ -15,6 +15,9 @@ struct Memory {
     issues: Vec<ManagedIssue>,
     comments: BTreeMap<u64, Vec<Comment>>,
     milestones: Vec<Milestone>,
+    /// The repository's tags; `None` = they cannot be read.
+    tags: Option<Vec<String>>,
+    tag_reads: u32,
     /// How often the milestones were listed.
     milestone_reads: usize,
     labels: Vec<RepoLabel>,
@@ -428,6 +431,11 @@ impl ForgeAdapter for Forge {
         state.milestone_reads += 1;
         Ok(state.milestones.clone())
     }
+    async fn tag_names(&self, _: &Repo) -> Result<Vec<String>, ForgeError> {
+        let mut state = self.0.lock().unwrap();
+        state.tag_reads += 1;
+        state.tags.clone().ok_or(ForgeError::Unreachable)
+    }
     async fn repo_labels(&self, _: &Repo) -> Result<Vec<RepoLabel>, ForgeError> {
         Ok(self.0.lock().unwrap().labels.clone())
     }
@@ -583,6 +591,7 @@ fn target(forge: &Arc<Forge>) -> Target {
             release_session_task: None,
             release_focus: Default::default(),
             release_focus_overflow: false,
+            release_focus_admitted: Vec::new(),
             test_account: None,
             integration_branch: None,
             release_branch: None,
@@ -2983,7 +2992,7 @@ async fn conflicting_milestones_are_not_guessed_and_repair_waits_for_the_choice(
 
     let kind = Kind::MultipleOpenMilestones;
     let writes = forge.0.lock().unwrap().writes;
-    let left = findings::apply(&*forge, &repo(), kind, &print, "leave")
+    let left = findings::apply(&*forge, &repo(), kind, &print, "leave", "")
         .await
         .unwrap();
     assert_eq!(left, 0);
@@ -2993,15 +3002,15 @@ async fn conflicting_milestones_are_not_guessed_and_repair_waits_for_the_choice(
         "leave touches nothing"
     );
     assert!(matches!(
-        findings::apply(&*forge, &repo(), kind, &print, "keep:99").await,
+        findings::apply(&*forge, &repo(), kind, &print, "keep:99", "").await,
         Err(ApplyError::UnknownOption)
     ));
     assert!(matches!(
-        findings::apply(&*forge, &repo(), kind, "old", "keep:1").await,
+        findings::apply(&*forge, &repo(), kind, "old", "keep:1", "").await,
         Err(ApplyError::Stale)
     ));
 
-    let closed = findings::apply(&*forge, &repo(), kind, &print, "keep:1")
+    let closed = findings::apply(&*forge, &repo(), kind, &print, "keep:1", "")
         .await
         .unwrap();
     assert_eq!(closed, 1);
@@ -5797,6 +5806,7 @@ async fn release_membership_writes_release_next_and_reads_legacy_names() {
         &[1, 2, 3, 77],
         true,
         &[],
+        "",
     )
     .await
     .unwrap();
@@ -5829,6 +5839,7 @@ async fn release_membership_writes_release_next_and_reads_legacy_names() {
         &[3, 4, 1],
         false,
         &[],
+        "",
     )
     .await
     .unwrap();
@@ -5846,7 +5857,7 @@ async fn release_membership_writes_release_next_and_reads_legacy_names() {
         );
     }
     assert!(
-        set_membership(forge.as_ref(), &profile, "owner/repo", &[], true, &[])
+        set_membership(forge.as_ref(), &profile, "owner/repo", &[], true, &[], "")
             .await
             .is_err()
     );
@@ -5891,7 +5902,7 @@ async fn issues_go_into_a_chosen_release_move_between_releases_and_leave() {
     let to = |numbers: &'static [u64], d| {
         let forge = forge.clone();
         let profile = profile.clone();
-        async move { assign(forge.as_ref(), &profile, "owner/repo", numbers, d, &[]).await }
+        async move { assign(forge.as_ref(), &profile, "owner/repo", numbers, d, &[], "").await }
     };
     // The next release has a version: the issues go into its milestone, the label goes.
     assert_eq!(to(&[1, 2], Destination::Next).await.unwrap(), [1, 2]);
@@ -5966,6 +5977,7 @@ async fn dependencies_join_the_release_with_the_issue_that_needs_them() {
         &[10],
         Destination::Release { id: 2 },
         &[],
+        "",
     )
     .await
     .unwrap();
@@ -5991,6 +6003,7 @@ async fn dependencies_join_the_release_with_the_issue_that_needs_them() {
         &[10],
         Destination::None,
         &[],
+        "",
     )
     .await
     .unwrap();
@@ -6044,6 +6057,7 @@ async fn issues_waiting_for_a_moved_one_follow_it_into_the_later_release() {
         &[20],
         Destination::Release { id: 2 },
         &[],
+        "",
     )
     .await
     .unwrap();
@@ -6079,6 +6093,7 @@ async fn issues_waiting_for_a_moved_one_follow_it_into_the_later_release() {
         &[20],
         Destination::None,
         &[],
+        "",
     )
     .await
     .unwrap();
@@ -6098,7 +6113,7 @@ async fn dependencies_join_release_next_too() {
         m.issues = vec![parent, item(2, &["kind/bug"]), item(3, &[])];
     }
     let profile = config::Profile::default();
-    let added = set_membership(forge.as_ref(), &profile, "owner/repo", &[1], true, &[])
+    let added = set_membership(forge.as_ref(), &profile, "owner/repo", &[1], true, &[], "")
         .await
         .unwrap();
     assert_eq!(added, [1, 2]);
@@ -6127,7 +6142,8 @@ async fn a_new_release_takes_over_release_next_when_it_is_the_next() {
                 &profile,
                 "owner/repo",
                 refused,
-                Trigger::NewDialog
+                Trigger::NewDialog,
+                ""
             )
             .await
             .is_err(),
@@ -6146,6 +6162,7 @@ async fn a_new_release_takes_over_release_next_when_it_is_the_next() {
         "owner/repo",
         " v1.0.0 ",
         Trigger::NewDialog,
+        "",
     )
     .await
     .unwrap();
@@ -6173,7 +6190,8 @@ async fn a_new_release_takes_over_release_next_when_it_is_the_next() {
             &profile,
             "owner/repo",
             "v1.0.0",
-            Trigger::NewDialog
+            Trigger::NewDialog,
+            ""
         )
         .await
         .is_err(),
@@ -6187,6 +6205,7 @@ async fn a_new_release_takes_over_release_next_when_it_is_the_next() {
         "owner/repo",
         "v1.1.0",
         Trigger::NewDialog,
+        "",
     )
     .await
     .unwrap();
@@ -6219,7 +6238,15 @@ async fn closing_a_release_unlabels_closes_the_milestone_and_starts_the_next() {
         m.milestones = vec![open_milestone(1, "v1.4.0", None)];
     }
     let profile = config::Profile::default();
-    let refused = cut(forge.as_ref(), &profile, "owner/repo", true, Some("v1.5.0")).await;
+    let refused = cut(
+        forge.as_ref(),
+        &profile,
+        "owner/repo",
+        "",
+        true,
+        Some("v1.5.0"),
+    )
+    .await;
     assert!(refused.is_err(), "issue 4 is still open");
     assert_eq!(
         forge.0.lock().unwrap().writes,
@@ -6228,9 +6255,16 @@ async fn closing_a_release_unlabels_closes_the_milestone_and_starts_the_next() {
     );
     forge.0.lock().unwrap().issues[3].issue.open = false;
     assert!(
-        cut(forge.as_ref(), &profile, "owner/repo", true, Some("v1.4.0"))
-            .await
-            .is_err(),
+        cut(
+            forge.as_ref(),
+            &profile,
+            "owner/repo",
+            "",
+            true,
+            Some("v1.4.0")
+        )
+        .await
+        .is_err(),
         "the next name exists"
     );
     assert_eq!(forge.0.lock().unwrap().writes, 0);
@@ -6238,6 +6272,7 @@ async fn closing_a_release_unlabels_closes_the_milestone_and_starts_the_next() {
         forge.as_ref(),
         &profile,
         "owner/repo",
+        "",
         true,
         Some(" v1.5.0 "),
     )
@@ -6260,7 +6295,7 @@ async fn closing_a_release_unlabels_closes_the_milestone_and_starts_the_next() {
     }
     // The release is now empty: nothing to close.
     assert!(
-        cut(forge.as_ref(), &profile, "owner/repo", true, None)
+        cut(forge.as_ref(), &profile, "owner/repo", "", true, None)
             .await
             .is_err()
     );
@@ -6271,7 +6306,8 @@ async fn closing_a_release_unlabels_closes_the_milestone_and_starts_the_next() {
             &profile,
             "owner/repo",
             "v1.5.0",
-            Trigger::NewDialog
+            Trigger::NewDialog,
+            ""
         )
         .await
         .is_err()
@@ -6282,6 +6318,7 @@ async fn closing_a_release_unlabels_closes_the_milestone_and_starts_the_next() {
         "owner/repo",
         "v2.0.0",
         Trigger::NewDialog,
+        "",
     )
     .await
     .unwrap();
@@ -6307,25 +6344,96 @@ async fn an_open_issue_of_the_milestone_holds_the_release() {
         "owner/repo",
         "v1.0",
         Trigger::NewDialog,
+        "",
     )
     .await
     .unwrap();
     let writes = forge.0.lock().unwrap().writes;
     assert!(
-        cut(forge.as_ref(), &profile, "owner/repo", true, Some("v1.1"))
-            .await
-            .is_err(),
+        cut(
+            forge.as_ref(),
+            &profile,
+            "owner/repo",
+            "",
+            true,
+            Some("v1.1")
+        )
+        .await
+        .is_err(),
         "issue 2 is in the milestone and open"
     );
     assert_eq!(forge.0.lock().unwrap().writes, writes);
     forge.0.lock().unwrap().issues[1].issue.open = false;
-    let outcome = cut(forge.as_ref(), &profile, "owner/repo", true, Some("v1.1"))
-        .await
-        .unwrap();
+    let outcome = cut(
+        forge.as_ref(),
+        &profile,
+        "owner/repo",
+        "",
+        true,
+        Some("v1.1"),
+    )
+    .await
+    .unwrap();
     assert_eq!(outcome.unlabelled, [1]);
     assert_eq!(outcome.milestone_closed.as_deref(), Some("v1.0"));
     assert_eq!(outcome.started.as_deref(), Some("v1.1"));
     assert_eq!(forge.0.lock().unwrap().milestones.len(), 2);
+}
+
+/// #3020: a tagged release that is still open is published; closing the release closes the one
+/// the view shows as next, not the published one with its leftover issue.
+#[tokio::test]
+async fn closing_a_release_skips_the_published_one() {
+    use super::release::cut;
+    let forge = Arc::new(Forge::default());
+    {
+        let mut m = forge.0.lock().unwrap();
+        let mut left = item(2, &[]);
+        left.milestone = Some(1);
+        let mut done = item(1, &["release:next"]);
+        done.issue.open = false;
+        done.milestone = Some(2);
+        m.issues = vec![done, left];
+        m.milestones = vec![
+            open_milestone(1, "v1.0", None),
+            open_milestone(2, "v1.1", None),
+        ];
+        m.tags = Some(vec!["v1.0".into()]);
+    }
+    let profile = config::Profile::default();
+    let outcome = cut(forge.as_ref(), &profile, "owner/repo", "", true, None)
+        .await
+        .unwrap();
+    assert_eq!(outcome.unlabelled, [1]);
+    assert_eq!(outcome.milestone_closed.as_deref(), Some("v1.1"));
+    let m = forge.0.lock().unwrap();
+    assert!(m.milestones[0].open, "the published release is untouched");
+    assert!(!m.milestones[1].open);
+}
+
+/// #3020: the version suggestion counts the issues of the release the view shows as next, not
+/// the published one that is still open.
+#[test]
+fn release_members_skip_the_published_release() {
+    let mut left = item(2, &[]);
+    left.milestone = Some(1);
+    let mut mine = item(1, &[]);
+    mine.milestone = Some(2);
+    let issues = [mine, left];
+    let milestones = [
+        open_milestone(1, "v1.0", None),
+        open_milestone(2, "v1.1", None),
+    ];
+    let profile = config::Profile::default();
+    let numbers = |tags: Option<&[String]>| -> Vec<u64> {
+        version::release_members(&issues, &milestones, tags, "", &repo(), &profile)
+            .iter()
+            .map(|i| i.issue.number)
+            .collect()
+    };
+    assert_eq!(numbers(Some(&["v1.0".to_owned()])), [1]);
+    assert_eq!(numbers(Some(&[])), [2], "untagged: v1.0 is the next one");
+    assert_eq!(numbers(None), [2], "unreadable tags skip nothing");
 }
 
 /// A forge where every read fails the way `error` says (500, 501, decode error, timeout).
@@ -7009,6 +7117,7 @@ async fn a_suggesting_rule_waits_for_approval_or_dismissal() {
         "a",
         "owner/repo",
         1,
+        "",
     )
     .await
     .unwrap()
@@ -7028,7 +7137,8 @@ async fn a_suggesting_rule_waits_for_approval_or_dismissal() {
             dir.path(),
             "a",
             "owner/repo",
-            2
+            2,
+            ""
         )
         .await
         .is_err(),
@@ -7614,12 +7724,31 @@ async fn focus_run_with(
     choice: super::config::ReleaseFocus,
     overflow: bool,
 ) -> (super::release::Focus, Vec<u64>, Vec<u64>) {
+    focus_run_configured(forge, choice, overflow, Vec::new()).await
+}
+
+/// [`focus_run`] with issues the person let start without a release.
+async fn focus_run_admitting(
+    forge: &Arc<Forge>,
+    choice: super::config::ReleaseFocus,
+    admitted: Vec<u64>,
+) -> (super::release::Focus, Vec<u64>, Vec<u64>) {
+    focus_run_configured(forge, choice, false, admitted).await
+}
+
+async fn focus_run_configured(
+    forge: &Arc<Forge>,
+    choice: super::config::ReleaseFocus,
+    overflow: bool,
+    admitted: Vec<u64>,
+) -> (super::release::Focus, Vec<u64>, Vec<u64>) {
     use super::config::RepoState;
     use super::read_model::collect;
     let mut target = target(forge);
     target.config.releases = true;
     target.config.release_focus = choice;
     target.config.release_focus_overflow = overflow;
+    target.config.release_focus_admitted = admitted;
     let mut config = Config::default();
     config.repos.push(target.config.clone());
     let model = collect(
@@ -7821,6 +7950,7 @@ async fn a_part_moved_later_takes_its_parent_along() {
         &[2160],
         Destination::Release { id: 2 },
         &[],
+        "",
     )
     .await
     .unwrap();
@@ -7846,7 +7976,7 @@ async fn an_issue_on_the_files_of_a_running_branch_starts_after_it_landed() {
     second.issue.body =
         "The bar in `src/views/BoardNav.tsx` again; note it in `CHANGELOG.md`.".into();
     let mut third = item(3, &["ready", "priority:p2"]);
-    third.issue.body = "Only `internal-notes`.".into();
+    third.issue.body = "Only `manual/other.md`.".into();
     forge.0.lock().unwrap().issues = vec![first, second, third];
     let targets = [target(&forge)];
     let key = |n| dispatch::lease::issue_key("a", "owner/repo", n);
@@ -8206,6 +8336,7 @@ async fn an_umbrella_closes_only_once_every_child_is_closed() {
     }
     let (repo, profile) = (repo(), config::Profile::default());
     let run = umbrella::RunChanges {
+        net: None,
         branch: "gitoodo/1-x",
         base: "dev",
         local: Ok(Some(false)),
@@ -8236,6 +8367,7 @@ async fn an_umbrella_closes_only_once_every_child_is_closed() {
     );
     // #1880: an issue that is no umbrella is refused only while the run changes files.
     let changed = umbrella::RunChanges {
+        net: None,
         local: Ok(Some(true)),
         ..run
     };
@@ -8268,6 +8400,38 @@ async fn an_umbrella_closes_only_once_every_child_is_closed() {
     assert!(!forge.0.lock().unwrap().issues[4].issue.open);
 }
 
+/// #3001: the forge's comparison also names what a merge of the base brought in; a branch that
+/// git says changes nothing in net closes.
+#[tokio::test]
+async fn a_branch_that_only_merged_its_base_changes_nothing() {
+    let forge = Forge::default();
+    {
+        let mut m = forge.0.lock().unwrap();
+        m.issues = vec![item(4, &[])];
+        m.heads.insert("dev".into(), "b0".into());
+        m.heads.insert("gitoodo/4-x".into(), "h1".into());
+        m.changed.insert("h1".into(), vec!["src/a.rs".into()]);
+    }
+    let run = umbrella::RunChanges {
+        net: Some(false),
+        branch: "gitoodo/4-x",
+        base: "dev",
+        local: Ok(Some(false)),
+        already_delivered: false,
+    };
+    let closed = umbrella::close(
+        &forge,
+        &repo(),
+        &config::Profile::default(),
+        (4, "w-1"),
+        "Delivered by #12 already.",
+        (&[], run),
+        &|_: &str| crate::forge_language::Locale::En,
+    )
+    .await;
+    assert_eq!(closed, Ok(umbrella::Closed::NothingToChange));
+}
+
 /// #1880: `gitoodo worker close` closes an issue that is no umbrella as "nothing to change", with
 /// the worker's summary, unless the run's branch on the forge or its worktree changes a file
 /// against the base; then it is refused without a write. Without either answer it is refused too.
@@ -8296,6 +8460,7 @@ async fn an_issue_with_nothing_to_change_closes_only_without_changes() {
             (
                 &[],
                 umbrella::RunChanges {
+                    net: None,
                     branch: "gitoodo/4-x",
                     base: "dev",
                     local: Ok(local),
@@ -8368,6 +8533,7 @@ async fn already_delivered_names_the_open_pull_and_closes_after_it_closes() {
             (
                 &[],
                 umbrella::RunChanges {
+                    net: None,
                     branch: "gitoodo/4-x",
                     base: "dev",
                     local: Ok(local),
@@ -8431,6 +8597,7 @@ async fn result_work_closes_with_a_result_report() {
                 (
                     &[],
                     umbrella::RunChanges {
+                        net: None,
                         branch: "gitoodo/4-x",
                         base: "dev",
                         local: Ok(Some(false)),
@@ -8860,4 +9027,364 @@ async fn split_parts_inherit_the_parents_target_label() {
         let labels = &found.unwrap().issue.labels;
         assert!(labels.iter().any(|l| l == "target:main"), "{labels:?}");
     }
+}
+
+/// The read model and the claims of a focused repository: (focus, ready issues outside it,
+/// claimed issues). `name` keeps the process-wide tag cache of the tests apart.
+async fn focused_claims(
+    forge: &Arc<Forge>,
+    name: &str,
+    focus: super::config::ReleaseFocus,
+) -> (super::release::Focus, Vec<u64>, Vec<u64>) {
+    use super::read_model::{Readiness, collect};
+    let mut target = target(forge);
+    target.repo.html_url = format!("https://forge.invalid/{name}");
+    target.config.releases = true;
+    target.config.release_focus = focus;
+    let config = Config {
+        repos: vec![target.config.clone()],
+        ..Config::default()
+    };
+    let model = collect(
+        forge.as_ref(),
+        "a",
+        "bot",
+        &[],
+        &[(target.repo.clone(), target.config.state)],
+        &[],
+        &config,
+        OffsetDateTime::now_utc(),
+    )
+    .await
+    .unwrap();
+    let outside = model[0]
+        .issues
+        .iter()
+        .filter(|i| i.readiness == Readiness::Ready && i.outside_focus)
+        .map(|i| i.number)
+        .collect();
+    let writer = Writer::default();
+    let targets = [target];
+    let mut taken = Vec::new();
+    for n in 0..5 {
+        let worker = format!("w{n}");
+        match writer
+            .next(&targets, &config, &worker, "local")
+            .await
+            .unwrap()
+        {
+            Some(next) => taken.push(next.issue.number),
+            None => break,
+        }
+    }
+    taken.sort_unstable();
+    (model[0].release.focus.clone(), outside, taken)
+}
+
+fn published_rest(tags: Option<&[&str]>) -> Arc<Forge> {
+    let forge = Arc::new(Forge::default());
+    {
+        let mut m = forge.0.lock().unwrap();
+        m.milestones = vec![open_release(1, "0.1.0")];
+        m.tags = tags.map(|t| t.iter().map(|t| (*t).to_owned()).collect());
+        m.issues = vec![
+            queued(1, &["needs-human"], 0, Some(1)),
+            queued(2, &["ready"], 0, None),
+        ];
+    }
+    forge
+}
+
+/// #2990: a release that is tagged already is not the next one, though its milestone is open.
+#[tokio::test]
+async fn a_published_release_never_holds_the_focus() {
+    use super::config::ReleaseFocus;
+    for (name, tag) in [("plain", "0.1.0"), ("prefixed", "v0.1.0")] {
+        let forge = published_rest(Some(&[tag]));
+        let (focus, outside, taken) = focused_claims(&forge, name, ReleaseFocus::Next).await;
+        assert!(!focus.active, "{tag}");
+        assert!(outside.is_empty(), "{tag}");
+        assert_eq!(taken, [2], "{tag}");
+        assert_eq!(
+            forge.0.lock().unwrap().tag_reads,
+            1,
+            "model and claims share one read"
+        );
+    }
+}
+
+/// A chosen release that is published falls back to the next one that is not.
+#[tokio::test]
+async fn a_chosen_published_release_falls_back_to_the_next_one() {
+    use super::config::ReleaseFocus;
+    let forge = published_rest(Some(&["v0.1.0"]));
+    {
+        let mut m = forge.0.lock().unwrap();
+        m.milestones.push(open_release(2, "0.2.0"));
+        m.issues.push(queued(3, &["ready"], 0, Some(2)));
+    }
+    let choice = ReleaseFocus::Release {
+        id: 1,
+        title: "0.1.0".into(),
+    };
+    let (focus, outside, taken) = focused_claims(&forge, "chosen", choice).await;
+    assert!(focus.fallback);
+    assert_eq!(focus.release_id, Some(2));
+    assert_eq!(outside, [2]);
+    assert_eq!(taken, [3]);
+}
+
+/// The findings of the read model for a repository with release planning on; `name` keeps the
+/// process-wide tag cache of the tests apart.
+async fn model_findings(forge: &Arc<Forge>, name: &str) -> (Repo, Vec<super::findings::Finding>) {
+    let mut target = target(forge);
+    target.repo.html_url = format!("https://forge.invalid/{name}");
+    target.config.releases = true;
+    let config = Config {
+        repos: vec![target.config.clone()],
+        ..Config::default()
+    };
+    let model = super::read_model::collect(
+        forge.as_ref(),
+        "a",
+        "bot",
+        &[],
+        &[(target.repo.clone(), target.config.state)],
+        &[],
+        &config,
+        OffsetDateTime::now_utc(),
+    )
+    .await
+    .unwrap();
+    (target.repo, model[0].findings.clone())
+}
+
+/// #2994: a published release that still holds open issues is offered as a card; the move takes
+/// the open issues to the next release and closes the milestone, and only on the click.
+#[tokio::test]
+async fn a_published_release_offers_to_move_its_open_issues_and_closes_it() {
+    use super::findings::{self, Action, ApplyError, Kind};
+    let forge = published_rest(Some(&["v0.1.0"]));
+    {
+        let mut m = forge.0.lock().unwrap();
+        m.milestones.push(open_release(2, "0.2.0"));
+        m.issues.push(queued(3, &["ready"], 0, Some(2)));
+        m.issues.push(queued(4, &["needs-human"], 0, Some(1)));
+    }
+    let (repo, found) = model_findings(&forge, "move-published").await;
+    let [finding] = found.as_slice() else {
+        panic!("one card expected: {found:?}");
+    };
+    assert_eq!(finding.kind, Kind::PublishedRelease);
+    assert_eq!(finding.subjects[0].id, 1);
+    assert_eq!(finding.issues, [1, 4]);
+    let ids: Vec<&str> = finding.options.iter().map(|o| o.id.as_str()).collect();
+    assert_eq!(ids, ["move:2", findings::MOVE_NONE, findings::LEAVE]);
+    assert!(finding.options[0].recommended);
+    assert_eq!(finding.options[0].action, Action::MoveOpen);
+    // Showing the card changes nothing.
+    assert!(forge.0.lock().unwrap().milestones[0].open);
+
+    let print = finding.fingerprint.clone();
+    let kind = Kind::PublishedRelease;
+    assert!(matches!(
+        findings::apply(&*forge, &repo, kind, "old", "move:2", "v").await,
+        Err(ApplyError::Stale)
+    ));
+    let moved = findings::apply(&*forge, &repo, kind, &print, "move:2", "v")
+        .await
+        .unwrap();
+    assert_eq!(moved, 2);
+    {
+        let s = forge.0.lock().unwrap();
+        assert!(!s.milestones[0].open, "the published release is closed");
+        assert!(s.milestones[1].open, "the target stays open");
+        let of = |n: u64| {
+            s.issues
+                .iter()
+                .find(|i| i.issue.number == n)
+                .unwrap()
+                .milestone
+        };
+        assert_eq!(
+            (of(1), of(4), of(2), of(3)),
+            (Some(2), Some(2), None, Some(2))
+        );
+    }
+    let (_, after) = model_findings(&forge, "move-published").await;
+    assert!(after.is_empty(), "nothing left to decide: {after:?}");
+}
+
+/// A release that is closed already with open issues in it offers the same; without a next
+/// release the issues are taken out of the milestone, and a closed milestone is not closed again.
+#[tokio::test]
+async fn a_closed_release_with_open_issues_moves_them_out_without_a_next_release() {
+    use super::findings::{self, Kind};
+    let forge = published_rest(None);
+    {
+        let mut m = forge.0.lock().unwrap();
+        m.milestones[0].open = false;
+    }
+    let (repo, found) = model_findings(&forge, "move-closed").await;
+    let [finding] = found.as_slice() else {
+        panic!("one card expected: {found:?}");
+    };
+    let ids: Vec<&str> = finding.options.iter().map(|o| o.id.as_str()).collect();
+    assert_eq!(ids, [findings::MOVE_NONE, findings::LEAVE]);
+    assert!(finding.options[0].recommended);
+    let moved = findings::apply(
+        &*forge,
+        &repo,
+        Kind::PublishedRelease,
+        &finding.fingerprint,
+        findings::MOVE_NONE,
+        "v",
+    )
+    .await
+    .unwrap();
+    assert_eq!(moved, 1);
+    assert_eq!(forge.0.lock().unwrap().issues[0].milestone, None);
+    let (_, after) = model_findings(&forge, "move-closed").await;
+    assert!(after.is_empty());
+}
+
+/// An unpublished release with open issues is the normal case and shows no card.
+#[tokio::test]
+async fn an_unpublished_release_shows_no_card() {
+    let forge = published_rest(Some(&["v0.0.9"]));
+    let (_, found) = model_findings(&forge, "move-none").await;
+    assert!(found.is_empty(), "{found:?}");
+}
+
+/// Without a matching tag, and when the tags cannot be read, the open release holds as before.
+#[tokio::test]
+async fn an_unpublished_release_still_holds_the_focus() {
+    use super::config::ReleaseFocus;
+    for (name, tags) in [("other-tag", Some(&["v0.0.9"][..])), ("unreadable", None)] {
+        let forge = published_rest(tags);
+        let (focus, outside, taken) = focused_claims(&forge, name, ReleaseFocus::Next).await;
+        assert_eq!(focus.release_id, Some(1), "{name}");
+        assert_eq!(outside, [2], "{name}");
+        assert!(taken.is_empty(), "{name}");
+    }
+}
+
+/// #3009: the hygiene and the assignment rules never move an issue into a release that is tagged
+/// already; they take the next one that is not, else the label alone.
+#[tokio::test]
+async fn the_hygiene_never_writes_into_a_published_release() {
+    for (name, later) in [("with-next", true), ("only-published", false)] {
+        let forge = published_rest(Some(&["v0.1.0"]));
+        {
+            let mut m = forge.0.lock().unwrap();
+            if later {
+                m.milestones.push(open_release(2, "0.2.0"));
+            }
+            m.issues = vec![
+                item(3, &["ready", "release:next"]),
+                item(4, &["ready", "priority:p0"]),
+            ];
+        }
+        let mut target = target(&forge);
+        target.repo.html_url = format!("https://forge.invalid/hygiene-{name}");
+        target.config.releases = true;
+        Writer::default()
+            .reconcile(&target, &Config::default())
+            .await
+            .unwrap();
+        let want = later.then_some(2);
+        assert_eq!(milestone_now(&forge, 3), want, "{name}");
+        assert_eq!(milestone_now(&forge, 4), want, "{name}");
+        if !later {
+            for number in [3, 4] {
+                assert!(
+                    labels_now(&forge, number).contains(&"release:next".to_owned()),
+                    "{name} #{number}"
+                );
+            }
+        }
+    }
+}
+
+/// #3009: "into the next release" from the app, creating a release and the planning line pass
+/// over a published release too.
+#[tokio::test]
+async fn the_app_never_picks_a_published_release_as_the_next_one() {
+    use super::release::{Destination, Trigger, assign, create_release};
+    let forge = published_rest(Some(&["app-0.1.0"]));
+    forge.0.lock().unwrap().issues = vec![item(3, &[]), item(4, &[])];
+    let profile = config::Profile::default();
+    let into_next = |number: u64| {
+        let (forge, profile) = (forge.clone(), profile.clone());
+        async move {
+            assign(
+                forge.as_ref(),
+                &profile,
+                "owner/repo",
+                &[number],
+                Destination::Next,
+                &[],
+                "app-",
+            )
+            .await
+            .unwrap();
+        }
+    };
+    // Only the published release is open: the label, not its milestone.
+    into_next(3).await;
+    assert_eq!(milestone_now(&forge, 3), None);
+    assert_eq!(labels_now(&forge, 3), ["release:next"]);
+    let made = create_release(
+        forge.as_ref(),
+        &profile,
+        "owner/repo",
+        "0.2.0",
+        Trigger::NewDialog,
+        "app-",
+    )
+    .await
+    .unwrap();
+    assert!(made.next);
+    assert_eq!(made.moved, [3]);
+    into_next(4).await;
+    assert_eq!(milestone_now(&forge, 4), Some(made.id));
+    let planned = crate::answer::planned_milestone(forge.as_ref(), "owner/repo", "app-")
+        .await
+        .unwrap();
+    assert_eq!((planned.title.as_deref(), planned.open), (Some("0.2.0"), 2));
+}
+
+/// "Start without a release" (#2993): a held focus names the ready urgent issues in no release,
+/// never one of another release; letting one start starts exactly it, and the focus keeps
+/// holding every other issue.
+#[tokio::test]
+async fn letting_urgent_issues_start_without_a_release_keeps_the_focus_for_the_rest() {
+    use super::config::ReleaseFocus;
+    let forge = Arc::new(Forge::default());
+    {
+        let mut m = forge.0.lock().unwrap();
+        m.milestones = vec![open_release(1, "v1.0"), open_release(2, "v1.1")];
+        m.issues = vec![
+            queued(1, &["needs-human"], 0, Some(1)),
+            queued(2, &["ready", "priority:p1"], 0, None),
+            queued(3, &["ready", "priority:p1"], 0, None),
+            queued(4, &["ready", "priority:p2"], 0, None),
+            queued(5, &["ready", "priority:p1"], 0, Some(2)),
+        ];
+    }
+    let (focus, _, taken) = focus_run(&forge, ReleaseFocus::Next).await;
+    assert_eq!((focus.held, focus.urgent), (true, vec![2, 3]));
+    assert!(taken.is_empty());
+
+    let mut config = Config::default();
+    config.admit_release_focus("a", &repo().full_name, &[2, 5, 2]);
+    let admitted = config.repos[0].release_focus_admitted.clone();
+    assert_eq!(admitted, vec![2, 5]);
+    let (focus, outside, taken) = focus_run_admitting(&forge, ReleaseFocus::Next, admitted).await;
+    assert_eq!(taken, vec![2]);
+    assert_eq!(outside, vec![3, 4, 5]);
+    assert_eq!(
+        (focus.held, focus.admitted_ready, focus.urgent),
+        (true, true, vec![3])
+    );
 }

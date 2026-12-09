@@ -332,7 +332,7 @@ mod tests {
         }
     }
 
-    const POLICY: &str = "mode: enforce\nrules:\n  - purpose: Docs\n    paths: [\"docs/**\"]\n    seats: 0\n    override:\n      - if: review != pass\n        seats: 1\n      - if: lines > 500\n        seats: 2\n  - purpose: Billing\n    paths: [src/billing/]\n    seats: 2\n    from: [\"@acme/finance\"]\n    exclude_authors: true\n  - purpose: Frozen\n    paths: [legacy/]\n    gitoodo: blocks\n  - purpose: Infra\n    paths: [infra/]\n    seats: 1\n    gitoodo: waits\n";
+    const POLICY: &str = "mode: enforce\nrules:\n  - purpose: Docs\n    paths: [\"manual/**\"]\n    seats: 0\n    override:\n      - if: review != pass\n        seats: 1\n      - if: lines > 500\n        seats: 2\n  - purpose: Billing\n    paths: [src/billing/]\n    seats: 2\n    from: [\"@acme/finance\"]\n    exclude_authors: true\n  - purpose: Frozen\n    paths: [legacy/]\n    gitoodo: blocks\n  - purpose: Infra\n    paths: [infra/]\n    seats: 1\n    gitoodo: waits\n";
 
     #[test]
     fn without_a_matching_rule_gitoodo_merges_as_before() {
@@ -345,12 +345,12 @@ mod tests {
     #[test]
     fn rename_applies_default_to_either_unmatched_path() {
         let policy = parse(
-            "default:\n  seats: 1\nrules:\n  - purpose: Docs\n    paths: [docs/]\n    seats: 0\n",
+            "default:\n  seats: 1\nrules:\n  - purpose: Docs\n    paths: [manual/]\n    seats: 0\n",
         )
         .unwrap();
         for (old, new) in [
-            ("docs/tool.sh", "src/tool.sh"),
-            ("src/tool.sh", "docs/tool.sh"),
+            ("manual/tool.sh", "src/tool.sh"),
+            ("src/tool.sh", "manual/tool.sh"),
         ] {
             let mut changes = facts(&[(new, 1)], None);
             changes.files[0].old_path = Some(old.into());
@@ -362,9 +362,9 @@ mod tests {
     #[test]
     fn overrides_and_unknown_facts() {
         let policy = parse(POLICY).unwrap();
-        let d = decide(&policy, &facts(&[("internal-notes", 3)], Some(true)));
+        let d = decide(&policy, &facts(&[("manual/a.md", 3)], Some(true)));
         assert!(d.requirements.is_empty(), "{d:?}");
-        let d = decide(&policy, &facts(&[("internal-notes", 3)], Some(false)));
+        let d = decide(&policy, &facts(&[("manual/a.md", 3)], Some(false)));
         assert_eq!(d.requirements[0].seats, 1);
         assert_eq!(
             d.requirements[0].source,
@@ -374,11 +374,11 @@ mod tests {
             }
         );
         // Unknown review: the stricter of both answers.
-        let d = decide(&policy, &facts(&[("internal-notes", 3)], None));
+        let d = decide(&policy, &facts(&[("manual/a.md", 3)], None));
         assert_eq!(d.requirements[0].seats, 1);
         assert!(d.undecided && d.waits_for_review);
         // The first override that holds wins.
-        let d = decide(&policy, &facts(&[("internal-notes", 600)], Some(true)));
+        let d = decide(&policy, &facts(&[("manual/a.md", 600)], Some(true)));
         assert_eq!(d.requirements[0].seats, 2);
     }
 
@@ -388,7 +388,11 @@ mod tests {
         let d = decide(
             &policy,
             &facts(
-                &[("internal-notes", 3), ("src/billing/x.rs", 9), ("infra/x.tf", 1)],
+                &[
+                    ("manual/a.md", 3),
+                    ("src/billing/x.rs", 9),
+                    ("infra/x.tf", 1),
+                ],
                 Some(false),
             ),
         );
@@ -424,7 +428,7 @@ mod tests {
             ".github/workflows/ci.yml",
             ".forgejo/workflows/x.yaml",
             ".gitlab-ci.yml",
-            "docs/CODEOWNERS",
+            "manual/CODEOWNERS",
         ] {
             let d = decide(&policy, &facts(&[(path, 1)], Some(true)));
             assert_eq!(d.requirements.len(), 1, "{path}");
@@ -434,7 +438,7 @@ mod tests {
         let d = decide(&policy, &facts(&[("src/a.rs", 1)], Some(true)));
         assert!(d.requirements.is_empty());
         // A file moved away from a protected path is protected too.
-        let mut moved = facts(&[("docs/old-policy.yml", 1)], Some(true));
+        let mut moved = facts(&[("manual/old-policy.yml", 1)], Some(true));
         moved.files[0].old_path = Some(".gitoodo/approvals.yml".into());
         assert_eq!(decide(&policy, &moved).requirements.len(), 1);
         // The policy may add protected paths.
@@ -481,10 +485,10 @@ mod tests {
 
     #[test]
     fn the_default_covers_files_no_rule_names() {
-        let policy = parse("default:\n  seats: 1\n  gitoodo: waits\nrules:\n  - purpose: Docs\n    paths: [docs/]\n    seats: 0\n").unwrap();
-        let d = decide(&policy, &facts(&[("docs/a", 1)], None));
+        let policy = parse("default:\n  seats: 1\n  gitoodo: waits\nrules:\n  - purpose: Docs\n    paths: [manual/]\n    seats: 0\n").unwrap();
+        let d = decide(&policy, &facts(&[("manual/a", 1)], None));
         assert_eq!(d.action, Action::Merges);
-        let d = decide(&policy, &facts(&[("docs/a", 1), ("src/b", 1)], None));
+        let d = decide(&policy, &facts(&[("manual/a", 1), ("src/b", 1)], None));
         assert_eq!(d.action, Action::Waits);
         assert_eq!(d.action_source, Some(Source::Default));
         assert_eq!(d.requirements[0].files, vec!["src/b"]);
@@ -494,14 +498,14 @@ mod tests {
     #[test]
     fn files_through_an_open_default_are_counted() {
         let policy = parse(
-            "default:\n  seats: 0\nrules:\n  - purpose: Docs\n    paths: [docs/]\n    seats: 1\n",
+            "default:\n  seats: 0\nrules:\n  - purpose: Docs\n    paths: [manual/]\n    seats: 1\n",
         )
         .unwrap();
         let d = decide(
             &policy,
             &facts(
                 &[
-                    ("docs/a", 1),
+                    ("manual/a", 1),
                     ("src/a", 1),
                     ("src/b", 1),
                     ("src/c", 1),
@@ -514,7 +518,7 @@ mod tests {
         assert_eq!(d.unreviewed.count, 4, "{d:?}");
         assert_eq!(d.unreviewed.files, vec!["src/a", "src/b", "src/c"]);
         // Without a `default`, unnamed files go through as well.
-        let bare = parse("rules:\n  - purpose: Docs\n    paths: [docs/]\n").unwrap();
+        let bare = parse("rules:\n  - purpose: Docs\n    paths: [manual/]\n").unwrap();
         assert_eq!(
             decide(&bare, &facts(&[("src/a", 1)], None))
                 .unreviewed

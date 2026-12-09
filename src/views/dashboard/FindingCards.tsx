@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { applyFinding } from "../../core/api";
-import type { Finding, FindingSubject, RepoModel } from "../../core/types";
+import type { Finding, FindingSubject, RepairOption, RepoModel } from "../../core/types";
 import { t, tp } from "../../i18n";
 import {
   dismissalKey,
@@ -24,6 +24,15 @@ type Phase =
 
 function subjectText(subject: FindingSubject): string {
   return subject.due ? `${subject.title} (${subject.due})` : subject.title;
+}
+
+function optionLabel(finding: Finding, option: RepairOption): string {
+  if (finding.kind !== "published_release") {
+    return t("dashboard.findingKeep", { title: keptTitle(finding, option) });
+  }
+  return option.subject
+    ? t("dashboard.findingMoveTo", { title: keptTitle(finding, option) })
+    : t("dashboard.findingMoveNone");
 }
 
 function FindingCard({
@@ -61,19 +70,22 @@ function FindingCard({
   }
 
   const chosen = phase.kind === "confirm" ? options.find((o) => o.id === phase.option) : undefined;
+  const published = finding.kind === "published_release";
+  const from = finding.subjects[0]?.title ?? "";
+  const count = finding.issues?.length ?? 0;
+  const title = published
+    ? t("dashboard.findingPublishedTitle", { title: from })
+    : t("dashboard.findingMilestonesTitle");
   return (
-    <div
-      className="orch-finding"
-      role="group"
-      aria-label={t("dashboard.findingMilestonesTitle")}
-      data-testid={testId}
-    >
-      <p className="orch-finding__title">{t("dashboard.findingMilestonesTitle")}</p>
+    <div className="orch-finding" role="group" aria-label={title} data-testid={testId}>
+      <p className="orch-finding__title">{title}</p>
       <p className="orch-finding__text">
-        {t("dashboard.findingMilestonesText", {
-          count: String(finding.subjects.length),
-          list: finding.subjects.map(subjectText).join(", "),
-        })}
+        {published
+          ? tp("dashboard.findingPublishedText", count, { title: from })
+          : t("dashboard.findingMilestonesText", {
+              count: String(finding.subjects.length),
+              list: finding.subjects.map(subjectText).join(", "),
+            })}
       </p>
       {(phase.kind === "idle" || phase.kind === "failed") && (
         <div className="orch-finding__options">
@@ -86,7 +98,7 @@ function FindingCard({
               }}
               data-testid={`${testId}-option-${option.id.replace(/[^a-z0-9]+/gi, "-")}`}
             >
-              {t("dashboard.findingKeep", { title: keptTitle(finding, option) })}
+              {optionLabel(finding, option)}
               {option.recommended ? ` (${t("dashboard.findingRecommended")})` : ""}
             </Button>
           ))}
@@ -98,9 +110,17 @@ function FindingCard({
       {chosen !== undefined && (
         <div className="orch-finding__confirm" role="group" data-testid={`${testId}-confirm-box`}>
           <p className="orch-finding__text">
-            {tp("dashboard.findingConfirm", finding.subjects.length - 1, {
-              title: keptTitle(finding, chosen),
-            })}
+            {published
+              ? tp(
+                  chosen.subject
+                    ? "dashboard.findingMoveConfirm"
+                    : "dashboard.findingMoveNoneConfirm",
+                  count,
+                  { title: keptTitle(finding, chosen), from },
+                )
+              : tp("dashboard.findingConfirm", finding.subjects.length - 1, {
+                  title: keptTitle(finding, chosen),
+                })}
           </p>
           <Button
             variant="primary"
@@ -109,7 +129,7 @@ function FindingCard({
             }}
             data-testid={`${testId}-confirm`}
           >
-            {t("dashboard.findingApply")}
+            {published ? t("dashboard.findingMoveApply") : t("dashboard.findingApply")}
           </Button>
           <Button
             variant="secondary"
@@ -123,8 +143,10 @@ function FindingCard({
         </div>
       )}
       <p className="orch-finding__status" role="status" data-testid={`${testId}-status`}>
-        {phase.kind === "pending" && t("dashboard.findingBusy")}
-        {phase.kind === "done" && tp("dashboard.findingDone", phase.closed)}
+        {phase.kind === "pending" &&
+          t(published ? "dashboard.findingMoveBusy" : "dashboard.findingBusy")}
+        {phase.kind === "done" &&
+          tp(published ? "dashboard.findingMoved" : "dashboard.findingDone", phase.closed)}
         {phase.kind === "failed" &&
           (phase.failure.reason === "stale"
             ? t("dashboard.findingStale")
@@ -149,7 +171,11 @@ export function FindingCards({
   const [dismissed, setDismissed] = useState(loadDismissed);
   // The last repair that went through: its card leaves with the next state, the result stays
   // readable here (#1218).
-  const [done, setDone] = useState<{ readonly key: string; readonly closed: number } | null>(null);
+  const [done, setDone] = useState<{
+    readonly key: string;
+    readonly closed: number;
+    readonly moved: boolean;
+  } | null>(null);
   const shown = visibleFindings(repo, dismissed);
   const keyOf = (finding: Finding) => `${finding.kind}:${finding.fingerprint}`;
   const doneGone = done !== null && !shown.some((finding) => keyOf(finding) === done.key);
@@ -162,7 +188,7 @@ export function FindingCards({
           role="status"
           data-testid={`dashboard-orchestrator-finding-${idPart}-done`}
         >
-          {tp("dashboard.findingDone", done.closed)}
+          {tp(done.moved ? "dashboard.findingMoved" : "dashboard.findingDone", done.closed)}
         </p>
       )}
       {shown.map((finding) => (
@@ -170,10 +196,10 @@ export function FindingCards({
           key={keyOf(finding)}
           repo={repo}
           finding={finding}
-          testId={`dashboard-orchestrator-finding-${idPart}-${finding.kind}`}
+          testId={`dashboard-orchestrator-finding-${idPart}-${finding.kind}${finding.kind === "published_release" ? `-${finding.subjects[0]?.id ?? 0}` : ""}`}
           onChanged={onChanged}
           onDone={(closed) => {
-            setDone({ key: keyOf(finding), closed });
+            setDone({ key: keyOf(finding), closed, moved: finding.kind === "published_release" });
           }}
           onDismiss={() => {
             const next = new Set(dismissed).add(dismissalKey(repo, finding));

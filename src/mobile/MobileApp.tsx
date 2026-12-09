@@ -33,9 +33,12 @@ import {
   snoozeItem,
   unsnoozeItem,
   syncQuestions,
+  actOnMergeBlock,
   decideMemory,
   tickItem,
   type MemoryDecided,
+  type MergeBlockAction,
+  type PhoneMergeBlock,
   type MemoryDecision,
   type MobileItem,
   type PhoneMemoryCard,
@@ -45,6 +48,8 @@ import {
 } from "./client";
 import { chime, keepArrivalSound, readArrivalSound } from "./feedback";
 import { MemoryCards } from "./MemoryCards";
+import { MergeBlockCards } from "./MergeBlockCards";
+import { cardKey, mergeBlockCards } from "./mergeBlockModel";
 import { memoryCards } from "./memoryModel";
 import { PullHint, usePullToRefresh } from "./pull";
 import { Repositories } from "./Repositories";
@@ -1162,8 +1167,15 @@ function List({
   memory,
   deciding,
   onDecide,
+  held,
+  holding,
+  onHold,
   onUndo,
 }: {
+  /** The cards of merges held back (#3032); empty from a desktop that does not list them. */
+  readonly held: readonly PhoneMergeBlock[];
+  readonly holding: string | null;
+  readonly onHold: (card: PhoneMergeBlock, action: MergeBlockAction, requested: string) => void;
   /** The "Remember?" cards (#2236); empty from a desktop that does not list them. */
   readonly memory: readonly PhoneMemoryCard[];
   readonly deciding: number | null;
@@ -1241,12 +1253,13 @@ function List({
         ) : null
       ) : (
         <>
-          {waitingCount(list) + memory.length === 0 ? (
+          {waitingCount(list) + memory.length + held.length === 0 ? (
             <p className="m-empty">{m("empty")}</p>
           ) : null}
           {list.questions.length === 0 ? null : (
             <Rows items={list.questions} onOpen={onOpen} fresh={fresh} />
           )}
+          <MergeBlockCards cards={held} busy={holding} onAct={onHold} />
           <MemoryCards cards={memory} busy={deciding} onDecide={onDecide} />
           {list.approvals.length === 0 ? null : (
             <details className="m-section" data-testid="mobile-approvals">
@@ -1947,11 +1960,14 @@ function Screens({
   // The "Remember?" cards (#2236): they count with the questions, but never notify.
   const [memory, setMemory] = useState<readonly PhoneMemoryCard[]>([]);
   const [deciding, setDeciding] = useState<number | null>(null);
+  // The cards of merges held back (#3032): they count with the questions, never notify here.
+  const [held, setHeld] = useState<readonly PhoneMergeBlock[]>([]);
+  const [holding, setHolding] = useState<string | null>(null);
   // The entries the notice's Undo brings back after a removal (#2236).
   const [undoable, setUndoable] = useState<readonly PhoneMemoryEntry[] | null>(null);
   // The count in the tab and the app switcher, like the desktop's badge (#1839), and on the app
   // icon (#2092). Before the first list arrives nothing is known: the icon keeps its number.
-  const count = list === null ? 0 : waitingCount(list) + memory.length;
+  const count = list === null ? 0 : waitingCount(list) + memory.length + held.length;
   useEffect(() => {
     document.title = count > 0 ? `(${String(count)}) Gitoodo` : "Gitoodo";
   }, [count]);
@@ -2087,6 +2103,7 @@ function Screens({
       setItems(null);
       setSnoozed([]);
       setMemory([]);
+      setHeld([]);
       setOpen(null);
       setLost(reason);
       known.current = null;
@@ -2134,6 +2151,7 @@ function Screens({
             const offered = capabilitiesOf(synced, VERSION);
             setCaps(offered);
             setMemory(memoryCards(synced.memory, offered.includes("memory")));
+            setHeld(mergeBlockCards(synced.merge_blocks, offered.includes("merge_blocks")));
             const revision = repositoryVersion(synced);
             setRepoVersion(revision);
             const status = statusVersion(synced);
@@ -2255,6 +2273,31 @@ function Screens({
         },
         (err: unknown) => {
           setDeciding(null);
+          const failure = asError(err);
+          if (failure.category === "unpaired") unpairHere(failure);
+          else setError(failure);
+        },
+      );
+    },
+    [session, platform, unpairHere],
+  );
+
+  // "Run the check", "Merge anyway" or "Try again" on a held merge (#3032), as the desktop's card
+  // makes it; the reply holds the cards afterwards.
+  const hold = useCallback(
+    (card: PhoneMergeBlock, action: MergeBlockAction, requested: string) => {
+      if (session === null) return;
+      setHolding(cardKey(card));
+      generation.current += 1;
+      actOnMergeBlock(session, card, action).then(
+        (cards) => {
+          setHolding(null);
+          setHeld(mergeBlockCards(cards, true));
+          platform.feel("success");
+          setNotice(requested);
+        },
+        (err: unknown) => {
+          setHolding(null);
           const failure = asError(err);
           if (failure.category === "unpaired") unpairHere(failure);
           else setError(failure);
@@ -2545,6 +2588,9 @@ function Screens({
           memory={memory}
           deciding={deciding}
           onDecide={decide}
+          held={held}
+          holding={holding}
+          onHold={hold}
           onUndo={
             undoable === null
               ? null

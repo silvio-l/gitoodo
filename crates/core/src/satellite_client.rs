@@ -328,6 +328,24 @@ pub async fn handshake(program: &str, link: &Link) -> Result<(Session, HostFacts
     .await
 }
 
+/// [`handshake`] for an explicit manual or desktop wake retry: sends Wake-on-LAN even right after
+/// an earlier wake round gave up, while still never overlapping a round that is in flight.
+///
+/// # Errors
+/// See [`HelloError`].
+pub async fn handshake_waking(
+    program: &str,
+    link: &Link,
+) -> Result<(Session, HostFacts), HelloError> {
+    handshake_in_with(
+        program,
+        link,
+        crate::last_address::default_book().as_deref(),
+        true,
+    )
+    .await
+}
+
 /// [`handshake`] with the book of last working addresses at `book` (#2537): a machine whose
 /// name does not resolve is reached at its last working address, checked against the name's host
 /// key; an address the name resolved to is kept once the machine answered (it signed in).
@@ -340,12 +358,21 @@ pub async fn handshake_in(
     link: &Link,
     book: Option<&std::path::Path>,
 ) -> Result<(Session, HostFacts), HelloError> {
+    handshake_in_with(program, link, book, false).await
+}
+
+async fn handshake_in_with(
+    program: &str,
+    link: &Link,
+    book: Option<&std::path::Path>,
+    force_wake: bool,
+) -> Result<(Session, HostFacts), HelloError> {
     match handshake_attempts(program, link, book).await {
         Err(Failed {
             error,
             asleep: Some(key),
             ..
-        }) => wake(program, link, book, &key, error).await,
+        }) => wake(program, link, book, &key, error, force_wake).await,
         other => other.map_err(|f| f.error),
     }
 }
@@ -355,6 +382,7 @@ pub async fn handshake_in(
 pub struct PassiveFailure {
     pub error: HelloError,
     pub wakeable: bool,
+    pub known_address: bool,
 }
 
 /// Checks a satellite without sending Wake-on-LAN.
@@ -380,12 +408,15 @@ async fn handshake_passive_in(
 ) -> Result<(Session, HostFacts), PassiveFailure> {
     handshake_attempts(program, link, book)
         .await
-        .map_err(|failed| PassiveFailure {
-            wakeable: failed
-                .asleep
-                .as_deref()
-                .is_some_and(|key| saved_wake_plan(book, key).is_some()),
-            error: failed.error,
+        .map_err(|failed| {
+            let key = failed.asleep.as_deref();
+            PassiveFailure {
+                wakeable: key.is_some_and(|key| saved_wake_plan(book, key).is_some()),
+                known_address: key.is_some_and(|key| {
+                    book.is_some_and(|book| crate::last_address::known(book, key).is_some())
+                }),
+                error: failed.error,
+            }
         })
 }
 
@@ -415,13 +446,14 @@ async fn wake(
     book: Option<&std::path::Path>,
     key: &str,
     error: HelloError,
+    force: bool,
 ) -> Result<(Session, HostFacts), HelloError> {
     let Some(plan) = saved_wake_plan(book, key) else {
         return Err(error);
     };
-    if !crate::wake_on_lan::begin_round(key) {
+    let Some(_round) = crate::wake_on_lan::start_round(key, force) else {
         return Err(error);
-    }
+    };
     let mac = crate::wake_on_lan::format_mac(plan.mac);
     let mut error = error;
     for round in 1..=WAKE_TRIES {
@@ -715,9 +747,45 @@ mod tests {
 
     #[tokio::test]
     async fn sleeping_handshake_stays_passive() {
+        let (_dir, book, ssh, link, listener) = passive_wake_fixture("192.0.2.56");
+        let result = handshake_passive_in(ssh.to_str().unwrap(), &link, Some(&book)).await;
+        assert_no_wake_packet(&listener);
+        assert!(matches!(
+            result,
+            Err(PassiveFailure {
+                error: HelloError::Unreachable {
+                    cause: crate::ssh_failure::Cause::NoAnswer,
+                    ..
+                },
+                wakeable: true,
+                ..
+            })
+        ));
+    }
+
+    #[tokio::test]
+    async fn revoking_a_sleeping_machine_sends_no_magic_packet() {
+        let name = "192.0.2.57";
+        let (_dir, book, ssh, link, listener) = passive_wake_fixture(name);
+        crate::last_address::TEST_BOOK.with(|slot| *slot.borrow_mut() = Some(book));
+        let result = crate::carry::revoke::deliver_with(ssh.to_str().unwrap(), &link, "main").await;
+        crate::last_address::TEST_BOOK.with(|slot| slot.borrow_mut().take());
+        crate::wake_on_lan::reached(name);
+        assert_no_wake_packet(&listener);
+        assert!(result.unwrap_err().contains("Operation timed out"));
+    }
+
+    fn passive_wake_fixture(
+        name: &str,
+    ) -> (
+        tempfile::TempDir,
+        std::path::PathBuf,
+        std::path::PathBuf,
+        Link,
+        std::net::UdpSocket,
+    ) {
         let dir = tempfile::tempdir().unwrap();
         let book = dir.path().join(crate::last_address::FILE);
-        let name = "192.0.2.56";
         let nic = crate::wake_on_lan::Nic {
             address: name.into(),
             prefix: 24,
@@ -753,24 +821,16 @@ mod tests {
         let link = Link::key(&format!("me@{name}"));
         #[cfg(windows)]
         let link = link.with_shell(crate::remote_machine::RemoteShell::Cmd);
-        let result = handshake_passive_in(ssh.to_str().unwrap(), &link, Some(&book)).await;
+        (dir, book, ssh, link, listener)
+    }
+
+    fn assert_no_wake_packet(listener: &std::net::UdpSocket) {
         WAKE_PLAN.with(|plan| plan.borrow_mut().take());
-        crate::wake_on_lan::reached(name);
         assert_eq!(
-            listener.recv(&mut [0; 102]).unwrap_err().kind(),
-            std::io::ErrorKind::WouldBlock,
-            "a passive handshake sent a magic packet"
+            listener.recv(&mut [0; 102]).map_err(|error| error.kind()),
+            Err(std::io::ErrorKind::WouldBlock),
+            "a passive connection sent a packet"
         );
-        assert!(matches!(
-            result,
-            Err(PassiveFailure {
-                error: HelloError::Unreachable {
-                    cause: crate::ssh_failure::Cause::NoAnswer,
-                    ..
-                },
-                wakeable: true,
-            })
-        ));
     }
 
     thread_local! {
@@ -952,6 +1012,9 @@ mod tests {
         // The next check right after sends no second round.
         let _ = handshake_in(ssh.to_str().unwrap(), &link, Some(&book)).await;
         assert_eq!(tries(&tried), 4 + WAKE_TRIES as usize);
+        // An explicit wake retry sends a fresh Wake-on-LAN round immediately.
+        let _ = handshake_in_with(ssh.to_str().unwrap(), &link, Some(&book), true).await;
+        assert_eq!(tries(&tried), 6 + 2 * WAKE_TRIES as usize);
         crate::wake_on_lan::reached("192.0.2.10");
     }
 

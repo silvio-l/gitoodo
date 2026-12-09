@@ -103,12 +103,20 @@ pub fn start_extension(program: &str, dirs: &[PathBuf], pathext: Option<&str>) -
 /// # Errors
 /// The folder or the file cannot be written.
 pub fn store(dir: &Path, text: &str) -> std::io::Result<PathBuf> {
+    store_as(dir, "prompt", "md", text)
+}
+
+/// [`store`] for a file named `<prefix>-<stamp>-<pid>.<ext>` (a settings file, a batch file).
+///
+/// # Errors
+/// The folder or the file cannot be written.
+pub fn store_as(dir: &Path, prefix: &str, ext: &str, text: &str) -> std::io::Result<PathBuf> {
     std::fs::create_dir_all(dir)?;
     prune(dir);
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos());
-    let file = dir.join(format!("prompt-{stamp}-{}.md", std::process::id()));
+    let file = dir.join(format!("{prefix}-{stamp}-{}.{ext}", std::process::id()));
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -132,7 +140,12 @@ fn prune(dir: &Path) {
             .ok()
             .and_then(|t| t.elapsed().ok())
             .is_some_and(|age| age.as_secs() > KEEP_SECS);
-        let ours = entry.file_name().to_string_lossy().starts_with("prompt-");
+        let ours = {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            ["prompt-", "settings-", "shim-"]
+                .iter()
+                .any(|p| name.starts_with(p))
+        };
         if old && ours {
             let _ = std::fs::remove_file(entry.path());
         }

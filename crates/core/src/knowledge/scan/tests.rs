@@ -46,7 +46,10 @@ fn a_proposal_with_a_secret_says_so_and_nothing_is_stored() {
     std::fs::create_dir_all(h.join(".codex")).unwrap();
     std::fs::write(
         h.join(".codex/AGENTS.md"),
-        "Use token REDACTED for the forge.",
+        concat!(
+            "Use token gh",
+            "p_abcdefghijklmnopqrstuvwxyz0123456789 for the forge."
+        ),
     )
     .unwrap();
     let found = scan(h, &no_env, &[]);

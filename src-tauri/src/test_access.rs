@@ -1194,6 +1194,7 @@ impl ForgeAdapter for FixtureForge {
             can_manage_labels: Some(true),
             required_checks_project_wide: None,
             ci_enabled: Some(true),
+            custom_ci_config: false,
         })
     }
 
@@ -1603,7 +1604,7 @@ mod tests {
             let show: &'static Showcase = Box::leak(Box::new(Showcase::new(lang)));
             let forge = FixtureForge::showcase(show);
             let name = forge.repos[0].full_name.clone();
-            let planned = gitoodo_core::answer::planned_milestone(&forge, &name)
+            let planned = gitoodo_core::answer::planned_milestone(&forge, &name, "v")
                 .await
                 .unwrap();
             assert_eq!(planned.title.as_deref(), Some("1.4"));
@@ -1740,7 +1741,7 @@ mod tests {
         }
         for remote in [
             "https://git.kiezwerk.dev",
-            "http://192.0.2.10:3300",
+            "http://192.168.50.222:3300",
             "https://localhost.example.com",
             "not a url",
         ] {

@@ -1,4 +1,4 @@
-//! A4: every local worker gets its own temp folder (`TMPDIR`, `TEMP`, `TMP`), removed together
+//! A4: every worker, on the main host and on a worker machine, gets its own temp folder (`TMPDIR`, `TEMP`, `TMP`), removed together
 //! with its run. What agents and their tools leave in the temp folder (clones, builds, test
 //! data) then goes with the run instead of piling up in the shared temp folder. A folder whose
 //! run ended without its removal (a crash) is picked up by the cleanup's orphan pass.
@@ -59,12 +59,29 @@ pub fn env(dir: &std::path::Path) -> Vec<(String, String)> {
         .collect()
 }
 
+/// Makes the run folder of `key` on this computer and returns the temp variables of its worker;
+/// empty when the folder cannot be made (the worker then uses the system's temp folder).
+#[must_use]
+pub fn env_for(key: &str) -> Vec<(String, String)> {
+    match create(key) {
+        Ok(dir) => env(&dir),
+        Err(e) => {
+            tracing::warn!(event = "autoclean.run_temp_failed", item = "A4", error = %e, "worker uses the system temp folder");
+            Vec::new()
+        }
+    }
+}
+
 /// Removes the run folder of `key` with everything in it (links are removed, never followed).
 /// Returns whether something was removed.
 pub fn remove(key: &str) -> bool {
     let dir = path(key);
-    let gone = std::fs::symlink_metadata(&dir).is_ok_and(|m| m.is_dir())
-        && std::fs::remove_dir_all(&dir).is_ok();
+    let is_dir = std::fs::symlink_metadata(&dir).is_ok_and(|m| m.is_dir());
+    if is_dir {
+        // Never under a process that still works in it (#2995).
+        super::run_end::end_users(&dir, &name(key));
+    }
+    let gone = is_dir && std::fs::remove_dir_all(&dir).is_ok();
     if gone {
         tracing::info!(
             event = "autoclean.run_temp_removed",

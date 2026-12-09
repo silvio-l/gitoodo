@@ -5,6 +5,7 @@ import {
   LAYOUT,
   SEARCH_TERMS,
   SETTINGS_GROUPS,
+  entryShown,
   groupOf,
   isAdvanced,
   matchesQuery,
@@ -16,6 +17,15 @@ import {
 } from "./structure";
 
 describe("settings layout", () => {
+  it("places permissions in General on macOS, including the App Store build", () => {
+    expect(LAYOUT.general.common).toContain("permissions");
+    expect(settingsTarget("permissions")).toEqual({ kind: "detail", page: "permissions" });
+    expect(entryShown("permissions", "direct", "macos")).toBe(true);
+    expect(entryShown("permissions", "orchestrator", "windows")).toBe(false);
+    expect(entryShown("permissions", "direct", "other")).toBe(false);
+    expect(entryShown("permissions", "direct")).toBe(false);
+  });
+
   it("places every detail page in exactly one group", () => {
     const placed = SETTINGS_GROUPS.flatMap((g) => [...LAYOUT[g].common, ...LAYOUT[g].advanced]);
     expect(new Set(placed).size).toBe(placed.length);

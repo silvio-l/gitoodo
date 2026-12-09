@@ -7,7 +7,14 @@
 // The dispatcher writes the entries; the logic is in mergeBlockModel.ts.
 
 import { useState } from "react";
-import { mergeBlockFix, mergeBlockRetry, openUrl, type MergeBlockEntry } from "../../core/api";
+import {
+  mergeBlockFix,
+  mergeBlockPromiseRerun,
+  mergeBlockPromiseWaive,
+  mergeBlockRetry,
+  openUrl,
+  type MergeBlockEntry,
+} from "../../core/api";
 import { helpConfig } from "../../core/buildConfig";
 import { t, type MessageKey } from "../../i18n";
 import { useRouter } from "../../state/router";
@@ -29,6 +36,7 @@ import {
   messageLine,
   opensPull,
   opensSetup,
+  promiseActions,
   promiseLines,
   pullUrl,
   retryTexts,
@@ -57,6 +65,7 @@ function Card({
   retry,
   onAllow,
   onRetry,
+  onPromise,
   onSetup,
 }: {
   readonly entry: MergeBlockEntry;
@@ -64,6 +73,7 @@ function Card({
   readonly retry: RetryState;
   readonly onAllow: () => void;
   readonly onRetry: () => void;
+  readonly onPromise: (action: "rerun" | "waive") => void;
   readonly onSetup: () => void;
 }) {
   const cause = causeLine(entry);
@@ -77,6 +87,7 @@ function Card({
   const allow = canAllow(entry) && state.kind !== "failed";
   const retryable = canRetry(entry);
   const retryText = retryTexts(entry);
+  const promising = promiseActions(entry);
   return (
     <li className="merge-block" data-testid="merge-block" data-cause={entry.block.cause}>
       <p className="merge-block__place" data-testid="merge-block-place">
@@ -146,6 +157,11 @@ function Card({
           {t("mergeBlocks.allowed")}
         </p>
       )}
+      {promising && entry.retry === true && (
+        <p className="merge-block__done" role="status" data-testid="merge-block-promise-requested">
+          {t("mergeBlocks.promiseRequested")}
+        </p>
+      )}
       {retryable && entry.retry === true && (
         <p className="merge-block__done" role="status" data-testid="merge-block-retrying">
           {t(retryText.requested)}
@@ -161,6 +177,31 @@ function Card({
           >
             {state.kind === "busy" ? t("mergeBlocks.allowing") : t("mergeBlocks.allow")}
           </Button>
+        )}
+        {promising && (
+          <>
+            <Button
+              variant="primary"
+              busy={retry === "busy"}
+              disabled={entry.retry === true}
+              onClick={() => {
+                onPromise("rerun");
+              }}
+              data-testid="merge-block-promise-rerun"
+            >
+              {t("mergeBlocks.promiseRerun")}
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={entry.retry === true || retry === "busy"}
+              onClick={() => {
+                onPromise("waive");
+              }}
+              data-testid="merge-block-promise-waive"
+            >
+              {t("mergeBlocks.promiseWaive")}
+            </Button>
+          </>
         )}
         {opensPull(entry) && pull !== null && (
           <Button
@@ -253,6 +294,21 @@ export function MergeBlocks() {
     );
   };
 
+  const promise = (entry: MergeBlockEntry, action: "rerun" | "waive") => {
+    const key = blockKey(entry);
+    setRetries((s) => ({ ...s, [key]: "busy" }));
+    const call = action === "rerun" ? mergeBlockPromiseRerun : mergeBlockPromiseWaive;
+    call(entry.account, entry.repo, entry.pull).then(
+      (list) => {
+        setMergeBlocks(list);
+        setRetries((s) => ({ ...s, [key]: "idle" }));
+      },
+      () => {
+        setRetries((s) => ({ ...s, [key]: "failed" }));
+      },
+    );
+  };
+
   return (
     <section className="intake-bundle merge-blocks" data-testid="merge-blocks">
       <h3 className="intake-bundle__heading">{t("mergeBlocks.title")}</h3>
@@ -270,6 +326,9 @@ export function MergeBlocks() {
               }}
               onRetry={() => {
                 retry(entry);
+              }}
+              onPromise={(action) => {
+                promise(entry, action);
               }}
               onSetup={() => {
                 // The repository's setup check lists every rule that holds the autopilot back.

@@ -67,7 +67,7 @@ fn documents_are_checked_like_entries() {
     let secret = input(
         "Forge",
         &[],
-        "token REDACTED",
+        concat!("token gh", "p_abcdefghijklmnopqrstuvwxyz0123456789"),
     );
     assert!(matches!(
         store.add_document(&secret, Origin::Human),

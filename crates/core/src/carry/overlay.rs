@@ -1591,10 +1591,10 @@ mod tests {
 
     #[test]
     fn windows_paths_are_rewritten_with_forward_slashes() {
-        let m = manifest("/Users/me");
+        let m = manifest("/Users/alex");
         let root = "C:/Users/silvi/AppData/Roaming/de.gitoodo.app/carried/m/home";
         let out = rewrite(
-            "sh \"$HOME/.git-hooks/pre-commit\" && sh /Users/me/.claude/hooks/lib/py.sh",
+            "sh \"$HOME/.git-hooks/pre-commit\" && sh /Users/alex/.claude/hooks/lib/py.sh",
             &m,
             root,
         );

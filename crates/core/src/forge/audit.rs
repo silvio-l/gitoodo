@@ -46,6 +46,10 @@ impl AuditedAdapter {
 
 #[async_trait]
 impl ForgeAdapter for AuditedAdapter {
+    async fn is_forgejo(&self) -> Result<bool, ForgeError> {
+        self.inner.is_forgejo().await
+    }
+
     async fn managed_issues(
         &self,
         repo: &Repo,
@@ -455,6 +459,14 @@ impl ForgeAdapter for AuditedAdapter {
         number: u64,
     ) -> Result<Option<u64>, ForgeError> {
         self.inner.pull_changed_files(repo, number).await
+    }
+
+    async fn pull_files(
+        &self,
+        repo: &Repo,
+        number: u64,
+    ) -> Result<Option<super::pulls::PullFiles>, ForgeError> {
+        self.inner.pull_files(repo, number).await
     }
 
     async fn file_at(

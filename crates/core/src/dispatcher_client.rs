@@ -77,9 +77,36 @@ pub async fn connect(socket: &Path) -> std::io::Result<Stream> {
     }
 }
 
+/// How long [`connect`] and fast in-memory requests (`Status`, `List`, …) wait for the dispatcher.
+const FAST_REPLY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// Time one request/reply exchange with the local dispatcher may take before giving up.
+fn reply_timeout(request: &Request) -> std::time::Duration {
+    use std::time::Duration;
+    match request {
+        // Includes an in-flight passive SSH check plus the full Wake-on-LAN retry budget (420 s).
+        Request::WakeDesktop { .. } => Duration::from_secs(430),
+        Request::Worker { .. } => Duration::from_secs(120),
+        Request::Recheck { .. } => Duration::from_secs(40),
+        Request::Instruct { .. } | Request::Stop { .. } | Request::Cancel { .. } => {
+            Duration::from_secs(20)
+        }
+        _ => FAST_REPLY_TIMEOUT,
+    }
+}
+
 /// One request, one reply: the exchange behind [`list_workers`] and [`status`].
 async fn exchange(socket: &Path, request: &Request) -> Result<Reply, ClientError> {
-    let stream = connect(socket).await.map_err(ClientError::Unreachable)?;
+    let stream = match tokio::time::timeout(FAST_REPLY_TIMEOUT, connect(socket)).await {
+        Ok(Ok(stream)) => stream,
+        Ok(Err(err)) => return Err(ClientError::Unreachable(err)),
+        Err(_) => {
+            return Err(ClientError::Unreachable(std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                "dispatcher connect timed out",
+            )));
+        }
+    };
     exchange_over(stream, request).await
 }
 
@@ -88,23 +115,33 @@ async fn exchange_over<S>(stream: S, request: &Request) -> Result<Reply, ClientE
 where
     S: AsyncRead + AsyncWrite + Unpin,
 {
-    let (read, mut write) = tokio::io::split(stream);
-    write_message(&mut write, request)
-        .await
-        .map_err(ClientError::Protocol)?;
-    let reply = read_message::<Reply, _>(&mut BufReader::new(read), MAX_REPLY)
-        .await
-        .map_err(ClientError::Protocol)?;
-    match reply {
-        Some(Reply::Error { message }) => {
-            Err(ClientError::Protocol(std::io::Error::other(message)))
+    let work = async {
+        let (read, mut write) = tokio::io::split(stream);
+        write_message(&mut write, request)
+            .await
+            .map_err(ClientError::Protocol)?;
+        let reply = read_message::<Reply, _>(&mut BufReader::new(read), MAX_REPLY)
+            .await
+            .map_err(ClientError::Protocol)?;
+        match reply {
+            Some(Reply::Error { message }) => {
+                Err(ClientError::Protocol(std::io::Error::other(message)))
+            }
+            Some(reply) => Ok(reply),
+            None => Err(ClientError::Protocol(std::io::Error::new(
+                std::io::ErrorKind::UnexpectedEof,
+                "no reply",
+            ))),
         }
-        Some(reply) => Ok(reply),
-        None => Err(ClientError::Protocol(std::io::Error::new(
-            std::io::ErrorKind::UnexpectedEof,
-            "no reply",
-        ))),
-    }
+    };
+    tokio::time::timeout(reply_timeout(request), work)
+        .await
+        .unwrap_or_else(|_| {
+            Err(ClientError::Protocol(std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                "dispatcher did not answer in time",
+            )))
+        })
 }
 
 fn unexpected(what: &str, reply: &Reply) -> ClientError {
@@ -485,6 +522,7 @@ mod tests {
     fn sample_status() -> DispatcherStatus {
         use crate::orchestration::dispatch::usage::{UsageStatus, Window};
         DispatcherStatus {
+            host_sleep: Default::default(),
             usage_agent: None,
             providers: Vec::new(),
             usage: UsageStatus {
@@ -529,6 +567,7 @@ mod tests {
             machine_models: Vec::new(),
             machine_usage: Vec::new(),
             stopped: None,
+            full_disk_access: None,
             carry_leaving: Vec::new(),
             branch_notices: Vec::new(),
             files: std::collections::BTreeMap::new(),
@@ -579,6 +618,27 @@ mod tests {
             Err(ClientError::Protocol(_))
         ));
         server.await.unwrap();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn status_times_out_when_an_accepted_connection_never_answers() {
+        let (client, server) = duplex();
+        let held = tokio::spawn(async move {
+            let (request, _reader, _write) = accept(server).await;
+            assert_eq!(request, Request::Status);
+            tokio::time::sleep(Duration::from_secs(600)).await;
+        });
+        let outcome = tokio::time::timeout(
+            Duration::from_secs(10),
+            exchange_over(client, &Request::Status),
+        )
+        .await
+        .expect("exchange_over must end under its own timeout");
+        assert!(
+            outcome.as_ref().is_err_and(ClientError::is_busy),
+            "{outcome:?}"
+        );
+        held.abort();
     }
 
     #[tokio::test]

@@ -21,6 +21,16 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
+/// Logs `dispatch.focus_held` for each dispatching repository of `model` whose release focus
+/// holds `ready` issues back, so the waiting shows; once per dispatch round.
+pub(super) fn log_held(model: &ReadModel) {
+    for repo in model.repos.iter().filter(|r| r.state.dispatches()) {
+        if let Some((release, held)) = repo.focus_held() {
+            tracing::info!(event = "dispatch.focus_held", repo = %repo.full_name, account = %repo.account_id, release, held = held.len(), "ready issues wait outside the release focus");
+        }
+    }
+}
+
 /// The classifier's kept model in the state folder (`classifier::KEPT_MODEL_FILE`).
 const KEPT_MODEL_FILE: &str = "dispatch-model.json";
 
@@ -147,7 +157,7 @@ mod tests {
     use super::super::tests::{bare_dispatcher, fast, meta, sh};
     use super::*;
     use gitoodo_core::agent::AgentKind;
-    use gitoodo_core::orchestration::config::Config;
+    use gitoodo_core::orchestration::config::{Config, RepoState};
     use gitoodo_core::orchestration::read_model::{IssueModel, Readiness, RepoModel};
 
     /// The read model of `a`/`o/r` with issues 1 to 3, those in `outside` outside the focus.
@@ -172,6 +182,7 @@ mod tests {
             overlap_wait: None,
             resource_wait: None,
             desktop_moved: None,
+            emergency_stop: None,
             stall: None,
             resolver: None,
             passing: false,
@@ -253,6 +264,31 @@ mod tests {
             2
         );
         d.hub.kill_all();
+    }
+
+    /// #2992: each round names, per repository, the release and how many `ready` issues wait
+    /// for it; nothing when none does, and nothing for a repository whose autopilot is off.
+    #[test]
+    fn a_round_logs_the_ready_issues_the_focus_holds_back() {
+        let mut waiting = model(&[1, 2]);
+        let repo = &mut waiting.repos[0];
+        repo.release.focus.title = Some("0.1.0".into());
+        repo.issues[0].readiness = Readiness::Ready;
+        repo.issues[2].readiness = Readiness::Ready;
+        let mut paused = repo.clone();
+        paused.full_name = "o/paused".into();
+        paused.state = RepoState::Paused;
+        waiting.repos.push(paused);
+        let lines = gitoodo_core::logging::capture_json("dispatcher", || log_held(&waiting));
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert_eq!(lines[0]["event"], "dispatch.focus_held");
+        assert_eq!(lines[0]["ctx"]["repo"], "o/r");
+        assert_eq!(lines[0]["ctx"]["release"], "0.1.0");
+        assert_eq!(lines[0]["ctx"]["held"], 1);
+
+        let none = model(&[1]);
+        let lines = gitoodo_core::logging::capture_json("dispatcher", || log_held(&none));
+        assert!(lines.is_empty(), "{lines:?}");
     }
 
     /// Before its first round the dispatcher reads the model the classifier kept; without one

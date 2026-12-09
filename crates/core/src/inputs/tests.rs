@@ -34,19 +34,19 @@ fn fixture() -> (tempfile::TempDir, PathBuf, PathBuf) {
     let home = tmp.path().join("home");
     std::fs::create_dir_all(&copy).unwrap();
     git(&copy, &["init", "-q"]);
-    write(&copy.join(".gitignore"), "/internal-notes\n");
+    write(&copy.join(".gitignore"), "/.work/\n");
     write(&copy.join("README.md"), "tracked\n");
     write(
-        &copy.join("internal-notes"),
+        &copy.join(".work/research/data/txt/a.txt"),
         "transcript a\n",
     );
     write(
-        &copy.join("internal-notes"),
+        &copy.join(".work/research/data/txt/b.txt"),
         "transcript b\n",
     );
-    write(&copy.join("internal-notes"), "id\ttitle\n");
-    write(&copy.join("internal-notes"), "a\n");
-    write(&copy.join("internal-notes"), "TOKEN=x\n");
+    write(&copy.join(".work/research/data/meta.tsv"), "id\ttitle\n");
+    write(&copy.join(".work/research/data/sel.txt"), "a\n");
+    write(&copy.join(".work/research/data/.env"), "TOKEN=x\n");
     write(&copy.join("notes/plan.md"), "untracked note\n");
     git(&copy, &["add", "README.md", ".gitignore"]);
     write(
@@ -56,11 +56,11 @@ fn fixture() -> (tempfile::TempDir, PathBuf, PathBuf) {
     (tmp, copy, home)
 }
 
-const BODY: &str = "Transcripts in `internal-notes` (metadata in `data/meta.tsv`, \
+const BODY: &str = "Transcripts in `.work/research/data/txt/` (metadata in `data/meta.tsv`, \
     `sel.txt`). Findings in the session \
     `~/.claude/projects/-Users-x/c8e27455-7bf0-4287-8538-92E3E986AE52.jsonl`.\n\
-    See also `README.md`, `notes/plan.md`, `internal-notes`, `gitoodo ask` and `../etc/passwd`.\n\
-    ```\n`internal-notes`\n```\n";
+    See also `README.md`, `notes/plan.md`, `manual/out.md`, `gitoodo ask` and `../etc/passwd`.\n\
+    ```\n`.work/research/hidden.txt`\n```\n";
 
 #[test]
 fn the_body_names_paths_in_inline_code_and_sessions_by_id() {
@@ -69,12 +69,12 @@ fn the_body_names_paths_in_inline_code_and_sessions_by_id() {
         found,
         vec![
             Named::Session(ID.to_owned()),
-            Named::Path("internal-notes".to_owned()),
+            Named::Path(".work/research/data/txt".to_owned()),
             Named::Path("data/meta.tsv".to_owned()),
             Named::Path("sel.txt".to_owned()),
             Named::Path("README.md".to_owned()),
             Named::Path("notes/plan.md".to_owned()),
-            Named::Path("internal-notes".to_owned()),
+            Named::Path("manual/out.md".to_owned()),
         ]
     );
     assert!(named("`/etc/hosts` `~/x.txt` `https://a.b/c` `*.rs` `.git/config`").is_empty());
@@ -89,11 +89,11 @@ fn resolve_keeps_only_what_git_does_not_carry_and_never_credentials() {
         dests,
         [
             ".gitoodo-inputs/sessions/c8e27455-7bf0-4287-8538-92e3e986ae52.jsonl",
-            "internal-notes",
-            "internal-notes",
+            ".work/research/data/txt/a.txt",
+            ".work/research/data/txt/b.txt",
             ".gitoodo-inputs/files/notes/plan.md",
-            "internal-notes",
-            "internal-notes",
+            ".work/research/data/meta.tsv",
+            ".work/research/data/sel.txt",
         ]
     );
     let items: Vec<(&str, &str, Kind)> = resolved
@@ -105,18 +105,14 @@ fn resolve_keeps_only_what_git_does_not_carry_and_never_credentials() {
     assert_eq!(
         items[1],
         (
-            "internal-notes",
-            "internal-notes",
+            ".work/research/data/txt",
+            ".work/research/data/txt/",
             Kind::Folder
         )
     );
     assert_eq!(
         items[3],
-        (
-            "data/meta.tsv",
-            "internal-notes",
-            Kind::File
-        )
+        ("data/meta.tsv", ".work/research/data/meta.tsv", Kind::File)
     );
     assert!(!resolved.too_large);
     // The tracked README is in the worktree anyway; `.env` is never sent.
@@ -127,10 +123,7 @@ fn resolve_keeps_only_what_git_does_not_carry_and_never_credentials() {
     );
     let section = prompt_section(&resolved, "studio");
     assert!(section.contains("from studio"), "{section}");
-    assert!(
-        section.contains("`internal-notes`"),
-        "{section}"
-    );
+    assert!(section.contains("`.work/research/data/txt/`"), "{section}");
     assert!(section.contains("never commit them"), "{section}");
 }
 
@@ -140,12 +133,12 @@ fn a_named_credential_is_left_out_and_said() {
     let resolved = resolve(
         &copy,
         &home,
-        &named("`internal-notes`"),
+        &named("`.work/research/data/.env`"),
         MAX_TOTAL_BYTES,
         &no_env,
     );
     assert!(resolved.entries.is_empty());
-    assert_eq!(resolved.secret, ["internal-notes"]);
+    assert_eq!(resolved.secret, [".work/research/data/.env"]);
     assert!(prompt_section(&resolved, "m").contains("looks like a credential"));
 }
 
@@ -157,13 +150,13 @@ fn a_symlink_out_of_the_repository_is_never_followed() {
     std::os::unix::fs::symlink(tmp.path().join("outside"), copy.join("link")).unwrap();
     std::os::unix::fs::symlink(
         tmp.path().join("outside/secret.txt"),
-        copy.join("internal-notes"),
+        copy.join(".work/research/data/txt/c.txt"),
     )
     .unwrap();
     let resolved = resolve(
         &copy,
         &home,
-        &named("`link/secret.txt` `link` `internal-notes`"),
+        &named("`link/secret.txt` `link` `.work/research/data/txt`"),
         MAX_TOTAL_BYTES,
         &no_env,
     );
@@ -204,11 +197,11 @@ fn placing_copies_into_the_worktree_and_ignores_the_inputs_folder() {
     let (tmp, copy, home) = fixture();
     let resolved = resolve(&copy, &home, &named(BODY), MAX_TOTAL_BYTES, &no_env);
     let worktree = tmp.path().join("wt");
-    write(&worktree.join("internal-notes"), "kept\n");
+    write(&worktree.join(".work/research/data/sel.txt"), "kept\n");
     let copied = place(&resolved, &worktree).unwrap();
     assert_eq!(copied, 5, "an existing file stays");
     assert_eq!(
-        std::fs::read_to_string(worktree.join("internal-notes")).unwrap(),
+        std::fs::read_to_string(worktree.join(".work/research/data/sel.txt")).unwrap(),
         "kept\n"
     );
     assert_eq!(
@@ -233,7 +226,7 @@ fn an_archive_round_trip_stages_and_places_every_file() {
     assert_eq!(place_staged(&staging, &worktree).unwrap(), 6);
     assert!(!staging.exists());
     assert_eq!(
-        std::fs::read_to_string(worktree.join("internal-notes")).unwrap(),
+        std::fs::read_to_string(worktree.join(".work/research/data/txt/b.txt")).unwrap(),
         "transcript b\n"
     );
     assert_eq!(
@@ -269,8 +262,8 @@ fn an_archive_with_a_path_out_of_the_worktree_is_refused() {
 #[test]
 fn a_fetch_or_hand_back_names_paths_and_transcripts_only() {
     assert_eq!(
-        requested("./internal-notes"),
-        Some(Named::Path("internal-notes".into()))
+        requested("./.work/data/"),
+        Some(Named::Path(".work/data".into()))
     );
     assert_eq!(
         requested(&format!("~/.claude/projects/x/{ID}.jsonl")),
@@ -280,8 +273,8 @@ fn a_fetch_or_hand_back_names_paths_and_transcripts_only() {
         assert_eq!(requested(bad), None, "{bad}");
     }
     assert_eq!(
-        parse_data(&format!("internal-notes, {ID}.jsonl internal-notes")).unwrap(),
-        ["internal-notes".to_owned(), format!("{ID}.jsonl")]
+        parse_data(&format!(".work/data/txt/, {ID}.jsonl .work/data/txt")).unwrap(),
+        [".work/data/txt".to_owned(), format!("{ID}.jsonl")]
     );
     assert!(parse_data("youtube-research-data").is_err());
     assert!(parse_data(" , ").is_err());
@@ -295,25 +288,22 @@ fn the_repository_list_adds_files_and_a_credential_only_by_its_exact_path() {
         resolve_listed(&copy, &home, &[], &listed, u64::MAX, &no_env)
     };
     // The folder alone leaves the credential out, as for an issue.
-    let found = folder(&["internal-notes", "notes"]);
+    let found = folder(&[".work/research/data", "notes"]);
     let dests: Vec<&str> = found.entries.iter().map(|e| e.dest.as_str()).collect();
-    assert!(
-        dests.contains(&"internal-notes"),
-        "{dests:?}"
-    );
+    assert!(dests.contains(&".work/research/data/meta.tsv"), "{dests:?}");
     assert!(
         dests.contains(&".gitoodo-inputs/files/notes/plan.md"),
         "{dests:?}"
     );
-    assert_eq!(found.secret, ["internal-notes"]);
+    assert_eq!(found.secret, [".work/research/data/.env"]);
     // Its exact path in the list takes it.
-    let found = folder(&["internal-notes", "internal-notes"]);
+    let found = folder(&[".work/research/data", ".work/research/data/.env"]);
     assert!(found.secret.is_empty());
     assert!(
         found
             .entries
             .iter()
-            .any(|e| e.dest == "internal-notes")
+            .any(|e| e.dest == ".work/research/data/.env")
     );
     // What the issue names and the list share counts once.
     let both = resolve_listed(
@@ -341,7 +331,7 @@ fn the_repository_list_adds_files_and_a_credential_only_by_its_exact_path() {
 fn listed_files_missing_from_the_copy_are_named() {
     let (_tmp, copy, _home) = fixture();
     let listed = [
-        "internal-notes".to_owned(),
+        ".work/research/data/txt".to_owned(),
         "missing/file.txt".to_owned(),
         "Test".to_owned(),
     ];
@@ -359,13 +349,10 @@ fn a_fetch_says_why_nothing_comes() {
         let resolved = resolve(&copy, &home, &[requested(asked).unwrap()], limit, &no_env);
         fetchable(&resolved, asked).map(|()| fetched(&resolved))
     };
-    let ok = found("internal-notes", MAX_TOTAL_BYTES).unwrap();
+    let ok = found(".work/research/data/txt", MAX_TOTAL_BYTES).unwrap();
+    assert!(ok.contains("`.work/research/data/txt/` (2 files"), "{ok}");
     assert!(
-        ok.contains("`internal-notes` (2 files"),
-        "{ok}"
-    );
-    assert!(
-        found("internal-notes", MAX_TOTAL_BYTES)
+        found(".work/research/data/.env", MAX_TOTAL_BYTES)
             .unwrap_err()
             .contains("credential")
     );
@@ -375,7 +362,7 @@ fn a_fetch_says_why_nothing_comes() {
             .contains("not on the main machine either")
     );
     assert!(
-        found("internal-notes", 5)
+        found(".work/research/data/txt", 5)
             .unwrap_err()
             .contains("needs --data")
     );
@@ -418,11 +405,8 @@ fn a_log_file_of_gitoodo_is_named_by_its_file_name_only() {
         assert_eq!(requested(bad), None, "{bad}");
     }
     assert_eq!(
-        parse_data("log:dispatcher.jsonl, internal-notes log:dispatcher").unwrap(),
-        [
-            "log:dispatcher.jsonl".to_owned(),
-            "internal-notes".to_owned()
-        ]
+        parse_data("log:dispatcher.jsonl, .work/data log:dispatcher").unwrap(),
+        ["log:dispatcher.jsonl".to_owned(), ".work/data".to_owned()]
     );
     let refused = parse_data("/var/log/x/dispatcher.jsonl").unwrap_err();
     assert!(refused.contains("log:dispatcher.jsonl"), "{refused}");
@@ -504,8 +488,8 @@ fn a_hand_back_names_a_file_in_the_home_folder_of_the_main_machine() {
         ["~/.claude/infrastructure/test-dispatch/wp_dispatch.py".to_owned()]
     );
     assert_eq!(
-        parse_data("~/tools/dispatch/, internal-notes").unwrap(),
-        ["~/tools/dispatch".to_owned(), "internal-notes".to_owned()]
+        parse_data("~/tools/dispatch/, .work/data").unwrap(),
+        ["~/tools/dispatch".to_owned(), ".work/data".to_owned()]
     );
     for bad in [
         "~/",
@@ -611,7 +595,7 @@ fn a_worker_machine_gets_the_current_context_files_too() {
 fn a_released_link_to_a_local_secrets_file_reaches_the_worker() {
     use std::os::unix::fs::PermissionsExt as _;
     let (tmp, copy, home) = fixture();
-    write(&copy.join(".gitignore"), "/internal-notes\nlocal-secrets.env\n");
+    write(&copy.join(".gitignore"), "/.work/\nlocal-secrets.env\n");
     let target = tmp.path().join("config/local-secrets.env");
     write(&target, "HA_TOKEN=x\n");
     std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o600)).unwrap();
@@ -684,7 +668,7 @@ fn an_ignored_file_with_a_tracked_template_is_suggested() {
     let (tmp, copy, _home) = fixture();
     write(
         &copy.join(".gitignore"),
-        "/internal-notes\n*.env\nconfig/local.yml\n",
+        "/.work/\n*.env\nconfig/local.yml\n",
     );
     write(&copy.join("ha/local-secrets.env.example"), "HA_TOKEN=\n");
     write(&copy.join("config/local.yml.sample"), "a: 1\n");

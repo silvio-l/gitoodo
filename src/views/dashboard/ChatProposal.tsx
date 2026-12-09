@@ -13,6 +13,7 @@ import { applyProposal, discardProposal, reloadProposal } from "./chatStore";
 import { STATUS_TEXT } from "./GroupedList";
 import { Button } from "../../ui/Button";
 import { planLines, refusalKey, stepNameKey } from "../settings/setupFlow";
+import { SetupSuggestions } from "../settings/SetupSuggestions";
 
 const FAILURE_TEXT: Readonly<Record<ProposalFailure, MessageKey>> = {
   proposal_unknown: "dashboard.chatProposalUnknown",
@@ -141,6 +142,7 @@ function NewRepo({ view, base }: { readonly view: ProposalView; readonly base: s
           {t("dashboard.chatProposalCreateRepoBlocked")}
         </p>
       )}
+      <SetupSuggestions suggestions={plan?.suggestions} />
     </>
   );
 }

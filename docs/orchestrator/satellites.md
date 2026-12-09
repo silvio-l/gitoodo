@@ -49,7 +49,7 @@ main host; assistant subscriptions are provisioned separately as described below
   that system waits as `offline` while the machine is away, not as `no_platform`.
   A version mismatch is a clear error with the check command (`ssh <target> gitoodo --version`).
   The handshake also compares builds, see "Build identity" below.
-- Dispatcher: polls every host (20 s; 5 s while it does not answer, see "Back after sleep or a network change" below), offers satellites as host candidates, starts workers with
+- Dispatcher: polls every host (20 s; 5 s while it does not answer and does not count as asleep, see "Back after sleep or a network change" below), offers satellites as host candidates, starts workers with
   `spawn` (the satellite creates the worktree in its own clone). Unreachable host: no new work,
   leases wait for the grace and are then released (`lease_action`).
 - Own copies (#965): a satellite keeps its clones under `~/gitoodo/repos/<owner>/<repo>` in its
@@ -177,9 +177,9 @@ regular poll would find it, so waiting issues start at once:
   the computer's own addresses without loopback (a new one means a new network or lease; a lost
   one does not count). It needs no system event, privilege, fixed name or account.
 - The main host polls a machine that did not answer its last poll every 5 s instead of 20 s, so a
-  machine that wakes is found within seconds; the SSH link of the sleep is gone, so the machine
-  itself cannot reach the main host. This holds for the first 5 minutes of an outage and only for
-  enabled machines; a machine away longer, a disabled or a removed one is polled every 20 s.
+  machine that comes back is found within seconds (one that counts as asleep keeps the 20 s, see
+  "Sleeping machines"); the SSH link of the sleep is gone, so the machine itself cannot reach the
+  main host. This holds for the first 5 minutes of an outage and only for enabled machines; a machine away longer, a disabled or a removed one is polled every 20 s.
 - A subscription that comes back after an outage (`satellite.subscription_restored`) polls the
   machine at once.
 - A main host subscribes with `rejoin: true`; the satellite service then sends `rejoin` with the
@@ -383,17 +383,20 @@ Nothing ends:
   ssh, and first ends what such a check left running after its run ended (#1931; see
   [automatic disk cleanup](storage-cleanup.md)).
 
-### Staying awake (#2536)
+### Staying awake (#2536, #2819)
 
-A worker computer that sleeps drops off the network, and work waits for it. So the satellite
-service keeps its computer out of idle sleep while it is a worker computer, on battery too; the
-display may still turn off (`satellite_awake.rs`, decision in `keep_awake::Registration`). It
-counts as one while a main host is subscribed, a worker runs there, or a main host reported,
-claimed or started a worker within the last 7 days (`keep_awake::REGISTERED_GRACE`), so a main
-computer that is off over a weekend still finds it awake. A handshake alone does not count.
-Removing the computer (app or `gitoodo host remove`) ends with `Retire`, and the lock ends at once
-until a main host uses the computer again; an older satellite without `Retire` sleeps again once
-the grace ends. The lock also ends with the service and its process (the system releases it):
+A worker computer may sleep like any other computer. The satellite service keeps it out of idle
+sleep only while a job runs there, on battery too; the display may still turn off
+(`satellite_awake.rs`, decision in `keep_awake::wanted`):
+
+- a worker process runs there (until it has exited, so also a worker that waits at its usage limit
+  or at a turn end), or
+- a desktop check holds this computer's desktop (an unexpired desktop turn).
+
+Being listed on a main host is no job: a handshake, `report`, `claim` or an open subscription takes
+no lock. The lock is released as soon as the last worker has exited and the desktop turn is given
+back or runs out, and the system's own power settings apply again. It also ends with the service
+and its process (the system releases it):
 
 - macOS: a `PreventUserIdleSystemSleep` power assertion (`pmset -g assertions`);
 - Windows: a `PowerRequestSystemRequired` power request (`powercfg /requests`, under SYSTEM, never
@@ -406,25 +409,54 @@ The log says `satellite.keep_awake` (`held` true or false) when the lock is take
 a refused lock (`satellite.keep_awake_refused`) is asked again ten minutes later. Test services
 set `GITOODO_TEST_NO_SLEEP_LOCK` so tests do not keep the computer running them awake.
 
-### Waking a sleeping machine (#2539)
+### Sleeping machines (#2819)
 
-When a worker computer sleeps anyway (switched to sleep by hand, on battery with another power
-plan, or a lid closed), the main host wakes it with Wake-on-LAN (`wake_on_lan.rs`):
+Sleep is a normal state, not a fault. A machine counts as asleep when it does not answer or its
+name does not resolve, and Gitoodo can wake it (a kept network card in this computer's network, see
+"Waking a sleeping machine" below) or it is a test machine (for a name that does not resolve, a test machine only if
+it was reached before). Looking at it never wakes it:
+
+- The dispatcher's polls, usage rechecks and the app's checks are passive: they send no
+  Wake-on-LAN. A sleeping machine is polled every 20 s, not with the short offline interval.
+- The question subscription pauses (`satellite.subscription_paused`, reason `sleeping`) while the
+  machine is asleep and has no worker, and reconnects as soon as a poll finds it awake.
+- Its desktop is not offered as free and its desktop session is not checked.
+- It raises no "machine away" notice. The app shows it as asleep under Settings → Worker machines,
+  with "Wake now" when it can be woken, and a waiting issue says that it waits for the machine to
+  wake up (wait reason `sleeping`).
+
+### Waking a sleeping machine (#2539, #2819)
+
+A sleeping machine is woken when there is something for it to do:
+
+- **An issue:** no awake machine has a place for a ready issue, and a sleeping one fits its
+  labels and agent. The dispatcher wakes that machine and places the issue after the next
+  successful poll; other ready issues go on meanwhile.
+- **A desktop check:** `gitoodo desktop-turn --on <name>` and `gitoodo desktop --on <name>` wait
+  for the machine to wake (up to 7 minutes). Giving a turn back (`--done`) wakes nothing.
+- **By hand:** "Wake now" in the app.
+
+Requests at the same time share one wake round. After a round that did not wake it, the machine
+shows as unreachable, not as asleep, and ready issues request no further round; a desktop check or
+"Wake now" tries again. Other things you do with a machine over SSH, such as setting it up, may
+also wake it.
+
+The main host wakes it with Wake-on-LAN (`wake_on_lan.rs`):
 
 - The satellite service names its network cards in the `hello` answer (`nics`: IPv4 address,
   prefix length and MAC address; macOS and Linux read them with `getifaddrs`, Windows with
   `getmac`). After each signed-in handshake the main host keeps the card whose address it reached
   the machine at, next to the last working address in `host-addresses.json` (`nic`).
-- When a handshake fails because the machine does not answer or its name does not resolve, a card
-  is kept, and this computer has an address in the same network (same prefix), it sends the magic
-  packet (6 × `0xFF`, then the MAC address 16 times) as UDP broadcast to port 9, to
+- When a wake is due, the handshake fails because the machine does not answer or its name does
+  not resolve, a card is kept, and this computer has an address in the same network (same
+  prefix), it sends the magic packet (6 × `0xFF`, then the MAC address 16 times) as UDP
+  broadcast to port 9, to
   `255.255.255.255` and to the network's broadcast address, waits 10 s and tries again, up to four
-  times (`remote.wake_sent`, `remote.woken`). The regular check then finds the machine online and
-  waiting issues start on it without anyone stepping in.
+  times (`remote.wake_sent`, `remote.woken`).
 - Without a kept MAC address, from another network, or for a machine behind a jump host nothing is
   sent and the message names the cause as before. A round that did not wake the machine adds
-  "sent Wake-on-LAN … it did not wake" to the message (`remote.wake_gave_up`), and no new round
-  starts for 15 minutes or until the machine was reached again.
+  "sent Wake-on-LAN … it did not wake" to the message (`remote.wake_gave_up`). For 15 minutes, or
+  until the machine was reached again, only a desktop check or "Wake now" starts another round.
 - Wake-on-LAN must be on in the machine's firmware (BIOS/UEFI) and in its network card's settings
   (Windows: the adapter's power management, "Allow this device to wake the computer" and "Only
   allow a magic packet"; Linux: `ethtool -s <card> wol g`; macOS: "Wake for network access").
@@ -1103,7 +1135,8 @@ covered without a change. On top of that:
   label at a worker machine or switch the role.
 - Its desktop stays in `usable_desktops`, so workers elsewhere still get desktop turns there.
   It defaults to "any time" for a new test machine (`HostConfig::set_role`; a desktop setting
-  the person made stays). The satellite service stays awake and is woken as for any satellite.
+  the person made stays). Its satellite service holds the sleep lock only during a desktop check,
+  and the machine is woken for one as any satellite is.
 - No agent credentials go there: no sign-in hand-over (`login_transfer_blocked` lists every
   agent), no "take my setup along" (`carry_choice` is off), no skills or agent installs in the
   setup, and the dispatcher's sign-in checks and "signed out" warnings leave it out. Agent Desktop

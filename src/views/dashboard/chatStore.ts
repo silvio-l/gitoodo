@@ -256,7 +256,10 @@ export function applyProposal(id: string): void {
     (next) => {
       dispatch({ type: "local_proposal_state", id, state: next });
       // A repository the OK created and switched on shows in the sidebar at once (#1654).
-      if (next.phase === "applied") announceRepoPoll();
+      if (next.phase === "applied") {
+        announceRepoPoll();
+        if (state.proposals[id]?.view?.proposal.change.kind === "create_repo") loadProposal(id);
+      }
     },
     (err: unknown) => {
       refused(id, err);

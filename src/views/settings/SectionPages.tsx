@@ -1378,7 +1378,7 @@ function ChatPage({ settings, onSaved, onBack }: PageProps) {
 }
 
 type DetailProps = PageProps & {
-  readonly page: DetailPage;
+  readonly page: Exclude<DetailPage, "permissions">;
   readonly onSetup?: () => void;
   /** Counter of the requests to start a phone pairing (#1836); only the phone page reads it. */
   readonly pairRequest?: number | undefined;

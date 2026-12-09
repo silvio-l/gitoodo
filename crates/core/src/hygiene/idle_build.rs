@@ -19,13 +19,14 @@
 //!
 //! Folders whose name starts with a dot go only when they are a known build cache
 //! ([`DOT_CACHES`]): an ignored `.idea`, `.vscode` or an agent's settings folder is the person's.
+//! A folder with a `.gitoodo-keep` file stays with everything below it ([`apply::without_kept`]).
 //! Tracked files, untracked files and the worktree itself always stay; the next build creates
 //! the output again. While the disk runs low the idle time is at most [`PRESSURE_IDLE_SECS`].
 
 use super::apply::{self, Guard};
 use super::scan::{below, canon};
 use crate::autoclean::items::Guards;
-use crate::autoclean::system::System;
+use crate::autoclean::system::{self, System};
 use std::path::{Path, PathBuf};
 
 /// Hours a worktree must be idle before its build output goes, unless the setting says other.
@@ -261,15 +262,18 @@ pub fn clear(extras: &[Extra], pass: &Pass<'_>, agent: impl Fn(&Path) -> Agent) 
             folders: Vec::new(),
         };
         for folder in folders {
-            if let Err(why) = ready(&mut guards) {
-                kept(&why);
-                break;
-            }
             let rel = folder
                 .strip_prefix(&extra.path)
                 .unwrap_or(&folder)
                 .to_string_lossy()
                 .into_owned();
+            let size = crate::agent::cleanup::size_of(&folder);
+            if let Err(why) = ready(&mut guards) {
+                kept(&why);
+                break;
+            }
+            // Re-read timestamps after sizing and the process checks: a short build could
+            // have finished writing in the meantime.
             if let Err(why) = folder_idle(&folder, pass.idle, pass.now) {
                 kept(&Keep::Busy(format!("{rel}:{why}")));
                 continue;
@@ -278,7 +282,6 @@ pub fn clear(extras: &[Extra], pass: &Pass<'_>, agent: impl Fn(&Path) -> Agent) 
                 kept(&Keep::Busy(format!("{rel}:{why}")));
                 continue;
             }
-            let size = crate::agent::cleanup::size_of(&folder);
             match std::fs::remove_dir_all(&folder) {
                 Ok(()) => {
                     freed.bytes += size;
@@ -313,13 +316,22 @@ pub fn clear(extras: &[Extra], pass: &Pass<'_>, agent: impl Fn(&Path) -> Agent) 
 /// A build tool or a script runtime works in `tree`.
 fn busy(guards: &mut Guards<'_>, tree: &Path) -> Result<(), String> {
     guards.builders(&[tree.to_path_buf()])?;
-    if cfg!(windows) {
-        return Ok(());
-    }
-    let cwds = guards.working_dirs().ok_or("working-folders-unknown")?;
+    let cwds = guards
+        .working_dirs_for(RUNTIMES)
+        .ok_or("working-folders-unknown")?;
+    let compare_path = |path: &Path| {
+        if cfg!(windows) {
+            // A process may be working on an unrelated UNC share. Compare without opening it.
+            PathBuf::from(system::plain(path).to_string_lossy().to_lowercase())
+        } else {
+            canon(path)
+        }
+    };
+    let tree = compare_path(tree);
     if let Some((name, _)) = cwds.iter().find(|(name, cwd)| {
-        let name = name.rsplit(['/', '\\']).next().unwrap_or(name);
-        RUNTIMES.iter().any(|r| name.eq_ignore_ascii_case(r)) && (cwd == tree || below(cwd, tree))
+        let name = system::exe_name(name);
+        RUNTIMES.iter().any(|r| name.eq_ignore_ascii_case(r))
+            && compare_path(cwd).starts_with(&tree)
     }) {
         return Err(format!("program-running:{name}"));
     }
@@ -338,14 +350,15 @@ pub fn folders(path: &Path, guard: &Guard<'_>) -> Result<Vec<PathBuf>, String> {
     if super::marker::git_dir(path).is_none() {
         return Err("not-a-linked-worktree".to_owned());
     }
-    Ok(apply::ignored_folders(path)?
+    let listed = apply::ignored_folders(path)?
         .into_iter()
         .filter(|f| {
             f.file_name()
                 .and_then(|n| n.to_str())
                 .is_some_and(|n| !n.starts_with('.') || DOT_CACHES.contains(&n))
         })
-        .collect())
+        .collect();
+    Ok(apply::without_kept(path, listed))
 }
 
 /// Whether nothing in `folder` was written for `idle` seconds before `now` and it holds no git
@@ -402,10 +415,13 @@ fn secs(at: std::time::SystemTime) -> Option<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::autoclean::guard::KEEP_MARKER;
     use crate::autoclean::system::{Cmd, Proc, Ran, System};
+    use std::sync::Mutex;
 
-    /// A machine where no program runs but, with `Some`, a dev server in that folder.
-    struct Machine(Option<PathBuf>);
+    /// A machine where no program runs but, with `Some`, a dev server in that folder, named as
+    /// this system names it.
+    struct Machine(Mutex<Option<PathBuf>>);
 
     impl System for Machine {
         fn which(&self, _: &str) -> Option<PathBuf> {
@@ -423,8 +439,13 @@ mod tests {
         fn working_dirs(&self) -> Option<Vec<(String, PathBuf)>> {
             Some(
                 self.0
+                    .lock()
+                    .unwrap()
                     .iter()
-                    .map(|d| ("node".to_owned(), d.clone()))
+                    .map(|d| {
+                        let node = format!("node{}", std::env::consts::EXE_SUFFIX);
+                        (node, d.clone())
+                    })
                     .collect(),
             )
         }
@@ -585,7 +606,7 @@ mod tests {
                 root: &root,
                 prefix: "gitoodo",
             },
-            sys: &Machine(None),
+            sys: &Machine(Mutex::new(None)),
             idle: 3600,
             now: later(),
         };
@@ -611,7 +632,10 @@ mod tests {
         let (_tmp, root, _) = setup();
         let found = extras(&root, "gitoodo");
         let session = root.join("app/session-1");
-        let (quiet, server) = (Machine(None), Machine(Some(session.join("web"))));
+        let (quiet, server) = (
+            Machine(Mutex::new(None)),
+            Machine(Mutex::new(Some(session.join("web")))),
+        );
         let pass = |sys, now| Pass {
             guard: Guard {
                 root: &root,
@@ -635,10 +659,6 @@ mod tests {
         assert_eq!(freed.len(), 1);
         assert_eq!(freed[0].kind, Kind::Other);
         assert!(session.join("target/debug/f").exists());
-        // Windows lists no working folders of programs (`busy`): no dev server to see there.
-        if cfg!(windows) {
-            return;
-        }
         // A dev server works there.
         assert!(clear(&found, &pass(&server, later()), |_| Agent::None).is_empty());
         assert!(session.join("node_modules/x/f").exists());
@@ -647,6 +667,150 @@ mod tests {
             clear(&found, &pass(&quiet, later()), |_| Agent::None).len(),
             1
         );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_runtime_cwd_matches_the_worktree_by_windows_path_components() {
+        let machine = Machine(Mutex::new(Some(PathBuf::from(
+            r"\\?\C:\GITOODO-path-test\session\web",
+        ))));
+        let mut guards = Guards::new(&machine);
+        assert_eq!(
+            busy(&mut guards, Path::new(r"c:/gitoodo-path-test/session")),
+            Err("program-running:node.exe".into())
+        );
+        assert!(busy(&mut guards, Path::new(r"C:\GITOODO-path-test\sess")).is_ok());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_dev_server_started_after_the_first_check_keeps_build_output() {
+        let (_tmp, root, _) = setup();
+        let session = root.join("app/session-1");
+        let found: Vec<_> = extras(&root, "gitoodo")
+            .into_iter()
+            .filter(|e| e.kind == Kind::Session)
+            .collect();
+        let machine = Machine(Mutex::new(None));
+        let pass = Pass {
+            guard: Guard {
+                root: &root,
+                prefix: "gitoodo",
+            },
+            sys: &machine,
+            idle: 3600,
+            now: later(),
+        };
+        let first = std::cell::Cell::new(true);
+        let freed = clear(&found, &pass, |_| {
+            if !first.replace(false) {
+                *machine.0.lock().unwrap() = Some(session.join("web"));
+            }
+            Agent::None
+        });
+        assert!(freed.is_empty(), "{freed:?}");
+        assert!(session.join("node_modules/x/f").exists());
+    }
+
+    #[test]
+    fn a_write_during_the_final_readiness_check_keeps_build_output() {
+        let (_tmp, root, _) = setup();
+        let found = extras(&root, "gitoodo");
+        let session = found
+            .iter()
+            .find(|extra| extra.kind == Kind::Session)
+            .unwrap();
+        let outputs = [".next/f", "node_modules/x/f", "target/debug/f"];
+        let pass = Pass {
+            guard: Guard {
+                root: &root,
+                prefix: "gitoodo",
+            },
+            sys: &Machine(Mutex::new(None)),
+            idle: 3600,
+            now: later(),
+        };
+        let written_at = std::time::UNIX_EPOCH
+            + std::time::Duration::from_secs(u64::try_from(pass.now).unwrap());
+        let checks = std::cell::Cell::new(0);
+        let freed = clear(std::slice::from_ref(session), &pass, |path| {
+            if checks.replace(checks.get() + 1) == 1 {
+                for output in outputs {
+                    let file = path.join(output);
+                    std::fs::write(&file, "rebuilt").unwrap();
+                    std::fs::File::options()
+                        .write(true)
+                        .open(file)
+                        .unwrap()
+                        .set_modified(written_at)
+                        .unwrap();
+                }
+            }
+            Agent::None
+        });
+        assert!(freed.is_empty(), "{freed:?}");
+        for output in outputs {
+            assert!(session.path.join(output).exists(), "{output}");
+        }
+    }
+
+    /// The real machine lists the working folder a dev server would have (#2893).
+    #[test]
+    fn the_host_lists_the_working_folder_of_a_running_program() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (program, args): (&str, &[&str]) = if cfg!(windows) {
+            ("ping", &["-n", "30", "127.0.0.1"])
+        } else {
+            ("sleep", &["30"])
+        };
+        let mut child = std::process::Command::new(program)
+            .args(args)
+            .current_dir(tmp.path())
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let listed = crate::autoclean::system::Host.working_dirs();
+        child.kill().unwrap();
+        child.wait().unwrap();
+        let name = format!("{program}{}", std::env::consts::EXE_SUFFIX);
+        assert!(
+            listed
+                .expect("working folders are known")
+                .iter()
+                .any(|(n, cwd)| n.eq_ignore_ascii_case(&name) && canon(cwd) == canon(tmp.path()))
+        );
+    }
+
+    /// #2965: a release's state and notarized packages below `target/` went with the build output.
+    #[test]
+    fn a_marked_folder_stays_while_the_rest_of_the_build_output_goes() {
+        let (_tmp, root, _) = setup();
+        let session = root.join("app/session-1");
+        let release = session.join("target/ship/1.0.0");
+        std::fs::create_dir_all(&release).unwrap();
+        std::fs::write(release.join(KEEP_MARKER), "").unwrap();
+        std::fs::write(release.join("state"), "build-mac").unwrap();
+        // A marker in the folder git ignores keeps all of it.
+        std::fs::write(session.join("node_modules").join(KEEP_MARKER), "").unwrap();
+        let found: Vec<Extra> = extras(&root, "gitoodo")
+            .into_iter()
+            .filter(|e| e.kind == Kind::Session)
+            .collect();
+        let pass = Pass {
+            guard: Guard {
+                root: &root,
+                prefix: "gitoodo",
+            },
+            sys: &Machine(Mutex::new(None)),
+            idle: 3600,
+            now: later(),
+        };
+        let freed = clear(&found, &pass, |_| Agent::None);
+        assert!(release.join("state").exists(), "{freed:?}");
+        assert!(session.join("node_modules/x/f").exists());
+        assert!(!session.join("target/debug").exists());
+        assert!(!session.join(".next").exists());
     }
 
     #[test]
@@ -663,7 +827,7 @@ mod tests {
                 root: &root,
                 prefix: "gitoodo",
             },
-            sys: &Machine(None),
+            sys: &Machine(Mutex::new(None)),
             idle: 3600,
             now: later(),
         };

@@ -238,6 +238,22 @@ fn unknown_facts_are_kept() {
 }
 
 #[test]
+fn a_valid_recorded_base_takes_precedence() {
+    let w = world();
+    let (path, _) = w.session("20261119-093200");
+    let place = Place {
+        base: "no-such-base",
+        ..w.place()
+    };
+    let tree = sessions::find(&w.copy, &path, &place).unwrap();
+    assert!(tree.facts.known, "the recorded dev base resolves");
+    assert_eq!(
+        sessions::settle(&tree, &w.root, false).unwrap(),
+        Settled::Removed
+    );
+}
+
+#[test]
 fn the_guard_never_removes_the_working_copy_or_anything_outside_the_root() {
     let w = world();
     let (path, _) = w.session("20261119-094000");

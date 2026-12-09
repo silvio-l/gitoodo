@@ -88,6 +88,16 @@ on the home screen and then opens like an app.
   reads its cards again (event `memory-decided`). The cards count in the tab, the page title and
   the app icon's badge (also in a push's `waiting`), but nothing notifies for them. Capability
   `memory`, listed only.
+- **Merges on hold (#3032):** the desktop's cards of merges a setting, the repository's promises or
+  a forge error holds back (`merge_blocks`, [orchestrator/promises.md](orchestrator/promises.md))
+  come with every `sync` reply as `merge_blocks` (the entries the waiting cards are made of;
+  left out when none waits, and without what the orchestrator fixes itself) and show under the
+  questions in the desktop's words. A card offers "Run the check" and "Merge anyway" (merge held
+  for promises) or "Try again", and links the pull request and the forge setting; "Allow the
+  merge account" stays on the desktop, which needs the person's own account. A button sends
+  `merge_block` (`account`, `repo`, `pull`, `action` `rerun`, `waive` or `retry`); the reply is
+  the cards afterwards. The cards count in the tab, the page title and the app icon's badge
+  (also in a push's `waiting`). Capability `merge_blocks`, listed only.
 - **Same list as the desktop (#1839):** the core leaves out what the desktop list leaves out
   (switched-off repos, snoozed items, items answered in the app) and gives every item its `place`
   (`ListPlace` in `crates/core/src/sync/counts.rs`): `question` for the list, `approval` for the
@@ -312,7 +322,7 @@ builds. The rules live in `crates/mobile-protocol/src/compat.rs` (both Rust ends
   `sessions`, `autopilot`), `snoozed` (`unsnooze`, #2118), `push` (the `push` op, #1897) and
   `status` (the `status` op, #2115), `releases` (`releases` and `overview`, #2060) and `history`
   (the `item` op, #2114), `feedback` (the `feedback` op, #2116) and `memory` (`remember` and the `memory` cards in `sync`,
-  #2236, listed only). The phone shows only what is listed; for a desktop before the window, which lists nothing, the version implies them
+  #2236, listed only) and `merge_blocks` (`merge_block` and the `merge_blocks` cards in `sync`, #3032, listed only). The phone shows only what is listed; for a desktop before the window, which lists nothing, the version implies them
   (`implied`), and the native app's client fills them in. `push` came with the window, so a
   desktop that lists nothing never has it (`Capability::LISTED_ONLY`): the app hands its push
   address only to a desktop that lists `push`. `status` came after the window too: the phone shows

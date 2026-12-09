@@ -290,6 +290,9 @@ pub fn report_note(locale: Locale, report: &str, worker: &str) -> String {
 /// What the closing worker's run changed (#1880), for an issue that is no umbrella.
 #[derive(Debug, Clone, Copy)]
 pub struct RunChanges<'a> {
+    /// Whether the branch on the forge changes a file against its merge base with the base,
+    /// read with git (#3001); `None` when git could not tell, then the forge's comparison says.
+    pub net: Option<bool>,
     /// The run's branch on the forge.
     pub branch: &'a str,
     /// The base branch it was cut from.
@@ -321,8 +324,11 @@ async fn forge_changes(
     adapter: &dyn ForgeAdapter,
     repo: &Repo,
     (branch, base): (&str, &str),
-    local: Option<bool>,
+    (local, net): (Option<bool>, Option<bool>),
 ) -> Result<bool, Refusal> {
+    if let Some(net) = net {
+        return Ok(net);
+    }
     let on_forge = async {
         let Some(head) = adapter.branch_head(repo, branch).await? else {
             return Ok(Some(false));
@@ -362,7 +368,7 @@ async fn check_run_changes(
         if local.is_none() {
             return Err(Refusal::WorktreeUnverified);
         }
-    } else if !forge_changes(adapter, repo, (run.branch, run.base), local).await? {
+    } else if !forge_changes(adapter, repo, (run.branch, run.base), (local, run.net)).await? {
         return Ok(());
     }
 

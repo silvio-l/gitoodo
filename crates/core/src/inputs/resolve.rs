@@ -612,7 +612,7 @@ fn add_logs(
 
 /// The named inputs `named` in the working copy `copy` and the session folders of `home`, up to
 /// `limit` bytes (a worker here: no limit). Paths not found are left out; a path relative to the
-/// folder of another named input counts too (`data/meta.tsv` next to `internal-notes`).
+/// folder of another named input counts too (`data/meta.tsv` next to `.work/research/data/txt/`).
 #[must_use]
 pub fn resolve(
     copy: &Path,

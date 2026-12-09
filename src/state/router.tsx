@@ -208,6 +208,8 @@ export type SettingsPage =
   | "autostart"
   /** Settings → Shortcut (#1380, from an invalid or taken shortcut at the start). */
   | "shortcut"
+  /** Settings → Permissions (#2790, from the Full Disk Access hint and its notification). */
+  | "permissions"
   /** A new project (#1653), from the sidebar; back returns to where it was opened. */
   | "new-project"
   /** Settings → Phone (#1836, from the phone entries in the top bar and the status bar). */

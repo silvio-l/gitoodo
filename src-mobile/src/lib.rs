@@ -333,3 +333,10 @@ pub fn run() -> tauri::Result<()> {
         });
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "../windows_icon.rs"]
+mod windows_icon;
+
+#[cfg(test)]
+mod tests;

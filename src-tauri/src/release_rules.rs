@@ -131,15 +131,16 @@ pub async fn release_suggestion_approve(
     repo: String,
     issue: u64,
 ) -> Result<Option<Approved>, CmdError> {
-    let profile = orchestration(&state)?.profile;
+    let config = orchestration(&state)?;
     let adapter = adapter_of(&accounts, &state, &account)?;
     let approved = assignment::approve(
         adapter.as_ref(),
-        &profile,
+        &config.profile,
         &state_dir()?,
         &account,
         &repo,
         issue,
+        &config.version_config(&account, &repo).tag_prefix,
     )
     .await?;
     if approved.is_some() {

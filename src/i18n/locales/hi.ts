@@ -573,6 +573,28 @@ export const hi: Translation = {
     findingStale: "इस बीच रिपॉज़िटरी बदल गई है। नई स्थिति जाँचें और फिर कोशिश करें।",
     findingFailed: "बदलाव विफल रहा।",
     findingForgeError: "फ़ोर्ज ने बदलाव अस्वीकार कर दिया: {detail}",
+    findingPublishedTitle: "{title} प्रकाशित हो चुकी है, पर उसमें अभी खुले इश्यू हैं",
+    findingPublishedText: {
+      one: "{title} में अभी 1 इश्यू है। यह रिलीज़ दोबारा नहीं निकलेगी, इसलिए वह वहीं पड़ा रहेगा। उसे हटाएँ; खुली रिलीज़ साथ में बंद हो जाती है।",
+      other:
+        "{title} में अभी {count} इश्यू हैं। यह रिलीज़ दोबारा नहीं निकलेगी, इसलिए वे वहीं पड़े रहेंगे। उन्हें हटाएँ; खुली रिलीज़ साथ में बंद हो जाती है।",
+    },
+    findingMoveTo: "«{title}» में ले जाएँ",
+    findingMoveNone: "बिना रिलीज़ के रहने दें",
+    findingMoveConfirm: {
+      one: "1 इश्यू «{title}» में ले जाएँ और {from} पूरी करें?",
+      other: "{count} इश्यू «{title}» में ले जाएँ और {from} पूरी करें?",
+    },
+    findingMoveNoneConfirm: {
+      one: "1 इश्यू {from} से निकालें और {from} पूरी करें?",
+      other: "{count} इश्यू {from} से निकालें और {from} पूरी करें?",
+    },
+    findingMoveApply: "ले जाएँ",
+    findingMoveBusy: "इश्यू ले जाए जा रहे हैं …",
+    findingMoved: {
+      one: "हो गया: 1 इश्यू ले जाया गया।",
+      other: "हो गया: {count} इश्यू ले जाए गए।",
+    },
     orchCliMissing:
       "Gitoodo कमांड लाइन टूल नहीं मिला। “gitoodo” इंस्टॉल करें और फिर से कोशिश करें।",
     orchStartFailed: "क्लासिफ़ायर शुरू नहीं हो सका।",
@@ -1658,6 +1680,28 @@ export const hi: Translation = {
       "तय नियम: पहले समय-सीमा पार प्रश्न, फिर खुले, अंत में उत्तर दिए गए (“प्रोजेक्ट के अनुसार” को छोड़कर)। सूची रिपॉज़िटरी के अनुसार समूहित रहती है, कार्यों से पहले प्रश्न; क्रम इन्हीं नियमों के भीतर लागू होता है।",
   },
   permissions: {
+    title: "अनुमतियाँ",
+    fullDiskAccess: "पूर्ण डिस्क ऐक्सेस",
+    fullDiskAccessHint:
+      "इससे Gitoodo और Gitoodo Service सुरक्षित फ़ोल्डरों और हटाने योग्य या नेटवर्क ड्राइव में मौजूद रिपॉज़िटरी और वर्किंग कॉपी तक पहुँच सकते हैं।",
+    app: "Gitoodo ऐप",
+    classifier: "सेवा (क्लासिफ़ायर)",
+    dispatcher: "सेवा (डिस्पैचर)",
+    accessibilityOverview: "इससे वर्कर विंडो, मेनू और कीबोर्ड का इस्तेमाल कर सकते हैं।",
+    localNetwork: "स्थानीय नेटवर्क",
+    localNetworkOverview:
+      "Gitoodo को स्थानीय नेटवर्क के सर्वर तक पहुँच देता है। आप सिस्टम सेटिंग्स में इसकी स्थिति देख सकते हैं।",
+    notifications: "सूचनाएँ",
+    unknown: "अज्ञात",
+    unavailable: "उपलब्ध नहीं",
+    checking: "जाँच हो रही है…",
+    diskHintTitle: "पूरी डिस्क एक्सेस नहीं है",
+    diskHintText:
+      "Gitoodo ऐसे फ़ोल्डर इस्तेमाल करता है जिन्हें macOS सुरक्षित रखता है। पूरी डिस्क एक्सेस के बिना macOS बार-बार पूछ सकता है या एक्सेस रोक सकता है।",
+    diskHintShow: "अनुमतियाँ देखें",
+    diskHintDismiss: "दोबारा न पूछें",
+    synPermissions: "गोपनीयता सुरक्षा अनुमति पहुँच",
+    synFullDiskAccess: "FDA फ़ाइल ऐक्सेस हटाने योग्य ड्राइव नेटवर्क ड्राइव",
     openSettings: "सिस्टम सेटिंग्स खोलें",
     openFailed: "सिस्टम सेटिंग्स खोली नहीं जा सकीं।",
 
@@ -2666,6 +2710,9 @@ export const hi: Translation = {
     stepProtectRelease: "रिलीज़ ब्रांच सुरक्षित करें",
     stepLabels: "लेबल",
     stepCi: "CI गेट वर्कफ़्लो",
+    stepTestGuidance: "परीक्षण मार्गदर्शन",
+    fileSuggestion: "{path} के लिए सुझाव",
+    resultGuidancePull: "पुल अनुरोध #{number} में सुझाया गया।",
     detailCreateRepo: "{detail} · दृश्यता: {visibility}",
     detailMergeStyle: "{detail} की अनुमति दी जाएगी।",
     detailDeleteBranch: "मर्ज की गई ब्रांच अपने आप हटाई जाती हैं।",
@@ -2677,7 +2724,8 @@ export const hi: Translation = {
     skipUnsupported: "यह फ़ोर्ज यह सुविधा नहीं देता।",
     skipDenied: "टोकन इसे पढ़ नहीं सकता।",
     skipNoCi: "इस रिपॉज़िटरी के लिए CI बंद है या बेस ब्रांच नहीं है।",
-    skipNoTemplate: "इस फ़ोर्ज के लिए कोई टेम्पलेट नहीं है।",
+    skipNoTemplate: "पहचाने गए स्टैक के लिए कोई CI टेम्पलेट उपलब्ध नहीं है।",
+    skipGuidancePullOpen: "परीक्षण मार्गदर्शन वाला पुल अनुरोध पहले से खुला है।",
     skipNoRunner:
       "फ़ोर्ज ऐसा कोई रनर नहीं दिखाता जो वर्कफ़्लो चला सके। इसके बिना जाँच अनिवार्य नहीं बनती।",
     skipNoBranch:
@@ -3133,6 +3181,12 @@ export const hi: Translation = {
     testListHint:
       "इन मशीनों पर कभी AI एजेंट काम नहीं करते। दूसरी मशीनों के वर्कर डेस्कटॉप टेस्ट के लिए इनके डेस्कटॉप इस्तेमाल करते हैं; साइन-इन और एजेंट की सेटिंग यहाँ नहीं भेजी जातीं।",
 
+    stateSleeping: "सो रहा है",
+    stateWaking: "जाग रहा है…",
+    wakeNow: "अभी जगाएँ",
+    errWakeFailed: "कंप्यूटर को जगाया नहीं जा सका।",
+    machineSleeping: "{host} सो रहा है।",
+    machineWaking: "{host} जाग रहा है…",
     stateChecking: "जाँच हो रही है",
     stateOnline: "अप-टू-डेट",
     stateMismatch: "अपडेट ज़रूरी",

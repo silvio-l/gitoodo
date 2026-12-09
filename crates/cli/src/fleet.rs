@@ -212,6 +212,12 @@ pub struct SatFacts {
     pub online: bool,
     /// The last poll found a sleep-compatible failure on a wakeable or test machine.
     pub sleeping: bool,
+    /// A requested wake round is queued or running; passive polls still treat it as asleep.
+    pub waking: bool,
+    /// Last wake failure, kept to prevent automatic retries on every ready issue.
+    pub wake_error: Option<String>,
+    /// A saved Wake-on-LAN plan exists for it, so a wake request can send a packet.
+    pub wakeable: bool,
     /// Why the last poll did not reach it (#2538), so the wait names the step; `None` while it
     /// answers or when the failure came after the handshake.
     pub cause: Option<gitoodo_core::ssh_failure::Cause>,
@@ -343,6 +349,8 @@ pub struct Fleet {
     /// Per-host "poll now" channels (#2541): raised when a machine says it woke or joined a
     /// network, when its subscription came back, or when this computer itself woke.
     polls: Arc<Mutex<BTreeMap<String, tokio::sync::watch::Sender<u64>>>>,
+    /// A wake round returned fresh facts, so the dispatcher can place waiting issues now.
+    pub ready_after_wake: Arc<tokio::sync::Notify>,
     /// The running watchers per host, started by [`Self::watch_all`] and matched to
     /// `orchestration.json` by [`Self::sync_hosts`] whenever it is read again (#2425, #2548).
     watchers: Arc<Mutex<Watchers>>,
@@ -1253,6 +1261,106 @@ impl Fleet {
             .is_some_and(|f| f.sleeping)
     }
 
+    pub fn has_sleeping_hosts(&self) -> bool {
+        self.facts
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .values()
+            .any(|facts| facts.sleeping)
+    }
+
+    pub fn host_sleep(&self) -> BTreeMap<String, gitoodo_core::dispatcher_rpc::HostSleep> {
+        use gitoodo_core::dispatcher_rpc::HostSleep;
+        let disabled = self
+            .disabled
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        self.facts
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+            // A disabled host (`setup_pending`) refuses wake requests, so it offers none.
+            .filter(|(name, _)| !disabled.contains(*name))
+            .map(|(name, facts)| {
+                (
+                    name.clone(),
+                    HostSleep {
+                        sleeping: facts.sleeping,
+                        waking: facts.waking,
+                        wakeable: facts.wakeable,
+                        wake_failed: !facts.online && facts.wake_error.is_some(),
+                    },
+                )
+            })
+            .collect()
+    }
+
+    /// Queues a single wake round in the host's poll loop. Concurrent requests join that round.
+    pub fn request_wake(&self, name: &str) -> bool {
+        self.queue_wake(name, false)
+    }
+
+    fn queue_wake(&self, name: &str, retry_failed: bool) -> bool {
+        if self.is_host_disabled(name) {
+            return false;
+        }
+        let started = self
+            .facts
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get_mut(name)
+            .is_some_and(|facts| {
+                let can_wake = facts.sleeping || (retry_failed && facts.wake_error.is_some());
+                if !can_wake || facts.waking {
+                    return false;
+                }
+                facts.sleeping = true;
+                facts.waking = true;
+                true
+            });
+        if started {
+            self.poll_now(name);
+        }
+        started
+    }
+
+    /// Waits for the requested desktop's wake result, including when dispatch already queued it.
+    pub async fn wake_for_desktop(&self, name: &str) -> Result<(), String> {
+        let name = self
+            .facts
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .keys()
+            .find(|host| host.eq_ignore_ascii_case(name))
+            .cloned();
+        let Some(name) = name else {
+            return Ok(());
+        };
+        if self.is_host_disabled(&name) {
+            return Err(format!("{name} is not set up yet and cannot be woken"));
+        }
+        let mut changed = self.host_wake(&name);
+        // A new desktop request can retry a failed wake through the same poll loop.
+        self.queue_wake(&name, true);
+        loop {
+            let state = self
+                .facts
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .get(&name)
+                .map(|facts| (facts.waking, facts.wake_error.clone()));
+            match state {
+                Some((true, _)) => {}
+                Some((false, Some(error))) => return Err(error),
+                _ => return Ok(()),
+            }
+            if self.is_host_disabled(&name) || changed.changed().await.is_err() {
+                return Err(format!("{name} is no longer available for a desktop check"));
+            }
+        }
+    }
+
     /// Whether `name` currently has running workers that depend on ask/delivery forwarding (#2425).
     #[must_use]
     pub fn has_workers(&self, name: &str) -> bool {
@@ -1316,16 +1424,21 @@ impl Fleet {
     }
 
     fn set(&self, name: &str, facts: SatFacts) {
-        let changed = {
+        let (changed, woken) = {
             let mut map = self.facts.lock().unwrap_or_else(PoisonError::into_inner);
             let previous = map.get(name);
+            let was_sleeping = previous.is_some_and(|f| f.sleeping);
             let changed = (facts.online && !previous.is_some_and(|f| f.online))
-                || facts.sleeping != previous.is_some_and(|f| f.sleeping);
+                || facts.sleeping != was_sleeping;
+            let woken = facts.online && was_sleeping;
             map.insert(name.to_owned(), facts);
-            changed
+            (changed, woken)
         };
         if changed {
             self.wake_host(name);
+        }
+        if woken {
+            self.ready_after_wake.notify_one();
         }
     }
 
@@ -1343,24 +1456,46 @@ impl Fleet {
         )
     }
 
+    /// Records whether the machine has a saved Wake-on-LAN plan (from a passive poll).
+    fn note_wakeable(&self, name: &str, wakeable: bool) {
+        if let Some(facts) = self
+            .facts
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get_mut(name)
+        {
+            facts.wakeable = wakeable;
+        }
+    }
+
     fn record_poll_failure(
         &self,
         name: &str,
         cause: Option<Cause>,
         wakeable_or_test: bool,
+        wake_error: Option<&str>,
         auto: Option<&AutoUpdate>,
     ) -> bool {
-        let sleeping =
-            wakeable_or_test && matches!(cause, Some(Cause::NoAnswer | Cause::NameUnresolved));
-        let sleep_changed = self
+        let (sleeping, sleep_changed) = self
             .facts
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .get_mut(name)
-            .is_some_and(|facts| {
+            .map_or((false, false), |facts| {
                 facts.online = false;
                 facts.cause = cause;
-                std::mem::replace(&mut facts.sleeping, sleeping) != sleeping
+                if let Some(error) = wake_error {
+                    facts.wake_error = Some(error.to_owned());
+                    facts.waking = false;
+                }
+                let sleeping = facts.waking
+                    || (facts.wake_error.is_none()
+                        && wakeable_or_test
+                        && matches!(cause, Some(Cause::NoAnswer | Cause::NameUnresolved)));
+                (
+                    sleeping,
+                    std::mem::replace(&mut facts.sleeping, sleeping) != sleeping,
+                )
             });
         if sleep_changed {
             self.wake_host(name);
@@ -1425,6 +1560,7 @@ impl Fleet {
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .remove(name);
+            self.wake_host(name);
             self.wakes
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
@@ -1451,6 +1587,7 @@ impl Fleet {
                     .get_mut(&h.name)
                 {
                     facts.link = h.link();
+                    facts.wake_error = None;
                 }
                 tracing::info!(event = "dispatch.host_changed", host = %h.name, "worker machine's connection changed; its watchers restarted");
             } else {
@@ -1510,12 +1647,21 @@ impl Fleet {
                 if !wanted.is_empty() {
                     recheck(&link, &wanted).await;
                 }
+                poll_asked.borrow_and_update();
+                let waking = !fleet.is_host_disabled(&name)
+                    && fleet
+                        .facts
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .get(&name)
+                        .is_some_and(|facts| facts.waking);
                 let (polled, need) = poll(
                     &link,
                     (fleet.claims_on(&name), fleet.tool_names()),
                     (fleet.offer(), fleet.carry_offer(), fleet.files_offer()),
                     &name,
                     &fleet.retry,
+                    waking,
                 )
                 .await;
                 // A stopped watcher must leave the last answer untouched (#2548).
@@ -1548,10 +1694,19 @@ impl Fleet {
                             .extend(spend.into_iter().map(|s| (name.clone(), s)));
                     }
                     Err(failure) => {
+                        if !waking {
+                            fleet.note_wakeable(&name, failure.wakeable);
+                        }
+                        // A test machine counts as asleep without a wake plan only where its name
+                        // resolved before: an unresolvable new name is a typo, not sleep.
+                        let test_asleep = is_test
+                            && (failure.cause != Some(Cause::NameUnresolved)
+                                || failure.known_address);
                         if fleet.record_poll_failure(
                             &name,
                             failure.cause,
-                            is_test || failure.wakeable,
+                            test_asleep || failure.wakeable,
+                            waking.then_some(failure.message.as_str()),
                             auto.as_ref(),
                         ) {
                             last_error.clear();
@@ -1620,6 +1775,7 @@ struct PollFailure {
     message: String,
     cause: Option<Cause>,
     wakeable: bool,
+    known_address: bool,
 }
 
 /// One poll, and what its handshake says about the machine's build (#1181).
@@ -1629,10 +1785,22 @@ async fn poll(
     offer: Offers,
     name: &str,
     retry: &Mutex<LoginRetry>,
+    waking: bool,
 ) -> (Result<Polled, PollFailure>, Need) {
-    use gitoodo_core::satellite_client::{HelloError, PassiveFailure};
+    use gitoodo_core::satellite_client::{HelloError, PassiveFailure, handshake_waking};
 
-    let hello = handshake_passive(&ssh_program_name(), link).await;
+    let ssh = ssh_program_name();
+    let hello = if waking {
+        handshake_waking(&ssh, link)
+            .await
+            .map_err(|error| PassiveFailure {
+                error,
+                wakeable: false,
+                known_address: false,
+            })
+    } else {
+        handshake_passive(&ssh, link).await
+    };
     let need =
         satellite_update::need_of(hello.as_ref().map(|(_, facts)| facts).map_err(|f| &f.error));
     let polled = match hello {
@@ -1642,8 +1810,13 @@ async fn poll(
                 message,
                 cause: None,
                 wakeable: false,
+                known_address: false,
             }),
-        Err(PassiveFailure { error, wakeable }) => {
+        Err(PassiveFailure {
+            error,
+            wakeable,
+            known_address,
+        }) => {
             let cause = match &error {
                 HelloError::Unreachable { cause, .. } => Some(*cause),
                 HelloError::NotStarted(_) => Some(Cause::SatelliteFailed),
@@ -1653,6 +1826,7 @@ async fn poll(
                 message: error.to_string(),
                 cause,
                 wakeable,
+                known_address,
             })
         }
     };
@@ -1737,6 +1911,10 @@ async fn poll_session(
         link: link.clone(),
         online: true,
         sleeping: false,
+        waking: false,
+        wake_error: None,
+        // Noted again by the first passive poll that misses it.
+        wakeable: false,
         cause: None,
         // As `satellite_update::need_of` reads the same handshake (`Update`, `Waiting`).
         outdated: facts.outdated.is_some() || facts.updating,
@@ -1874,12 +2052,12 @@ mod tests {
         fleet.set(name, online());
 
         for cause in [Cause::NoAnswer, Cause::NameUnresolved] {
-            assert!(!fleet.record_poll_failure(name, Some(cause), false, Some(&auto)));
+            assert!(!fleet.record_poll_failure(name, Some(cause), false, None, Some(&auto)));
             assert!(!fleet.is_host_sleeping(name));
             assert_eq!(fleet.poll_wait(name, 1), poll_interval(false));
             assert_eq!(auto.hub.status(now_secs()).machine_faults.len(), 1);
 
-            assert!(fleet.record_poll_failure(name, Some(cause), true, Some(&auto)));
+            assert!(fleet.record_poll_failure(name, Some(cause), true, None, Some(&auto)));
             assert!(fleet.is_host_sleeping(name));
             assert!(!fleet.is_host_online(name));
             assert_eq!(fleet.poll_wait(name, 1), poll_interval(true));
@@ -1889,9 +2067,110 @@ mod tests {
             assert!(!fleet.is_host_sleeping(name));
         }
 
-        assert!(!fleet.record_poll_failure(name, Some(Cause::LoginRefused), true, Some(&auto)));
+        assert!(!fleet.record_poll_failure(
+            name,
+            Some(Cause::LoginRefused),
+            true,
+            None,
+            Some(&auto)
+        ));
         assert!(!fleet.is_host_sleeping(name));
         assert_eq!(auto.hub.status(now_secs()).machine_faults.len(), 1);
+    }
+
+    #[test]
+    fn a_failed_wake_keeps_the_sleeping_host_unreachable() {
+        let dir = tempfile::tempdir().unwrap();
+        let (hub, _rx) = crate::dispatcher::Hub::new(
+            gitoodo_core::orchestration::dispatch::hang::HangPolicy::from(
+                &gitoodo_core::orchestration::config::DispatchConfig::default(),
+            ),
+            crate::dispatcher::Timing::PRODUCTION,
+        );
+        let auto = AutoUpdate {
+            hub,
+            state_dir: dir.path().to_owned(),
+        };
+        let fleet = Fleet::default();
+        let name = "test-host";
+        let cause = Some(Cause::NoAnswer);
+        fleet.set(
+            name,
+            SatFacts {
+                sleeping: true,
+                ..SatFacts::default()
+            },
+        );
+        assert!(fleet.request_wake(name));
+
+        assert!(!fleet.record_poll_failure(name, cause, true, Some("did not wake"), Some(&auto)));
+        assert!(!fleet.record_poll_failure(name, cause, true, None, Some(&auto)));
+        assert!(!fleet.request_wake(name));
+        let sleep = fleet.host_sleep()[name];
+        assert!(!sleep.sleeping && !sleep.waking && sleep.wake_failed);
+        assert_eq!(fleet.offline_cause(name), cause);
+        let status = auto.hub.status(now_secs());
+        assert_eq!(status.machine_faults.len(), 1);
+        assert!(status.machine_faults[0].reason.contains("wake it up"));
+    }
+
+    #[tokio::test]
+    async fn an_explicit_desktop_request_retries_after_a_failed_wake() {
+        let fleet = Fleet::default();
+        let name = "test-host";
+        fleet.set(
+            name,
+            SatFacts {
+                sleeping: true,
+                ..SatFacts::default()
+            },
+        );
+        let mut poll = fleet.host_poll(name);
+        assert!(fleet.request_wake(name));
+        poll.borrow_and_update();
+        let cause = Some(Cause::NoAnswer);
+        assert!(!fleet.record_poll_failure(name, cause, true, Some("did not wake"), None));
+        assert!(!fleet.request_wake(name));
+
+        let ready = fleet.wake_for_desktop(name);
+        let mut ready = std::pin::pin!(ready);
+        tokio::select! {
+            result = &mut ready => panic!("desktop received the previous error: {result:?}"),
+            result = poll.changed() => result.unwrap(),
+            () = tokio::time::sleep(Duration::from_secs(2)) => panic!("no retry requested for the desktop"),
+        }
+        assert!(fleet.host_sleep()[name].waking);
+        fleet.set(
+            name,
+            SatFacts {
+                online: true,
+                ..SatFacts::default()
+            },
+        );
+        assert_eq!(ready.await, Ok(()));
+        assert!(!fleet.host_sleep()[name].wake_failed);
+    }
+
+    #[tokio::test]
+    async fn disabled_hosts_are_omitted_from_host_sleep_and_refused_by_wake_for_desktop() {
+        use gitoodo_core::orchestration::config::HostConfig;
+        let fleet = Fleet::default();
+        let name = "test-host";
+        fleet.set(
+            name,
+            SatFacts {
+                sleeping: true,
+                ..SatFacts::default()
+            },
+        );
+        fleet.sync_hosts(&[HostConfig {
+            name: name.into(),
+            ssh: "me@test-host".into(),
+            setup_pending: true,
+            ..HostConfig::default()
+        }]);
+        assert!(!fleet.host_sleep().contains_key(name));
+        assert!(fleet.wake_for_desktop(name).await.is_err());
     }
 
     /// The 2026-11-21 case (#1673): the sign-in handed on ran out before the renewed one came;
@@ -2289,7 +2568,7 @@ mod tests {
         assert!(!wake.has_changed().unwrap());
 
         // Offline -> online again wakes once more.
-        fleet.record_poll_failure("macbook-setup", None, false, None);
+        fleet.record_poll_failure("macbook-setup", None, false, None, None);
         assert!(!fleet.is_host_online("macbook-setup"));
         assert!(!wake.has_changed().unwrap());
         fleet.set("macbook-setup", online);

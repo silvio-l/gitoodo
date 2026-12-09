@@ -361,6 +361,7 @@ pub fn emit_host_wait(state_dir: &Path, place: Place<'_>, target: HostTarget) {
         Some(WaitReason::ToolMissing) => {
             "no machine that would take it has a command it needs; install it on one of them"
         }
+        Some(WaitReason::Sleeping) => "the host needs to wake up",
         Some(WaitReason::RepoShare) => "the repository is at its fair share of the worker slots",
         Some(WaitReason::Offline) => offline
             .as_deref()

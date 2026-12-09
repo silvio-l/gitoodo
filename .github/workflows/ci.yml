@@ -1,5 +1,5 @@
-# Public CI: the same repository gates as scripts/ci-gates.sh, split into a frontend and a Rust job.
-# Runs on pushes to main, on pull requests and on demand; no schedule. Needs no secrets.
+# Public CI: frontend and Rust checks, with a shorter path for documentation changes.
+# Runs on pushes to main, on pull requests and on demand.
 name: CI
 
 on:
@@ -16,8 +16,182 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Change scope
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      scope: ${{ steps.scope.outputs.scope }}
+      site: ${{ steps.scope.outputs.site }}
+      paths: ${{ steps.scope.outputs.paths }}
+    steps:
+      - uses: actions/checkout@v6
+        if: github.event_name != 'workflow_dispatch'
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Compare event and last fully tested base
+        id: scope
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_BRANCH: ${{ github.base_ref || github.ref_name }}
+        run: |
+          python3 -I <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import re
+          import subprocess
+          from urllib.parse import urlencode
+          from urllib.request import Request, urlopen
+
+          def git(*args):
+              return subprocess.check_output(["git", *args], stderr=subprocess.DEVNULL)
+
+          def ancestor(commit, descendant):
+              return (
+                  isinstance(commit, str)
+                  and re.fullmatch(r"[0-9a-f]{40}", commit) is not None
+                  and subprocess.run(
+                      ["git", "merge-base", "--is-ancestor", commit, descendant],
+                      stderr=subprocess.DEVNULL,
+                  ).returncode == 0
+              )
+
+          def diff(base, head):
+              # NUL delimiters preserve literal paths. Disable rename detection so both paths count.
+              entries = git("diff", "--raw", "-z", "--no-renames", "--no-ext-diff", base, head, "--")
+              fields = entries.decode("utf-8").split("\0")[:-1]
+              changes = {}
+              for metadata, path in zip(fields[::2], fields[1::2], strict=True):
+                  old_mode, new_mode, *_ = metadata.removeprefix(":").split()
+                  if {old_mode, new_mode} - {"000000", "100644"}:
+                      return None
+                  if not (
+                      path in {"CHANGELOG.md", "README.md", "CONTRIBUTING.md", "DESIGN.md",
+                               "CODE_OF_CONDUCT.md", "SECURITY.md"}
+                      or (path.startswith(("docs/", "site/docs/pages/", "site/docs/dev/"))
+                          and path.endswith(".md"))
+                  ):
+                      return None
+                  changes[path] = new_mode != "000000"
+              return changes
+
+          def api(endpoint, **params):
+              root = os.environ["GITHUB_API_URL"].rstrip("/")
+              repo = os.environ["GITHUB_REPOSITORY"]
+              request = Request(
+                  f"{root}/repos/{repo}/actions/{endpoint}?{urlencode(params)}",
+                  headers={
+                      "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                      "Accept": "application/vnd.github+json",
+                  },
+              )
+              with urlopen(request, timeout=5) as response:
+                  return json.load(response)
+
+          def last_full_base(branch, before):
+              runs = api("workflows/ci.yml/runs", branch=branch, event="push",
+                         status="success", per_page=20)["workflow_runs"]
+              for run in runs:
+                  if (run["conclusion"] != "success" or run["event"] != "push"
+                      or run["head_branch"] != branch or not ancestor(run["head_sha"], before)):
+                      continue
+                  # Docs-only workflows can succeed. Both heavy jobs must have actually passed
+                  # in the successful attempt, including when a run was retried.
+                  jobs = api(f"runs/{int(run['id'])}/attempts/{int(run['run_attempt'])}/jobs",
+                             per_page=100)["jobs"]
+                  passed = {job["name"] for job in jobs if job["conclusion"] == "success"}
+                  if {"Frontend and site", "Rust"} <= passed:
+                      return run["head_sha"]
+              return None
+
+          def classify():
+              branch = os.environ["TARGET_BRANCH"]
+              event = os.environ["GITHUB_EVENT_NAME"]
+              if branch != "main" or event not in {"push", "pull_request"}:
+                  return "manual run or unsupported event", {}
+              head = os.environ["GITHUB_SHA"]
+              if git("rev-parse", "--is-shallow-repository") != b"false\n":
+                  return "shallow history", {}
+              if git("rev-parse", "HEAD").decode().strip() != head:
+                  return "unexpected checkout", {}
+              payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
+              if event == "push":
+                  before = payload["before"]
+                  if payload["forced"] or payload["after"] != head:
+                      return "forced push or unexpected push head", {}
+              else:
+                  pr = payload["pull_request"]
+                  before = pr["base"]["sha"]
+                  parents = git("show", "-s", "--format=%P", head).decode().split()
+                  if parents != [before, pr["head"]["sha"]]:
+                      return "unexpected pull request merge parents", {}
+              if not ancestor(before, head):
+                  return "event base is unavailable or not an ancestor", {}
+              changes = diff(before, head)
+              if not changes:
+                  return "empty diff or non-documentation change in the event", {}
+              green = last_full_base(branch, before)
+              if green is None:
+                  return "no verified full CI base among recent runs", {}
+              since_green = diff(green, head)
+              if since_green is None:
+                  return f"non-documentation change since full CI at {green}", {}
+              return f"documentation changes since full CI at {green}", since_green | changes
+
+          try:
+              reason, changes = classify()
+          except (OSError, KeyError, TypeError, ValueError, subprocess.CalledProcessError):
+              reason, changes = "could not verify the diff or Actions history", {}
+          scope = "docs" if changes else "full"
+          # Treat the docs tree as a site input, including links between published pages.
+          site = any(path.startswith(("docs/", "site/docs/")) for path in changes)
+          paths = sorted(path for path, present in changes.items() if present)
+          print(f"CI scope: {scope} ({reason})")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              print(f"scope={scope}", f"site={str(site).lower()}", f"paths={json.dumps(paths)}",
+                    sep="\n", file=output)
+          PY
+
+  docs:
+    name: Documentation
+    needs: changes
+    if: needs.changes.outputs.scope == 'docs'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+          cache: npm
+      - if: needs.changes.outputs.site == 'true'
+        run: npm ci --no-audit --no-fund
+      - name: Format changed documents
+        if: needs.changes.outputs.paths != '[]'
+        shell: bash
+        env:
+          DOC_PATHS: ${{ needs.changes.outputs.paths }}
+        run: |
+          version=$(node -p "require('./package-lock.json').packages['node_modules/prettier'].version")
+          node -e 'for (const path of JSON.parse(process.env.DOC_PATHS)) process.stdout.write("./" + path + "\0")' |
+            xargs -0 npm exec --yes --package="prettier@$version" -- prettier --check --
+      - if: needs.changes.outputs.site == 'true'
+        name: Build site and validate documentation links
+        run: npm run site:build
+
   frontend:
     name: Frontend and site
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.scope != 'docs' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -32,12 +206,15 @@ jobs:
       - run: npm run lint
       - run: npm run knip
       - run: npm test
-      - run: npm run build
+      # Typechecked above: bundle only.
+      - run: npm run build:bundles
       - run: npm run site:build
 
   # Linux only: macOS and Windows builds are checked locally by the maintainers before a release.
   rust:
     name: Rust
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.scope != 'docs' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

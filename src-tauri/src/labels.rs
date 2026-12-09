@@ -1115,7 +1115,10 @@ pub async fn planned_milestone(
     repo: String,
 ) -> Result<gitoodo_core::answer::PlannedMilestone, CmdError> {
     let adapter = adapter_of(&accounts, &state, &account)?;
-    Ok(gitoodo_core::answer::planned_milestone(adapter.as_ref(), &repo).await?)
+    let prefix = orchestration(&state)?
+        .version_config(&account, &repo)
+        .tag_prefix;
+    Ok(gitoodo_core::answer::planned_milestone(adapter.as_ref(), &repo, &prefix).await?)
 }
 
 /// What activating the orchestrator in `repo` would do to its labels (spec 5.6). Read only.

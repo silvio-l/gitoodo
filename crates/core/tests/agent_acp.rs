@@ -89,6 +89,7 @@ async fn fake_agent(
 ) {
     let mut lines = BufReader::new(input).lines();
     let mut prompt_id = Value::Null;
+    let mut announced_call = None;
     while let Ok(Some(line)) = lines.next_line().await {
         let msg: Value = serde_json::from_str(&line).unwrap();
         if let Some(method) = msg.get("method").and_then(Value::as_str) {
@@ -124,6 +125,7 @@ async fn fake_agent(
                     .to_owned();
                 match text.as_str() {
                     "hello" => {
+                        announced_call = Some("t1");
                         for chunk in ["Hello ", "world"] {
                             send(
                                 &mut out,
@@ -144,19 +146,25 @@ async fn fake_agent(
                         .await;
                         prompt_id = id;
                     }
-                    "propose" => {
-                        send(
-                            &mut out,
-                            update(json!({"sessionUpdate":"tool_call","toolCallId":"t2",
-                            "title":mcp_title(kind, "gitoodo", "forge_propose_change"),
-                            "name":mcp_name(kind, "gitoodo", "forge_propose_change"),
-                            "status":"pending","rawInput":{"change":"comment"}})),
-                        )
-                        .await;
+                    "propose" | "unannounced" => {
+                        let tool_call_id = if text == "propose" {
+                            announced_call = Some("t2");
+                            send(
+                                &mut out,
+                                update(json!({"sessionUpdate":"tool_call","toolCallId":"t2",
+                                "title":mcp_title(kind, "gitoodo", "forge_propose_change"),
+                                "name":mcp_name(kind, "gitoodo", "forge_propose_change"),
+                                "status":"pending","rawInput":{"change":"comment"}})),
+                            )
+                            .await;
+                            "t2"
+                        } else {
+                            "unknown"
+                        };
                         send(
                             &mut out,
                             json!({"jsonrpc":"2.0","id":100,"method":"session/request_permission",
-                            "params":{"sessionId":"s1","toolCall":{"toolCallId":"t2"},"options":[
+                            "params":{"sessionId":"s1","toolCall":{"toolCallId":tool_call_id},"options":[
                                 {"optionId":"allow","name":"Allow","kind":"allow_once"},
                                 {"optionId":"deny","name":"Deny","kind":"reject_once"}]}}),
                         )
@@ -185,18 +193,19 @@ async fn fake_agent(
             }
             None if id == json!(100) => {
                 seen.lock().unwrap().permission_reply = Some(msg["result"].clone());
-                if msg["result"]["outcome"]["optionId"] == "allow" {
-                    send(&mut out, update(json!({"sessionUpdate":"tool_call_update","toolCallId":"t2",
-                        "status":"completed","content":[{"type":"content","content":{"type":"text","text":"proposed"}}]}))).await;
+                if let Some(tool_call_id) = announced_call.take() {
+                    let (status, text) = if msg["result"]["outcome"]["optionId"] == "allow" {
+                        ("completed", "proposed")
+                    } else {
+                        ("failed", "denied")
+                    };
                     send(
                         &mut out,
-                        json!({"jsonrpc":"2.0","id":prompt_id,"result":{"stopReason":"end_turn"}}),
+                        update(json!({"sessionUpdate":"tool_call_update","toolCallId":tool_call_id,
+                            "status":status,"content":[{"type":"content","content":{"type":"text","text":text}}]})),
                     )
                     .await;
-                    continue;
                 }
-                send(&mut out, update(json!({"sessionUpdate":"tool_call_update","toolCallId":"t1",
-                    "status":"failed","content":[{"type":"content","content":{"type":"text","text":"denied"}}]}))).await;
                 send(
                     &mut out,
                     json!({"jsonrpc":"2.0","id":prompt_id,"result":{"stopReason":"end_turn"}}),
@@ -362,26 +371,31 @@ async fn only_gitoodo_tools_are_allowed(kind: AgentKind) {
         assert_eq!(prompt[1]["text"], "propose");
     }
 
-    // The instructions go only with the first message; other tools stay denied.
-    h.session.send("hello").await.unwrap();
-    let events = until(&mut h.events, is_turn_done).await;
-    assert!(
-        events
-            .iter()
-            .any(|e| matches!(e, ChatEvent::Other { kind } if kind == "permission_denied"))
-    );
-    let seen = h.seen.lock().unwrap();
-    assert_eq!(
-        seen.prompt.as_ref().unwrap()["prompt"]
-            .as_array()
-            .unwrap()
-            .len(),
-        1
-    );
-    assert_eq!(
-        seen.permission_reply.as_ref().unwrap(),
-        &json!({"outcome": {"outcome": "selected", "optionId": "deny"}})
-    );
+    // Built-in tools and unknown call IDs are denied even with an MCP server configured.
+    // Instructions are sent only with the first message.
+    for prompt in ["unannounced", "hello"] {
+        h.session.send(prompt).await.unwrap();
+        let events = until(&mut h.events, is_turn_done).await;
+        let seen = h.seen.lock().unwrap();
+        assert_eq!(
+            seen.prompt.as_ref().unwrap()["prompt"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        assert_eq!(
+            seen.permission_reply.as_ref().unwrap(),
+            &json!({"outcome": {"outcome": "selected", "optionId": "deny"}}),
+            "{kind:?}: {prompt}"
+        );
+        assert!(
+            events
+                .iter()
+                .any(|e| matches!(e, ChatEvent::Other { kind } if kind == "permission_denied")),
+            "{kind:?}: {prompt}"
+        );
+    }
 }
 
 #[tokio::test]

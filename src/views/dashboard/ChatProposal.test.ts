@@ -110,6 +110,17 @@ describe("chat proposal card: a new repository (#1654)", () => {
     expect(html).not.toContain('data-testid="chat-proposal-3-blocked"');
   });
 
+  it("shows the suggested file and its contents for an existing repository", () => {
+    const suggested = {
+      ...plan,
+      repo_exists: true,
+      suggestions: [{ path: "CLAUDE.md", content: "## Test strategy" }],
+    };
+    const html = render(repoView({ plan: suggested, folder: null }));
+    expect(html).toContain("CLAUDE.md");
+    expect(html).toContain("## Test strategy");
+  });
+
   it("holds the OK for secret-looking files and refused folders", () => {
     const secrets = repoView({
       plan,

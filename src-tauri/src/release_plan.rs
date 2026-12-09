@@ -91,6 +91,7 @@ pub async fn release_membership(
         &numbers,
         include,
         &writers,
+        &config.version_config(&account, &repo).tag_prefix,
     )
     .await?;
     if !changed.is_empty() {
@@ -113,12 +114,14 @@ pub async fn release_cut(
     close_milestone: bool,
     next: Option<String>,
 ) -> Result<CutOutcome, CmdError> {
-    let profile = orchestration(&state)?.profile;
+    let config = orchestration(&state)?;
+    let prefix = config.version_config(&account, &repo).tag_prefix;
     let adapter = audited(&accounts, &state, &account, "app: release cut")?;
     let outcome = release::cut(
         adapter.as_ref(),
-        &profile,
+        &config.profile,
         &repo,
+        &prefix,
         close_milestone,
         next.as_deref(),
     )
@@ -146,10 +149,17 @@ pub async fn release_create(
             "a release is created from its dialog".into(),
         ));
     }
-    let profile = orchestration(&state)?.profile;
+    let config = orchestration(&state)?;
     let adapter = audited(&accounts, &state, &account, "app: release create")?;
-    let created =
-        release::create_release(adapter.as_ref(), &profile, &repo, &title, trigger).await?;
+    let created = release::create_release(
+        adapter.as_ref(),
+        &config.profile,
+        &repo,
+        &title,
+        trigger,
+        &config.version_config(&account, &repo).tag_prefix,
+    )
+    .await?;
     repoll(&hub, &account).await;
     Ok(created)
 }
@@ -176,6 +186,7 @@ pub async fn release_assign(
         &numbers,
         to,
         &writers,
+        &config.version_config(&account, &repo).tag_prefix,
     )
     .await?;
     if !changed.is_empty() {
@@ -329,6 +340,33 @@ pub async fn set_release_focus(
     tracing::info!(event = "release_focus_set", repo = %repo, focus = kind, release, "release focus set");
     repoll(&hub, &account).await;
     Ok(stored)
+}
+
+/// Lets exactly the issues `numbers` of `repo` start without a release while the release focus
+/// holds (`docs/orchestrator/release.md`, "Release focus"); the focus stays for every other one.
+#[tauri::command]
+pub async fn release_focus_admit(
+    state: State<'_, AppState>,
+    hub: State<'_, SyncHub>,
+    account: String,
+    repo: String,
+    numbers: Vec<u64>,
+) -> Result<(), CmdError> {
+    {
+        let _guard = CONFIG_WRITE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut config = orchestration(&state)?;
+        config.admit_release_focus(&account, &repo, &numbers);
+        config.save(state.dir()).map_err(CmdError::Store)?;
+    }
+    #[cfg(feature = "test-access")]
+    if let Some(show) = crate::test_showcase::current() {
+        show.admit(&repo, &numbers);
+    }
+    tracing::info!(event = "release_focus_admitted", repo = %repo, issues = ?numbers, "issues start without a release");
+    repoll(&hub, &account).await;
+    Ok(())
 }
 
 /// Stores whether the autopilot of `repo` may take ready issues in no release while nothing in

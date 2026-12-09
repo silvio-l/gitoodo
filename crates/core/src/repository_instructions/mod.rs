@@ -5,6 +5,7 @@ use crate::forge_language::Locale;
 use crate::model::Repo;
 use crate::{inputs, pr_care, repo_branches, repo_context};
 use serde::Serialize;
+use std::fmt::Write as _;
 use std::path::PathBuf;
 
 pub use crate::inputs::LocalContextDirectory;
@@ -147,6 +148,35 @@ pub struct Instructions {
     pub unreadable_local: Vec<String>,
 }
 
+impl Instructions {
+    /// Shared guidance for the worker and the review, in order of precedence.
+    #[must_use]
+    pub fn prompt(&self, locale: Locale) -> String {
+        let mut section = format!(
+            "## Repository guidance for tests and CI\n\n\
+             Repository rules below supplement the built-in guidance and take precedence where \
+             they conflict. Respect applicable repository exceptions.\n\n{}",
+            defaults(locale)
+        );
+        for source in &self.sources {
+            let origin = if source.local { "local" } else { "base branch" };
+            let _ = write!(
+                section,
+                "\n### `{}` ({origin})\n\n{}\n",
+                source.path,
+                source.text.trim_end()
+            );
+        }
+        for path in &self.unreadable_local {
+            let _ = writeln!(
+                section,
+                "\nLocal repository rules could not be read from `{path}`."
+            );
+        }
+        section
+    }
+}
+
 /// Repository instructions on the target branch and, when available, in the local working copy.
 /// A path occupied on the target branch takes precedence over a local copy.
 ///
@@ -158,17 +188,46 @@ pub async fn sources(
     integration: Option<&str>,
     copy: Option<&LocalContextDirectory>,
 ) -> Result<Instructions, ForgeError> {
+    let branch = repo_branches::target(adapter, repo, integration).await?;
+    for_branch(adapter, repo, branch.as_deref(), copy).await
+}
+
+/// Read instructions for a specific work target, which can differ from the integration branch.
+///
+/// # Errors
+/// The forge could not resolve the branch or read its rules.
+pub async fn for_branch(
+    adapter: &dyn ForgeAdapter,
+    repo: &Repo,
+    branch: Option<&str>,
+    copy: Option<&LocalContextDirectory>,
+) -> Result<Instructions, ForgeError> {
+    let commit = match branch {
+        Some(branch) => adapter.branch_head(repo, branch).await?,
+        None => None,
+    };
+    at_commit(adapter, repo, commit.as_deref(), copy).await
+}
+
+/// Read instructions at the exact base commit, independently of changes in a pull request.
+///
+/// # Errors
+/// The forge could not read the commit's rules.
+pub async fn at_commit(
+    adapter: &dyn ForgeAdapter,
+    repo: &Repo,
+    commit: Option<&str>,
+    copy: Option<&LocalContextDirectory>,
+) -> Result<Instructions, ForgeError> {
     let mut instructions = Instructions::default();
     let mut local_names = inputs::CONTEXT_FILES.to_vec();
-    if let Some(branch) = repo_branches::target(adapter, repo, integration).await?
-        && let Some(commit) = adapter.branch_head(repo, &branch).await?
-    {
-        let entries = adapter.context_root_entries(repo, &commit).await?;
+    if let Some(commit) = commit {
+        let entries = adapter.context_root_entries(repo, commit).await?;
         local_names.retain(|name| !entries.iter().any(|entry| entry.name == *name));
         let context = repo_context::forge::tracked_files(
             adapter,
             repo,
-            &commit,
+            commit,
             inputs::CONTEXT_FILES,
             &entries,
         )
@@ -183,7 +242,7 @@ pub async fn sources(
                 })
             }));
         // The entire guide is already among the context files when it is a regular file.
-        if let Some(rules) = adapter.file_at(repo, pr_care::FILE_PATH, &commit).await? {
+        if let Some(rules) = adapter.file_at(repo, pr_care::FILE_PATH, commit).await? {
             instructions.sources.push(Source {
                 path: pr_care::FILE_PATH.to_owned(),
                 text: rules.content,

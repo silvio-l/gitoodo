@@ -5,7 +5,7 @@ import json, os, urllib.parse, urllib.request
 
 api = os.environ["API_URL"].rstrip("/")
 repo = os.environ["REPO"]
-branch = urllib.parse.quote(os.environ.get("TARGET_BRANCH", "main"), safe="")
+branch = urllib.parse.quote(os.environ["TARGET_BRANCH"], safe="")
 wf_ref = os.environ.get("GITHUB_WORKFLOW_REF", "").split("@", 1)[0]
 if "/.github/workflows/" in wf_ref:
     wf = wf_ref.split("/.github/workflows/", 1)[1]

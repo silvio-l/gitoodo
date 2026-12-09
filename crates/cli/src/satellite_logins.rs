@@ -796,7 +796,10 @@ mod tests {
     use super::*;
     use gitoodo_core::agent::login_transfer::Secret;
 
-    const TOKEN: &str = "REDACTED";
+    const TOKEN: &str = concat!(
+        "sk",
+        "-ant-oat01-FAKEfakeFAKEfakeFAKEfakeFAKEfake0123456789"
+    );
 
     fn claude_grant() -> Grant {
         Grant::new(

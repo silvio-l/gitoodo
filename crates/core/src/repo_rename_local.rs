@@ -371,8 +371,8 @@ mod tests {
     #[test]
     fn a_renamed_working_copy_with_worktrees_is_moved_and_reconnected() {
         let tmp = tempfile::tempdir().unwrap();
-        // Links resolved (macOS: /var is /private/var); Windows' canonical form starts with
-        // `\\?\`, which `git worktree add` refuses.
+        // Resolve aliases such as /var on macOS. On Windows, keep the original temp path:
+        // `git worktree add` rejects a target starting with the canonicalized `\\?\` prefix.
         let root = if cfg!(windows) {
             tmp.path().to_path_buf()
         } else {
@@ -381,16 +381,17 @@ mod tests {
         let copy = root.join("repos/o/old");
         std::fs::create_dir_all(&copy).unwrap();
         let run = |dir: &Path, args: &[&str]| {
+            let out = Command::new("git")
+                .arg("-C")
+                .arg(dir)
+                .args(args)
+                .output()
+                .unwrap();
             assert!(
-                Command::new("git")
-                    .arg("-C")
-                    .arg(dir)
-                    .args(args)
-                    .output()
-                    .unwrap()
-                    .status
-                    .success(),
-                "git {args:?}"
+                out.status.success(),
+                "git -C {dir:?} {args:?} failed ({}): {}",
+                out.status,
+                String::from_utf8_lossy(&out.stderr)
             );
         };
         run(&copy, &["init", "-q", "-b", "main"]);

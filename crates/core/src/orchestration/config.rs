@@ -1769,6 +1769,10 @@ pub struct RepoConfig {
     /// autopilot stands still. Configs from before this field load as off.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub release_focus_overflow: bool,
+    /// Issues the person let start without a release while the release focus held ("Start
+    /// without a release"); only these and what they depend on, never one of another release.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub release_focus_admitted: Vec<u64>,
     /// Gitoodo's own review of the repo's worker pull requests before the merge (#2134,
     /// `docs/orchestrator/pr-review.md`): off, report only (default) or must pass, its level,
     /// agent and model.
@@ -1946,6 +1950,7 @@ impl RepoConfig {
             release_session_task: None,
             release_focus: ReleaseFocus::Next,
             release_focus_overflow: false,
+            release_focus_admitted: Vec::new(),
             test_account: None,
             integration_branch: None,
             release_branch: None,
@@ -2533,6 +2538,7 @@ impl Config {
                 release_session_task: None,
                 release_focus: Default::default(),
                 release_focus_overflow: false,
+                release_focus_admitted: Vec::new(),
                 test_account: None,
                 integration_branch: None,
                 release_branch: None,
@@ -2636,6 +2642,7 @@ impl Config {
                 release_session_task: None,
                 release_focus: Default::default(),
                 release_focus_overflow: false,
+                release_focus_admitted: Vec::new(),
                 test_account: None,
                 integration_branch: None,
                 release_branch: None,
@@ -2692,6 +2699,7 @@ impl Config {
                 release_session_task: None,
                 release_focus: Default::default(),
                 release_focus_overflow: false,
+                release_focus_admitted: Vec::new(),
                 test_account: None,
                 integration_branch: None,
                 release_branch: None,
@@ -2795,6 +2803,7 @@ impl Config {
                 release_session_task: None,
                 release_focus: Default::default(),
                 release_focus_overflow: false,
+                release_focus_admitted: Vec::new(),
                 test_account: None,
                 integration_branch: None,
                 release_branch: None,
@@ -2977,6 +2986,25 @@ impl Config {
             .is_some_and(|r| r.release_focus_overflow)
     }
 
+    /// Adds `numbers` to [`RepoConfig::release_focus_admitted`] of one repo.
+    pub fn admit_release_focus(&mut self, account: &str, repo: &str, numbers: &[u64]) {
+        if numbers.is_empty() {
+            return;
+        }
+        let index = self
+            .repos
+            .iter()
+            .position(|r| r.account_id == account && r.full_name == repo)
+            .unwrap_or_else(|| {
+                self.repos.push(RepoConfig::observed(account, repo));
+                self.repos.len() - 1
+            });
+        let admitted = &mut self.repos[index].release_focus_admitted;
+        admitted.extend(numbers);
+        admitted.sort_unstable();
+        admitted.dedup();
+    }
+
     /// The pull request review settings of `account`/`repo` (#2134); unlisted repos have the
     /// defaults (report only, standard level, the worker's agent and model).
     #[must_use]
@@ -3150,6 +3178,7 @@ impl Config {
                 release_session_task: None,
                 release_focus: Default::default(),
                 release_focus_overflow: false,
+                release_focus_admitted: Vec::new(),
                 test_account: None,
                 integration_branch: None,
                 release_branch: None,
@@ -3218,6 +3247,7 @@ impl Config {
                 release_session_task: None,
                 release_focus: Default::default(),
                 release_focus_overflow: false,
+                release_focus_admitted: Vec::new(),
                 test_account: None,
                 integration_branch: None,
                 release_branch: None,
@@ -3336,6 +3366,7 @@ impl Config {
                 release_session_task: None,
                 release_focus: Default::default(),
                 release_focus_overflow: false,
+                release_focus_admitted: Vec::new(),
                 test_account: None,
                 integration_branch: None,
                 release_branch: None,
@@ -3399,6 +3430,7 @@ impl Config {
                 release_session_task: None,
                 release_focus: Default::default(),
                 release_focus_overflow: false,
+                release_focus_admitted: Vec::new(),
                 test_account: None,
                 integration_branch: None,
                 release_branch: None,
@@ -3871,6 +3903,7 @@ impl Config {
                 release_session_task: None,
                 release_focus: Default::default(),
                 release_focus_overflow: false,
+                release_focus_admitted: Vec::new(),
                 test_account: None,
                 integration_branch: None,
                 release_branch: None,
@@ -4421,6 +4454,7 @@ mod map_label_tests {
                     release_session_task: None,
                     release_focus: Default::default(),
                     release_focus_overflow: false,
+                    release_focus_admitted: Vec::new(),
                     test_account: None,
                     integration_branch: None,
                     release_branch: None,

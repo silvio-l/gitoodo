@@ -39,6 +39,7 @@ pub mod pi_rpc;
 pub mod resume;
 pub mod role;
 pub mod session;
+pub mod win_shim;
 pub mod worker;
 
 pub use context::{QuestionContext, build_context};

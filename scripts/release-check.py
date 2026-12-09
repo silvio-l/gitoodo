@@ -7,8 +7,10 @@ Usage:
   release-check.py tree <tag> [--root DIR]
       <tag> is vX.Y.Z; Cargo workspace, package.json and src-tauri/tauri.conf.json carry X.Y.Z;
       CHANGELOG.md has a non-empty "## [X.Y.Z] - YYYY-MM-DD" section.
-  release-check.py notes <version> [--root DIR]
-      prints the CHANGELOG section of <version> (the release notes).
+  release-check.py notes <version> [--root DIR] [--repo OWNER/NAME]
+      prints the CHANGELOG section of <version> (the release notes). Over GitHub's limit for a
+      release body (125,000 characters) it prints a short form: headings and free lines, each
+      entry cut to its lead, and a link to the full CHANGELOG.md at the tag of OWNER/NAME.
   release-check.py dist <dir> <tag> [--repo OWNER/NAME] [--partial]
       the release folder (target/release/dist, or a downloaded release) is complete and intact:
       releases.json names <tag>; every file in its "assets" is present with the listed size and
@@ -84,11 +86,53 @@ def cmd_tree(tag: str, root: Path) -> None:
     print(f"release-check: tree ok for {tag}")
 
 
-def cmd_notes(version: str, root: Path) -> None:
+NOTES_MAX = 125_000  # GitHub rejects a longer release body (HTTP 422)
+NOTES_LEAD = 80
+
+
+def fit_notes(text: str, link: str, limit: int = NOTES_MAX) -> str:
+    """text unchanged when GitHub takes it, else a short form that fits: free lines and headings,
+    each top-level "- " entry cut to its lead (up to the first ": " or NOTES_LEAD characters),
+    continuation lines dropped, a line pointing to the full text. Still too long: headings with counts."""
+    if len(text) <= limit:
+        return text
+    tail = f"\nThis list is shortened. The full notes are in [the changelog]({link}).\n"
+    out: list[str] = []
+    heads: list[list] = []
+    entry = False
+    for line in text.splitlines():
+        if line.startswith("- "):
+            item = line[2:].strip()
+            cut = item.find(": ")
+            if 0 < cut <= NOTES_LEAD:
+                lead = item[:cut]
+            elif len(item) <= NOTES_LEAD:
+                lead = item
+            else:
+                lead = item[:NOTES_LEAD].rsplit(" ", 1)[0] + " …"
+            out.append("- " + lead)
+            if heads:
+                heads[-1][1] += 1
+            entry = True
+        elif line[:1] in (" ", "\t") and entry:
+            continue
+        else:
+            entry = False
+            out.append(line)
+            if line.startswith("#"):
+                heads.append([line, 0])
+    short = "\n".join(out).strip() + "\n" + tail
+    if len(short) <= limit:
+        return short
+    return ("\n".join(f"{h}\n\n{n} entries\n" for h, n in heads) + tail)[:limit]
+
+
+def cmd_notes(version: str, root: Path, repo: str | None) -> None:
     notes = changelog_section(root, version)
     if notes is None:
         sys.exit(f'release-check: CHANGELOG.md has no non-empty "## [{version}] - YYYY-MM-DD" section')
-    sys.stdout.write(notes)
+    link = f"https://github.com/{repo}/blob/v{version}/CHANGELOG.md" if repo else "CHANGELOG.md"
+    sys.stdout.write(fit_notes(notes, link))
 
 
 def expected_names(manifest: dict) -> set[str]:
@@ -202,7 +246,7 @@ def main(argv: list[str]) -> None:
         case ["tree", tag]:
             cmd_tree(tag, root)
         case ["notes", version]:
-            cmd_notes(version.removeprefix("v"), root)
+            cmd_notes(version.removeprefix("v"), root, repo)
         case ["expected", path]:
             cmd_expected(Path(path))
         case ["dist", folder, tag]:

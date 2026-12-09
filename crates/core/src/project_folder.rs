@@ -409,23 +409,25 @@ pub async fn publish(
     }
     let dst = format!("refs/heads/{}", to.branch);
     let scratch = Scratch::new(to.url, Some(dir)).map_err(|e| PublishError::Git(e.to_string()))?;
-    if let Err(err) = scratch.push(&sha, &dst, None, login).await {
-        let text = err.to_string();
-        let lower = text.to_ascii_lowercase();
-        return Err(
-            if lower.contains("rejected") || lower.contains("fetch first") {
-                PublishError::Rejected(text)
-            } else {
-                PublishError::Git(text)
-            },
-        );
-    }
+    let remote_head = match scratch.push(&sha, &dst, None, login).await {
+        Ok(_) => sha,
+        Err(err) => {
+            let text = err.to_string();
+            let lower = text.to_ascii_lowercase();
+            if !lower.contains("rejected") && !lower.contains("fetch first") {
+                return Err(PublishError::Git(text));
+            }
+            already_published(&scratch, &sha, &dst, login)
+                .await
+                .ok_or(PublishError::Rejected(text))?
+        }
+    };
     // The copy knows what the forge holds now, as after a fetch.
     let mut tracking = git_in(dir);
     tracking.args([
         "update-ref",
         &format!("refs/remotes/origin/{}", to.branch),
-        &sha,
+        &remote_head,
     ]);
     run(tracking).await?;
     let mut current = git_in(dir);
@@ -441,6 +443,27 @@ pub async fn publish(
         }
     }
     Ok(())
+}
+
+/// Setup may have committed to the target branch since the folder's first push. Check the
+/// fetched history before accepting a rejected push as already complete.
+async fn already_published(
+    scratch: &Scratch,
+    local_head: &str,
+    remote_ref: &str,
+    login: Credentials<'_>,
+) -> Option<String> {
+    const FETCHED: &str = "refs/heads/setup-remote";
+    scratch.seed("refs/heads/setup-local", local_head);
+    scratch
+        .fetch(&format!("{remote_ref}:{FETCHED}"), login)
+        .await
+        .ok()?;
+    let head = scratch.resolve(FETCHED).await.ok()?;
+    let mut ancestry = scratch.local();
+    ancestry.args(["merge-base", "--is-ancestor", local_head, &head]);
+    token_git::local_output(ancestry).await.ok()?;
+    Some(head)
 }
 
 /// Commits everything `.gitignore` lets in, with the configured author or `author`. Hooks do

@@ -2000,7 +2000,10 @@ mod tests {
             key,
             "run-1",
             Outcome::Resolved,
-            "Fixed the flaky test\nand pushed token=REDACTED",
+            concat!(
+                "Fixed the flaky test\nand pushed token=gh",
+                "p_abcdefghijklmnopqrstuvwxyz0123456789"
+            ),
             NOW + 5,
         )
         .unwrap();
@@ -2412,7 +2415,11 @@ mod tests {
             stall: Some(Stall::new(StallCause::ChecksFailing, Some(3), NOW)),
             host: Some("studio".into()),
             stalled_agent: Some(AgentKind::ClaudeCode),
-            tail: "error: test failed\ntoken REDACTED".into(),
+            tail: concat!(
+                "error: test failed\ntoken gh",
+                "p_abcdefghijklmnopqrstuvwxyz0123456789"
+            )
+            .into(),
             conflicts: vec!["src/a.rs".into()],
             remote: false,
         };

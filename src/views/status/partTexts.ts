@@ -157,6 +157,14 @@ export function problemText(
   if (params.cause === "local_git_network" && params.host !== undefined) {
     return t("health.problemLocalGitNetworkOn", values);
   }
+  // The log line is the agent's own: isolated, so it keeps its direction inside the sentence.
+  if (problem === "start_failed" && params.exit !== undefined) {
+    return t("health.problemStartExits", {
+      ...values,
+      host: params.exit.machine,
+      line: `\u2068${params.exit.line}\u2069`,
+    });
+  }
   // Without the agent's name a worker machine's fault names "the coding agent".
   const remote = params.host === undefined ? undefined : ON_HOST[problem];
   if (remote !== undefined) return t(remote, values);

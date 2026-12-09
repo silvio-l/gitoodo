@@ -5,6 +5,7 @@
 
 use super::scan::{below, canon};
 use super::{git, is_issue_branch, marker};
+use crate::autoclean::guard::{KEEP_MARKER, kept};
 use std::path::{Path, PathBuf};
 
 /// What may be removed: worktrees below `root`, branches under `prefix/`.
@@ -145,7 +146,7 @@ pub fn measure_build_folders(path: &Path, guard: &Guard<'_>) -> Result<Vec<(Stri
 
 /// The build output of Gitoodo's worktree at `path` (#971): only folders git ignores as a whole
 /// (`target/`, `node_modules/`, …), never a tracked, untracked or single ignored file, never
-/// through a link.
+/// through a link, never what a keep marker holds ([`without_kept`]).
 ///
 /// # Errors
 /// `path` is not Gitoodo's worktree, or git fails.
@@ -160,7 +161,45 @@ pub fn build_output(path: &Path, guard: &Guard<'_>) -> Result<Vec<PathBuf>, Stri
             path.display()
         ));
     }
-    ignored_folders(path)
+    Ok(without_kept(path, ignored_folders(path)?))
+}
+
+/// What of `folders` below `tree` may go: a folder holding a keep marker
+/// ([`KEEP_MARKER`]) stays with everything below it (#2965: a release's state and packages in
+/// `target/`). Of a folder with a marked one further down, only the folders beside the way to it
+/// go; a marker in `tree` itself keeps all.
+pub(crate) fn without_kept(tree: &Path, folders: Vec<PathBuf>) -> Vec<PathBuf> {
+    if tree.join(KEEP_MARKER).exists() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for folder in folders {
+        if !kept(&folder, tree) {
+            unmarked(&folder, &mut out);
+        }
+    }
+    out
+}
+
+/// Adds `dir` to `out` when no keep marker lies in or below it, else its folders without one.
+/// Returns whether a marker was found. Links are not followed.
+fn unmarked(dir: &Path, out: &mut Vec<PathBuf>) -> bool {
+    if dir.join(KEEP_MARKER).exists() {
+        return true;
+    }
+    let mut free = Vec::new();
+    let mut found = false;
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        if entry.file_type().is_ok_and(|t| t.is_dir()) {
+            found |= unmarked(&entry.path(), &mut free);
+        }
+    }
+    if found {
+        out.append(&mut free);
+    } else {
+        out.push(dir.to_path_buf());
+    }
+    found
 }
 
 /// The folders git ignores as a whole in the worktree at `path`, without a link on the way.
@@ -246,7 +285,7 @@ pub fn remove_orphan(path: &Path, guard: &Guard<'_>) -> Result<(), String> {
 pub fn remove_orphan_build_output(path: &Path, guard: &Guard<'_>) -> Result<(u32, u64), String> {
     orphan_folder(path, guard)?;
     let (mut folders, mut bytes) = (0_u32, 0_u64);
-    for folder in super::orphan::build_dirs(path) {
+    for folder in without_kept(path, super::orphan::build_dirs(path)) {
         let size = crate::agent::cleanup::size_of(&folder);
         if std::fs::remove_dir_all(&folder).is_ok() {
             folders += 1;

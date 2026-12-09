@@ -1242,6 +1242,23 @@ fn overlay_desktop_waits(model: &mut ReadModel, state_dir: &std::path::Path) {
     }
 }
 
+/// Fills `emergency_stop` of the issues whose run the emergency brake ended a process of (#2997).
+fn overlay_emergency_stops(model: &mut ReadModel, state_dir: &std::path::Path) {
+    if !state_dir.join("emergency-stops").is_dir() {
+        return;
+    }
+    let now = crate::dispatcher::now_secs();
+    for repo in &mut model.repos {
+        for issue in &mut repo.issues {
+            if issue.lease.is_none() {
+                continue;
+            }
+            let key = format!("{}/{}#{}", repo.account_id, repo.full_name, issue.number);
+            issue.emergency_stop = gitoodo_core::emergency_stop::load(state_dir, &key, now);
+        }
+    }
+}
+
 /// The dispatcher's note on a desktop wait: no other machine fits (while its look is fresh and
 /// the worker still waits), or the run was moved to another machine for its desktop tests
 /// (while its lease is held there).
@@ -2185,6 +2202,7 @@ pub async fn answer(request: Request, shared: &Shared) -> Reply {
             reply
         }
         Request::Ping => Reply::Pong {
+            full_disk_access: gitoodo_core::full_disk_access::probe(),
             version: env!("CARGO_PKG_VERSION").to_owned(),
         },
         Request::Pass => Reply::Pass(lock(&shared.inner).pass.clone()),
@@ -2232,6 +2250,7 @@ pub async fn answer(request: Request, shared: &Shared) -> Reply {
             overlay_stalls(&mut model, &shared.state_dir, &shared.config_dir);
             overlay_triage(&mut model, &shared.state_dir);
             overlay_desktop_waits(&mut model, &shared.state_dir);
+            overlay_emergency_stops(&mut model, &shared.state_dir);
             overlay_overlap_waits(&mut model, &shared.state_dir);
             overlay_resource_waits(&mut model, &shared.state_dir);
             overlay_auto_merge(&mut model, &shared.state_dir);
@@ -2251,7 +2270,11 @@ pub async fn answer(request: Request, shared: &Shared) -> Reply {
                     };
                 }
             };
-            let mut picture = queue::picture(&snapshots, OffsetDateTime::now_utc());
+            let mut picture = queue::picture_with_focus(
+                &snapshots,
+                &inner.model.repos,
+                OffsetDateTime::now_utc(),
+            );
             picture.summary.not_read = inner.not_read;
             let digest = picture.wake_digest();
             if request == Request::Ack {
@@ -2437,6 +2460,7 @@ mod tests {
             overlap_wait: None,
             resource_wait: None,
             desktop_moved: None,
+            emergency_stop: None,
             stall: None,
             resolver: None,
             passing: false,
@@ -2519,6 +2543,7 @@ mod tests {
             overlap_wait: None,
             resource_wait: None,
             desktop_moved: None,
+            emergency_stop: None,
             stall: None,
             resolver: None,
             passing: false,
@@ -2612,6 +2637,7 @@ mod tests {
             overlap_wait: None,
             resource_wait: None,
             desktop_moved: None,
+            emergency_stop: None,
             stall: None,
             resolver: None,
             passing: false,
@@ -3579,6 +3605,7 @@ mod tests {
                 overlap_wait: None,
                 resource_wait: None,
                 desktop_moved: None,
+                emergency_stop: None,
                 stall: None,
                 resolver: None,
                 passing: false,
@@ -4036,6 +4063,48 @@ mod tests {
         assert_eq!(lock(&shared.inner).errors.len(), 1);
     }
 
+    /// #2992: a `ready` issue the release focus holds back says so in `gitoodo status`.
+    #[tokio::test]
+    async fn status_names_the_issues_the_release_focus_holds_back() {
+        let issue = |number: u64| gitoodo_core::queue::QueueIssue {
+            number,
+            title: "t".into(),
+            labels: vec!["ready".into()],
+            updated_at: OffsetDateTime::now_utc(),
+            html_url: String::new(),
+            human: None,
+        };
+        let snapshot = RepoSnapshot {
+            account_id: "a".into(),
+            full_name: "o/r".into(),
+            issues: vec![issue(1), issue(2)],
+            pulls: vec![],
+        };
+        let (_dir, shared, _tx) = shared_with(&[snapshot]);
+        let mut model: RepoModel = serde_json::from_value(serde_json::json!({
+            "account_id": "a", "full_name": "o/r", "state": "active",
+            "issues": [
+                {"number": 1, "title": "t", "html_url": "", "labels": [], "readiness": "ready",
+                 "dependencies": [], "cycle": false, "score": 0, "outside_focus": true},
+                {"number": 2, "title": "t", "html_url": "", "labels": [], "readiness": "ready",
+                 "dependencies": [], "cycle": false, "score": 0}
+            ]
+        }))
+        .unwrap();
+        model.release.focus.title = Some("0.1.0".into());
+        lock(&shared.inner).model.repos = vec![model];
+        let Reply::Status(status) = answer(Request::Status, &shared).await else {
+            panic!("status reply expected");
+        };
+        let rows = &status.picture.rows;
+        assert_eq!(rows[0].extras, ["outside focus (0.1.0)"]);
+        assert_eq!(
+            rows[0].line,
+            "  r issue#1 ready outside focus (0.1.0) <1h | t"
+        );
+        assert_eq!(rows[1].line, "  r issue#2 ready <1h | t");
+    }
+
     #[tokio::test]
     async fn status_reports_changed_until_acknowledged() {
         let snapshot = RepoSnapshot {
@@ -4408,6 +4477,7 @@ mod tests {
                     resolved_by: None,
                     triage_waiting: None,
                     desktop_moved: None,
+                    emergency_stop: None,
                     ready: None,
                     release: None,
                     next_release: false,
