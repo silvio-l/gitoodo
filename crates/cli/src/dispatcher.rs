@@ -7097,7 +7097,7 @@ impl Dispatcher {
             resume_work = rules.resume_existing_work(),
             test_loop = rules.test_loop(),
             build = rules.build_output(),
-            scratch = rulesinternal-notes(&gitoodo_core::autoclean::scratch::name(&meta.key)),
+            scratch = rules.scratch(&gitoodo_core::autoclean::scratch::name(&meta.key)),
             signing = rules.signing(),
             infra = gitoodo_core::orchestration::brief::INFRA_RULE,
             inputs = rules.inputs(),

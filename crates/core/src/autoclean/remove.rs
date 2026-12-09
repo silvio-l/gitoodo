@@ -461,7 +461,7 @@ impl Deletion<'_> {
             // A clone a cargo build script made in its output folder goes with it (#1446).
             if child.file_name().is_some_and(|n| {
                 n == guard::KEEP_MARKER
-                    || (n == ".git" && !selfinternal-notes && !guard::cargo_build_out(&child))
+                    || (n == ".git" && !self.scratch && !guard::cargo_build_out(&child))
             }) {
                 all_gone = self.fail(&child, "protected-name");
                 continue;

@@ -207,7 +207,7 @@ fn a_cut_keeps_the_placeholders_the_brief_fills_in() {
     s.apply_cut(run.id, 1, &harness_rules()).unwrap();
     let rules = Rules::new(s.rule_overrides(&harness_rules()).unwrap());
     assert_eq!(
-        rulesinternal-notes("abc123"),
+        rules.scratch("abc123"),
         "Checks over ssh go into `~/scratch/abc123`; remove it when done."
     );
     assert_eq!(

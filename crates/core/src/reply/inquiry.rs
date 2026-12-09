@@ -385,7 +385,7 @@ const CHANGELOG_CHARS: usize = 6_000;
 const CHANGELOGS: [&str; 4] = [
     "CHANGELOG.md",
     "CHANGES.md",
-    "internal-notes",
+    "docs/CHANGELOG.md",
     "HISTORY.md",
 ];
 

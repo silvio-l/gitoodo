@@ -279,7 +279,7 @@ left out when it fails or takes too long:
   those that name a search word at the start of a word, with their first known containing version
   tag. Gitoodo checks each matching commit against the version tags mentioned during editing
   and the two most recent version tags. It also reads the start of the changelog
-  (`CHANGELOG.md`, `CHANGES.md`, `internal-notes`, `HISTORY.md`; `reply::inquiry::git_history`).
+  (`CHANGELOG.md`, `CHANGES.md`, `docs/CHANGELOG.md`, `HISTORY.md`; `reply::inquiry::git_history`).
 - **Forge**: up to five search words from the inquiry (the newest comment's first; long and
   repeated words and code-like names first, common words of the usual languages, numbers and links
   left out, `search_words`) searched among the repository's issues and pull requests, open and
